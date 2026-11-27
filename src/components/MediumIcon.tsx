@@ -1,5 +1,5 @@
 // Small round "sticker" with an icon for each medium, in the same ink-outline style as the flowers.
-import { Blend, Brush, Droplet, Highlighter, Paintbrush, PenLine, Pencil, Sparkles, type LucideIcon } from 'lucide-react';
+import { Blend, Brush, Droplet, Droplets, Feather, Highlighter, Paintbrush, PaintBucket, PenLine, PenTool, Pencil, PencilLine, Sparkles, type LucideIcon } from 'lucide-react';
 import { mediumLabel } from '@/lib/data';
 
 const ICONS: Record<string, { icon: LucideIcon; bg: string }> = {
@@ -11,6 +11,11 @@ const ICONS: Record<string, { icon: LucideIcon; bg: string }> = {
   gouache: { icon: Brush, bg: '#ff97b4' },
   watercolor: { icon: Droplet, bg: '#bfe0f2' },
   blender: { icon: Blend, bg: '#e8e2f5' },
+  washable_marker: { icon: PencilLine, bg: '#ffd1de' },
+  crayon: { icon: Feather, bg: '#ffe2aa' },
+  ink: { icon: Droplets, bg: '#e7e7e9' },
+  acrylic_paint: { icon: PaintBucket, bg: '#f7c9a4' },
+  permanent_marker: { icon: PenTool, bg: '#cfd3d6' },
   other: { icon: Sparkles, bg: '#fffbf3' },
 };
 

@@ -10,6 +10,11 @@ export const MEDIA = [
   ['pastel_pencil', 'Pastel pencil'],
   ['gouache', 'Gouache'],
   ['watercolor', 'Watercolor'],
+  ['washable_marker', 'Washable marker'],
+  ['crayon', 'Crayon'],
+  ['ink', 'Ink'],
+  ['acrylic_paint', 'Acrylic paint'],
+  ['permanent_marker', 'Permanent marker'],
   ['blender', 'Blender'],
   ['other', 'Other'],
 ] as const;
