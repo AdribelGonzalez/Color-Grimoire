@@ -8,7 +8,7 @@ import { lineLabel, loadLineColors, loadLines, loadOwnedLines, setLineOwnership,
 import { currentUserId, supabase } from '@/lib/supabase';
 import { ColorEditor } from '@/components/ColorEditor';
 import { Flower } from '@/components/Flower';
-import { ImageSampler, type SamplerMark } from '@/components/ImageSampler';
+import { SwatchCard } from '@/components/SwatchCard';
 import { LineSheet } from '@/components/LineSheet';
 import { ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
 
@@ -79,7 +79,7 @@ export default function LinePage() {
           </section>
         )}
         {tab === 'add' && <AddCodes lineId={line.id} existing={colors} onDone={() => { reload(); setTab('colors'); }} />}
-        {tab === 'sample' && <SwatchCardSampler colors={colors} onDone={() => { reload(); setTab('colors'); }} />}
+        {tab === 'sample' && <SwatchCard colors={colors} onDone={() => { reload(); setTab('colors'); }} />}
       </main>
       {edit && <CatalogColorSheet color={edit} title={`${lineLabel(line)} ${edit.code}`} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} />}
       {editLine && <LineSheet line={line} onClose={() => setEditLine(false)} onSaved={() => { setEditLine(false); reload(); }} />}
@@ -176,74 +176,6 @@ function AddCodes({ lineId, existing, onDone }: { lineId: string; existing: Cata
         <p className="sub">{parsed.filter((r) => !r.dup).length} new · {parsed.filter((r) => r.hex).length} with color{parsed.some((r) => r.dup) ? ` · ${parsed.filter((r) => r.dup).length} already in the set (skipped)` : ''}</p>
       )}
       <button className="btn primary justify-self-start" disabled={busy || !parsed.some((r) => !r.dup)} onClick={save}>Add to set</button>
-    </section>
-  );
-}
-
-function SwatchCardSampler({ colors, onDone }: { colors: CatalogColor[]; onDone: () => void }) {
-  const toast = useToast();
-  const [src, setSrc] = useState<string | null>(null);
-  const [onlyMissing, setOnlyMissing] = useState(colors.some((c) => !c.hex));
-  const list = useMemo(() => (onlyMissing ? colors.filter((c) => !c.hex) : colors), [colors, onlyMissing]);
-  const [i, setI] = useState(0);
-  const [picked, setPicked] = useState<Record<string, { hex: string; x: number; y: number }>>({});
-  const [busy, setBusy] = useState(false);
-  const cur = list[i];
-  const marks: SamplerMark[] = Object.entries(picked).map(([id, p]) => ({ ...p, label: colors.find((c) => c.id === id)?.code }));
-
-  async function save() {
-    setBusy(true);
-    try {
-      for (const [id, p] of Object.entries(picked)) await updateCatalogColor(id, { hex: p.hex });
-      toast(`Saved ${Object.keys(picked).length} colors`);
-      onDone();
-    } catch (e) { toast(e instanceof Error ? e.message : 'Could not save'); } finally { setBusy(false); }
-  }
-
-  if (!colors.length) return <section className="card"><p className="empty">Add the codes first, then sample them here.</p></section>;
-
-  return (
-    <section className="card grid gap-3">
-      <h2>Swatch card sampler</h2>
-      <p className="sub">Photograph your swatched card in daylight. The photo stays on this device. For each code, tap its swatch on the photo and it moves to the next one.</p>
-      <label className="btn primary justify-self-start">
-        <Camera size={18} /> {src ? 'Use another photo' : 'Choose photo'}
-        <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setSrc(URL.createObjectURL(f)); }} />
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={onlyMissing} onChange={(e) => { setOnlyMissing(e.target.checked); setI(0); }} /> Only colors that need a swatch
-      </label>
-      {cur && (
-        <div className="flex items-center gap-3 rounded-[18px] p-2" style={{ border: '2.5px solid var(--ink)', background: 'var(--lav-soft)' }}>
-          <Flower hex={picked[cur.id]?.hex ?? cur.hex} size={54} />
-          <div className="min-w-0 flex-1">
-            <p className="sub text-xs">Now sampling {i + 1} of {list.length}</p>
-            <p className="font-[family-name:var(--font-display)] text-[1.6rem] leading-none font-bold">{cur.code} <span className="sub text-sm font-normal">{cur.name}</span></p>
-          </div>
-          <button className="btn small" disabled={i === 0} onClick={() => setI(i - 1)}>Back</button>
-          <button className="btn small" disabled={i >= list.length - 1} onClick={() => setI(i + 1)}>Skip</button>
-        </div>
-      )}
-      {src && (
-        <ImageSampler
-          src={src}
-          marks={marks}
-          onSample={(hex, x, y) => {
-            if (!cur) return;
-            setPicked((p) => ({ ...p, [cur.id]: { hex, x, y } }));
-            setI((n) => Math.min(list.length - 1, n + 1));
-          }}
-        />
-      )}
-      {Object.keys(picked).length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap gap-1">
-            {Object.entries(picked).map(([id, p]) => <Flower key={id} hex={p.hex} size={28} stroke={2} />)}
-          </div>
-          <button className="btn primary" disabled={busy} onClick={save}>Save {Object.keys(picked).length} colors</button>
-          <button className="btn small ghost" onClick={() => setPicked({})}>Start over</button>
-        </div>
-      )}
     </section>
   );
 }

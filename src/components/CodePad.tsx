@@ -38,7 +38,7 @@ export function CodePad({ idx, onAdd, addedKeys }: { idx: CodeIndex; onAdd: (h: 
 
   const add = (h: CodeHit) => {
     onAdd(h);
-    setFlash(`${h.entry.code} ${h.entry.name}`.trim());
+    setFlash(`${h.entry.code}${h.entry.altCode ? ` (old ${h.entry.altCode})` : ''} ${h.entry.name}`.trim());
     setTimeout(() => setFlash(null), 1200);
     setTyped('');
   };
@@ -93,7 +93,7 @@ export function CodePad({ idx, onAdd, addedKeys }: { idx: CodeIndex; onAdd: (h: 
                   <Flower hex={s.entry.hex} size={26} stroke={2} />
                   <span className="text-left leading-tight">
                     <b className="block font-[family-name:var(--font-display)] text-[1.05rem]">{s.code}{s.via === 'old' && <span className="sub text-[10px] font-normal"> old</span>}</b>
-                    <span className="sub block max-w-[9rem] truncate text-[11px]">{s.via === 'old' ? `${s.entry.code} · ` : ''}{s.entry.name || s.entry.line}</span>
+                    <span className="sub block max-w-[9rem] truncate text-[11px]">{s.via === 'old' ? `new ${s.entry.code} · ` : s.entry.altCode ? `old ${s.entry.altCode} · ` : ''}{s.entry.name || s.entry.line}</span>
                   </span>
                   {on && <Check size={14} />}
                 </button>

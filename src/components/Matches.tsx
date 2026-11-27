@@ -15,7 +15,7 @@ export function MatchRow({ target, e, de, onOpen, children }: { target: string; 
     >
       <Flower hex={e.hex} split={target} size={52} />
       <button type="button" className="min-w-0 text-left" onClick={() => onOpen?.(e)}>
-        <span className="flex items-center gap-1.5 font-[family-name:var(--font-display)] text-[1.5rem] leading-none font-bold">{e.code || e.name} <MediumIcon medium={e.medium} size={20} /></span>
+        <span className="flex items-center gap-1.5 font-[family-name:var(--font-display)] text-[1.5rem] leading-none font-bold">{e.code || e.name} {e.altCode && <span className="sub font-[family-name:var(--font-body)] text-xs font-semibold">old {e.altCode}</span>} <MediumIcon medium={e.medium} size={20} /></span>
         <span className="sub block truncate">{[e.name, `${e.brand} ${e.line}`.trim()].filter(Boolean).join(' · ')}</span>
       </button>
       <span className="grid justify-items-end gap-0.5">

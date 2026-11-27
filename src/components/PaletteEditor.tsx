@@ -57,6 +57,7 @@ export function PaletteEditor({ initial, startMode = 'shot' }: { initial?: Palet
     const order = (e: StashEntry) => { const i = sets.chosen.indexOf(setKey(e)); return i < 0 ? 999 : i; };
     return buildCodeIndex((stash.data?.entries ?? []).filter(sets.filter).sort((a, b) => order(a) - order(b)));
   }, [stash.data, sets.chosen, sets.filter]);
+  const entryByKey = useMemo(() => new Map((stash.data?.entries ?? []).map((e) => [e.key, e])), [stash.data]);
   const addHit = (h: CodeHit) => add({ hex: h.entry.hex!, label: h.entry.code || h.entry.name, source_key: h.entry.key });
 
   /** A color from a screenshot or the generator: snapped to the closest marker in the chosen sets, or kept as hex. */
@@ -243,7 +244,10 @@ export function PaletteEditor({ initial, startMode = 'shot' }: { initial?: Palet
                   <Flower hex={c.hex} size={34} stroke={2.5} tilt={c.hex} />
                   <span className="min-w-0 flex-1 truncate text-sm">
                     <b className="font-[family-name:var(--font-display)] text-[1.05rem]">{c.label ?? c.hex}</b>
-                    {c.label && <span className="sub"> {c.hex}</span>}
+                    {c.source_key && entryByKey.get(c.source_key)?.altCode && (
+                      <span className="ml-1 rounded-full px-1.5 text-[11px] font-semibold" style={{ background: 'var(--lav-soft)', border: '1px solid var(--ink)' }}>old {entryByKey.get(c.source_key)!.altCode}</span>
+                    )}
+                    <span className="sub"> {c.source_key ? entryByKey.get(c.source_key)?.name || c.hex : c.label ? c.hex : ''}</span>
                   </span>
                   <button className="btn small icon" aria-label="Move left" disabled={i === 0} onClick={() => move(i, -1)}><ArrowLeft size={14} /></button>
                   <button className="btn small icon" aria-label="Move right" disabled={i === colors.length - 1} onClick={() => move(i, 1)}><ArrowRight size={14} /></button>
@@ -316,7 +320,7 @@ function SupplyPicker({ entries, selected, onToggle }: { entries: StashEntry[] |
                 {on && <span className="absolute -top-1 -left-1 grid h-5 w-5 place-items-center rounded-full" style={{ background: 'var(--accent)', border: '2px solid #2f2734', color: '#2f2734' }}><Check size={12} strokeWidth={3} /></span>}
               </span>
               <b>{e.code || '—'}</b>
-              <small>{e.line}</small>
+              <small>{e.altCode ? `old ${e.altCode}` : e.line}</small>
             </button>
           );
         })}
