@@ -228,7 +228,7 @@
    "code": "B02",
    "old_code": "BG4",
    "hex": "#c3e2e5",
-   "name": "",
+   "name": "Light Minty Blue",
    "family": "Ice Blue Greens"
   },
   {
@@ -298,7 +298,7 @@
    "code": "YR111",
    "old_code": "Y10",
    "hex": "#e68944",
-   "name": "",
+   "name": "Persimmon",
    "family": "Oranges"
   },
   {
@@ -459,7 +459,7 @@
    "code": "G36",
    "old_code": "G8",
    "hex": "#91c499",
-   "name": "",
+   "name": "Glass Green",
    "family": "Cool Greens"
   },
   {
@@ -613,7 +613,7 @@
    "code": "YG06",
    "old_code": "GY7",
    "hex": "#dbdfa4",
-   "name": "",
+   "name": "Sugarcane",
    "family": "Yellow Greens"
   },
   {
@@ -788,7 +788,7 @@
    "code": "BGY02",
    "old_code": "BG9",
    "hex": "#b9c3c5",
-   "name": "",
+   "name": "Pigeon Grey",
    "family": "Blue Greys"
   },
   {
@@ -865,14 +865,14 @@
    "code": "Y55",
    "old_code": "Y120",
    "hex": "#f8e1c2",
-   "name": "",
+   "name": "Golden Champagne",
    "family": "Golden Browns"
   },
   {
    "code": "Y62",
    "old_code": "E280",
    "hex": "#f5e9d9",
-   "name": "",
+   "name": "Sandy Beige",
    "family": "Earth Browns"
   },
   {
@@ -935,28 +935,28 @@
    "code": "RV33",
    "old_code": "RV160",
    "hex": "#ead2e2",
-   "name": "",
+   "name": "Thistle",
    "family": "Dusty Pink Purples"
   },
   {
    "code": "RV34",
    "old_code": "V020",
    "hex": "#ecd1e4",
-   "name": "",
+   "name": "Faded Lilac",
    "family": "Purples"
   },
   {
    "code": "V14",
    "old_code": "V030",
    "hex": "#ceb7d3",
-   "name": "",
+   "name": "Pale Purple",
    "family": "Dusty Purples"
   },
   {
    "code": "V22",
    "old_code": "V230",
    "hex": "#dcd3e8",
-   "name": "",
+   "name": "Lavender Wisp",
    "family": "Cool Purples"
   },
   {
@@ -970,7 +970,7 @@
    "code": "BV32",
    "old_code": "B220",
    "hex": "#daecf0",
-   "name": "",
+   "name": "Pale Sky Blue",
    "family": "Dusty Green Blues"
   },
   {
@@ -1033,7 +1033,7 @@
    "code": "E46",
    "old_code": "E220",
    "hex": "#eaba96",
-   "name": "",
+   "name": "Coral Sand",
    "family": "Tan Browns"
   },
   {
@@ -1061,7 +1061,7 @@
    "code": "R22",
    "old_code": "RV260",
    "hex": "#fae6e7",
-   "name": "",
+   "name": "Ballet Pink",
    "family": "Dusty Pinks"
   },
   {
@@ -1131,7 +1131,7 @@
    "code": "CG24",
    "old_code": "CG050",
    "hex": "#bbbfbe",
-   "name": "",
+   "name": "Grey",
    "family": "Natural Greys"
   },
   {
@@ -1208,7 +1208,7 @@
    "code": "Y410",
    "old_code": "YR260",
    "hex": "#e4af6b",
-   "name": "",
+   "name": "Goldenrod",
    "family": "Golden Browns"
   },
   {
@@ -1222,7 +1222,7 @@
    "code": "Y413",
    "old_code": "E240",
    "hex": "#d2a377",
-   "name": "",
+   "name": "Fawn",
    "family": "Yellow Coppers"
   },
   {
@@ -1243,7 +1243,7 @@
    "code": "YR513",
    "old_code": "YR190",
    "hex": "#e17956",
-   "name": "",
+   "name": "Papaya",
    "family": "Corals"
   },
   {
@@ -1285,21 +1285,21 @@
    "code": "V46",
    "old_code": "V250",
    "hex": "#b0a5cd",
-   "name": "",
+   "name": "Lavender",
    "family": "Cool Purples"
   },
   {
    "code": "V412",
    "old_code": "V270",
    "hex": "#9b8bbc",
-   "name": "",
+   "name": "Lobelia",
    "family": "Cool Purples"
   },
   {
    "code": "BV08",
    "old_code": "B350",
    "hex": "#84a4cd",
-   "name": "",
+   "name": "Havelock Blue",
    "family": "Dusty Purple Blues"
   },
   {
@@ -1334,7 +1334,7 @@
    "code": "BV58",
    "old_code": "B140",
    "hex": "#8bc0e0",
-   "name": "",
+   "name": "Crystal Blue",
    "family": "Pure Blues"
   },
   {
@@ -1362,7 +1362,7 @@
    "code": "E58",
    "old_code": "E170",
    "hex": "#c29a81",
-   "name": "",
+   "name": "Fawn Brown",
    "family": "Tan Browns"
   },
   {
@@ -1530,7 +1530,7 @@
    "code": "Y06",
    "old_code": "Y040",
    "hex": "#eee290",
-   "name": "",
+   "name": "Butter",
    "family": "Yellows"
   },
   {
@@ -1544,7 +1544,7 @@
    "code": "Y19",
    "old_code": "Y070",
    "hex": "#e9cd3d",
-   "name": "",
+   "name": "Canary",
    "family": "Yellows"
   },
   {
@@ -1586,14 +1586,14 @@
    "code": "Y59",
    "old_code": "Y130",
    "hex": "#e1b97b",
-   "name": "",
+   "name": "Marigold Yellow",
    "family": "Golden Browns"
   },
   {
    "code": "Y515",
    "old_code": "E370",
    "hex": "#b48567",
-   "name": "",
+   "name": "Light Walnut",
    "family": "Golden Browns"
   },
   {
@@ -1740,7 +1740,7 @@
    "code": "E914",
    "old_code": "E430",
    "hex": "#80635f",
-   "name": "",
+   "name": "Bark Brown",
    "family": "Red Browns"
   },
   {
@@ -1761,14 +1761,14 @@
    "code": "R112",
    "old_code": "R150",
    "hex": "#da696d",
-   "name": "",
+   "name": "Reddish Pink",
    "family": "Reds"
   },
   {
    "code": "R25",
    "old_code": "RV300",
    "hex": "#ecabbf",
-   "name": "",
+   "name": "Tender Pink",
    "family": "Pink Reds"
   },
   {
@@ -1936,7 +1936,7 @@
    "code": "V34",
    "old_code": "V330",
    "hex": "#dbd9ee",
-   "name": "",
+   "name": "Periwinkle",
    "family": "Cool Purples"
   },
   {
@@ -1999,7 +1999,7 @@
    "code": "B06",
    "old_code": "B110",
    "hex": "#90cddf",
-   "name": "",
+   "name": "Light Cerulean",
    "family": "Ice Blues"
   },
   {
@@ -2041,7 +2041,7 @@
    "code": "BG09",
    "old_code": "G326",
    "hex": "#89c7c6",
-   "name": "",
+   "name": "Aquamarine",
    "family": "Ice Blue Greens"
   },
   {
@@ -2062,7 +2062,7 @@
    "code": "BG21",
    "old_code": "G320",
    "hex": "#e7f1e9",
-   "name": "",
+   "name": "Mint Whisp",
    "family": "Bright Blue Greens"
   },
   {
@@ -2111,7 +2111,7 @@
    "code": "YG113",
    "old_code": "G080",
    "hex": "#cfc651",
-   "name": "",
+   "name": "Pear Green",
    "family": "Green Yellows"
   },
   {
@@ -2139,7 +2139,7 @@
    "code": "YG413",
    "old_code": "G470",
    "hex": "#7b9b6c",
-   "name": "",
+   "name": "Fern Green",
    "family": "Greens"
   },
   {
@@ -2153,7 +2153,7 @@
    "code": "CG02",
    "old_code": "CG030",
    "hex": "#e7e7e9",
-   "name": "",
+   "name": "Light Grey",
    "family": "Natural Greys"
   },
   {
@@ -2167,7 +2167,7 @@
    "code": "YGY17",
    "old_code": "WG070",
    "hex": "#bfb7ac",
-   "name": "",
+   "name": "Platinum Grey",
    "family": "Warm Greys"
   },
   {
