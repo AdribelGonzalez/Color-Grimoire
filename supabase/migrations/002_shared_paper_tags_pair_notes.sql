@@ -66,3 +66,6 @@ alter table public.palette_colors add column if not exists source_key text;
 -- 4) display names are visible to other signed-in users (only name + theme live there)
 drop policy if exists "profiles read" on public.profiles;
 create policy "profiles read" on public.profiles for select to authenticated using (true);
+
+-- refresh the API's schema cache so the app sees the changes right away
+notify pgrst, 'reload schema';

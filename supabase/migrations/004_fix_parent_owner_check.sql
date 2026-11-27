@@ -32,3 +32,6 @@ create trigger palcolors_owner before insert or update on public.palette_colors
   for each row execute function public.check_palette_color_owner();
 
 drop function if exists public.check_parent_owner();
+
+-- refresh the API's schema cache so the app sees the changes right away
+notify pgrst, 'reload schema';

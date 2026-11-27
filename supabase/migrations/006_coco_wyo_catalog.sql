@@ -356,3 +356,6 @@ insert into public.books (title, artist, series, publisher, imprint, isbn, pub_d
   select 'You''re Awesome', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 40, 'You’re Awesome Inspirational Quotes Coloring Book features 40 beautifully designed coloring pages that combine the therapeutic benefits of coloring with inspiring quotes to help uplift your mood and encourage positive thinking. It''s an ideal present for yourself, your family members, and your color buddy.', 'Self-published paperback, 8.5x11 in, 40 pages', 'https://cocowyo.com/products/youre-awesome-coloring-book'
   where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('You''re Awesome'));
 commit;
+
+-- refresh the API's schema cache so the app sees the changes right away
+notify pgrst, 'reload schema';

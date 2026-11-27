@@ -9,3 +9,6 @@ alter table public.books add column if not exists description text;
 alter table public.books add column if not exists pub_date    date;
 alter table public.books add column if not exists source_url  text;
 alter table public.books add column if not exists editions    text;   -- free text: other editions / ISBNs
+
+-- refresh the API's schema cache so the app sees the changes right away
+notify pgrst, 'reload schema';

@@ -25,6 +25,6 @@ for (const b of books) {
   select ${q(b.title)}, 'Coco Wyo', ${q(b.series)}, ${q(b.publisher)}, ${q(b.imprint)}, ${q(b.isbn)}, ${q(b.pub_date)}::date, ${q(b.year)}, ${q(b.page_count)}, ${q(b.description)}, ${q(b.editions)}, ${q(b.source_url)}
   where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower(${q(b.title)}));`);
 }
-out.push('commit;', '');
+out.push('commit;', '', "-- refresh the API's schema cache so the app sees the changes right away", "notify pgrst, 'reload schema';", '');
 writeFileSync(new URL('supabase/migrations/006_coco_wyo_catalog.sql', root), out.join('\n'));
 console.log(`wrote ${books.length} books`);

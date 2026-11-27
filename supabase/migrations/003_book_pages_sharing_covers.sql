@@ -73,3 +73,6 @@ create policy "grimoire covers update" on storage.objects for update to authenti
 
 -- page images are larger than photos (they're printed), allow up to 8 MB per file
 update storage.buckets set file_size_limit = 8388608 where id = 'grimoire';
+
+-- refresh the API's schema cache so the app sees the changes right away
+notify pgrst, 'reload schema';
