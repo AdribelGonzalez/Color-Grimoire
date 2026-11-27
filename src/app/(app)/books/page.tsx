@@ -1,11 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { ExternalLink, Plus, Search } from 'lucide-react';
-import { BOOK_COLS, FORMATS, isPRH, type Book, type BookFormat, type MyBook } from '@/lib/books';
+import { ExternalLink, ImageDown, Plus, Search } from 'lucide-react';
+import { BOOK_COLS, findMissingCovers, FORMATS, isPRH, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { supabase } from '@/lib/supabase';
 import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
-import { ErrorNote, Loading, PageHead, PencilButton, useAsync } from '@/components/ui';
+import { ErrorNote, Loading, PageHead, PencilButton, useAsync, useToast } from '@/components/ui';
 
 async function load() {
   const sb = supabase();
@@ -28,6 +28,16 @@ export default function BooksPage() {
   const [format, setFormat] = useState<BookFormat | null>(null);
   const [q, setQ] = useState('');
   const [edit, setEdit] = useState<Book | 'new' | null>(null);
+  const toast = useToast();
+  const [covers, setCovers] = useState<{ done: number; total: number } | null>(null);
+  const missing = (data?.books ?? []).filter((b) => !b.cover_path && (b.isbn || b.source_url));
+  async function fillCovers() {
+    setCovers({ done: 0, total: missing.length });
+    const r = await findMissingCovers(missing, (done) => setCovers({ done, total: missing.length }));
+    setCovers(null);
+    toast(r.found ? `Found ${r.found} of ${r.tried} covers` : 'No covers found: add them from a link in each book');
+    reload();
+  }
   const mineBy = useMemo(() => new Map((data?.mine ?? []).map((m) => [m.book_id, m])), [data]);
   const artists = useMemo(() => [...new Set((data?.books ?? []).map((b) => b.artist ?? 'Unknown'))].sort(), [data]);
   const shown = (data?.books ?? []).filter((b) => {
@@ -42,6 +52,11 @@ export default function BooksPage() {
     <>
       <PageHead eyebrow="Library" title="Coloring books" lede="Your books with their pages, ready to plan and print. Titles and covers are shared; your Drive links and pages stay private.">
         <button className="btn primary" onClick={() => setEdit('new')}><Plus size={18} /> Add book</button>
+        {(missing.length > 0 || covers) && (
+          <button className="btn" disabled={!!covers} onClick={fillCovers}>
+            <ImageDown size={18} /> {covers ? `Finding covers ${covers.done} / ${covers.total}…` : `Find ${missing.length} missing cover${missing.length > 1 ? 's' : ''}`}
+          </button>
+        )}
       </PageHead>
       <main className="wrap">
         <div className="flex flex-wrap gap-2">

@@ -135,8 +135,31 @@ export async function setCoverBlob(bookId: string, blob: Blob) {
   if (error) throw new Error(error.message);
 }
 
-export async function setCoverFromFile(bookId: string, file: File) {
+export async function setCoverFromFile(bookId: string, file: Blob) {
   await setCoverBlob(bookId, await compressImage(file, 360, 0.82));
+}
+
+/** Get a cover from the internet (via /api/cover): a link to an image or a book page, or "find it" by ISBN + the book's page. */
+export async function fetchCover(req: { url: string } | { isbn?: string | null; page?: string | null }): Promise<Blob> {
+  const r = await fetch('/api/cover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req) });
+  if (!r.ok) throw new Error((await r.json().catch(() => null))?.error ?? 'Could not get the cover');
+  const b = await r.blob();
+  if (!b.type.startsWith('image/')) throw new Error('That link is not a picture');
+  return b;
+}
+
+/** Fill in covers for books that have an ISBN or a shop/publisher link but no cover yet. */
+export async function findMissingCovers(books: Pick<Book, 'id' | 'isbn' | 'source_url' | 'cover_path'>[], onProgress: (done: number, found: number) => void) {
+  const todo = books.filter((b) => !b.cover_path && (b.isbn || b.source_url));
+  let found = 0;
+  for (const [i, b] of todo.entries()) {
+    try {
+      await setCoverFromFile(b.id, await fetchCover({ isbn: b.isbn, page: b.source_url }));
+      found++;
+    } catch { /* skip: the book keeps its flower */ }
+    onProgress(i + 1, found);
+  }
+  return { tried: todo.length, found };
 }
 
 /* ---------------- photos / images ---------------- */

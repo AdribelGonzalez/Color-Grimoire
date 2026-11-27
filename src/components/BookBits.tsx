@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { BookOpen, Heart, ImagePlus, ScanLine, TabletSmartphone } from 'lucide-react';
-import { FORMATS, isPRH, setCoverFromFile, setMyBook, type Book, type BookFormat, type MyBook } from '@/lib/books';
+import { BookOpen, ClipboardPaste, Heart, ImagePlus, Link2, ScanLine, Search, TabletSmartphone, X } from 'lucide-react';
+import { fetchCover, FORMATS, isPRH, setCoverFromFile, setMyBook, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { currentUserId, signedUrl, supabase } from '@/lib/supabase';
 import { Flower } from './Flower';
 import { Sheet, useToast } from './ui';
@@ -87,7 +87,7 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
   const [format, setFormat] = useState<BookFormat>(mine?.format ?? 'physical');
   const [drive, setDrive] = useState(mine?.drive_url ?? '');
   const [notes, setNotes] = useState(mine?.notes ?? '');
-  const [cover, setCover] = useState<File | null>(null);
+  const [cover, setCover] = useState<Blob | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function save() {
@@ -148,10 +148,7 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
         <label className="label"><span>Description</span><textarea className="textarea" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
         <label className="label"><span>Editions</span><textarea className="textarea" style={{ minHeight: '3rem' }} value={editions} onChange={(e) => setEditions(e.target.value)} placeholder="Spiral-bound · Self-published paperback, 40 pages" /></label>
         <label className="label"><span>Link (shop or publisher page)</span><input className="input" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} /></label>
-        <label className="btn small justify-self-start">
-          <ImagePlus size={16} /> {cover ? 'Cover chosen ✓' : book?.cover_path ? 'Replace cover' : 'Add cover photo'}
-          <input type="file" accept="image/*" hidden onChange={(e) => setCover(e.target.files?.[0] ?? null)} />
-        </label>
+        <CoverPicker current={book?.cover_path ?? null} value={cover} onChange={setCover} isbn={isbn} page={sourceUrl} />
         <label className="label"><span>Paper notes (shared)</span><textarea className="textarea" value={paperNotes} onChange={(e) => setPaperNotes(e.target.value)} placeholder="Single-sided, thin; alcohol bleeds through" /></label>
         <hr style={{ border: 0, borderTop: '2.5px dashed var(--ink)' }} />
         <label className="label"><span>On my shelf?</span>
@@ -175,5 +172,73 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
         <button className="btn primary justify-self-start" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
       </div>
     </Sheet>
+  );
+}
+
+/** Cover: a photo, a pasted image, a link (to the picture or to the book's shop/publisher page), or "find it for me". */
+function CoverPicker({ current, value, onChange, isbn, page }: { current: string | null; value: Blob | null; onChange: (b: Blob | null) => void; isbn: string; page: string }) {
+  const toast = useToast();
+  const [preview, setPreview] = useState<string | null>(null);
+  const [link, setLink] = useState('');
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => {
+    if (value) { const u = URL.createObjectURL(value); setPreview(u); return () => URL.revokeObjectURL(u); }
+    if (current) { signedUrl(current).then(setPreview); return; }
+    setPreview(null);
+  }, [value, current]);
+
+  async function run(label: string, get: () => Promise<Blob>) {
+    setBusy(label);
+    try { onChange(await get()); setLinkOpen(false); setLink(''); } catch (e) { toast(e instanceof Error ? e.message : 'Could not get the cover'); } finally { setBusy(null); }
+  }
+  async function paste() {
+    try {
+      // a copied picture (long-press → Copy on iPhone), or a copied link
+      const cb = navigator.clipboard as Clipboard | undefined;
+      if (cb && typeof cb.read === 'function') {
+        for (const item of await cb.read()) {
+          const t = item.types.find((x) => x.startsWith('image/'));
+          if (t) return onChange(await item.getType(t));
+          if (item.types.includes('text/plain')) {
+            const text = (await (await item.getType('text/plain')).text()).trim();
+            if (/^https?:\/\//i.test(text)) return run('paste', () => fetchCover({ url: text }));
+          }
+        }
+      } else {
+        const text = ((await cb?.readText()) ?? '').trim();
+        if (/^https?:\/\//i.test(text)) return run('paste', () => fetchCover({ url: text }));
+      }
+      toast('Nothing to paste: copy the cover picture or its link first');
+    } catch { toast('Paste was blocked: use "From a link" instead'); }
+  }
+  const canFind = !!(isbn.trim() || page.trim());
+  return (
+    <div className="label">
+      <span>Cover</span>
+      <div className="flex items-start gap-3">
+        <div className="grid h-[112px] w-[84px] shrink-0 place-items-center overflow-hidden rounded-lg" style={{ border: '2px solid var(--ink)', background: 'var(--lav-soft)' }}>
+          {preview ? <img src={preview} alt="Cover preview" className="h-full w-full object-cover" /> : <ImagePlus size={22} className="opacity-50" />}
+        </div>
+        <div className="grid flex-1 gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
+            {canFind && <button type="button" className="btn small" disabled={!!busy} onClick={() => run('find', () => fetchCover({ isbn, page }))}><Search size={14} /> {busy === 'find' ? 'Looking…' : 'Find it for me'}</button>}
+            <button type="button" className="btn small" disabled={!!busy} onClick={() => setLinkOpen((o) => !o)}><Link2 size={14} /> From a link</button>
+            <button type="button" className="btn small" disabled={!!busy} onClick={paste}><ClipboardPaste size={14} /> {busy === 'paste' ? 'Getting…' : 'Paste'}</button>
+            <label className="btn small"><ImagePlus size={14} /> Photo
+              <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onChange(f); }} />
+            </label>
+            {value && <button type="button" className="btn small icon" aria-label="Undo cover change" onClick={() => onChange(null)}><X size={14} /></button>}
+          </div>
+          {linkOpen && (
+            <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (link.trim()) run('link', () => fetchCover({ url: link.trim() })); }}>
+              <input className="input flex-1" type="url" inputMode="url" autoFocus value={link} onChange={(e) => setLink(e.target.value)} placeholder="Link to the cover or the book's page" />
+              <button className="btn small primary" disabled={!!busy || !link.trim()}>{busy === 'link' ? 'Getting…' : 'Get'}</button>
+            </form>
+          )}
+          <p className="sub text-xs">{value ? 'New cover ready: tap Save.' : 'A shop page works too (Amazon, Penguin Random House, cocowyo.com…). Saved small.'}</p>
+        </div>
+      </div>
+    </div>
   );
 }
