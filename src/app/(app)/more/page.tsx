@@ -1,0 +1,124 @@
+'use client';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { Download, LogOut, Moon, Sun, SunMoon } from 'lucide-react';
+import { buildBackup, download, stashCsv } from '@/lib/backup';
+import { supabase } from '@/lib/supabase';
+import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
+import { Flower } from '@/components/Flower';
+import { PageHead, useAsync, useToast } from '@/components/ui';
+
+interface HistoryRow { id: number; table_name: string; row_id: string; action: string; old_row: Record<string, unknown>; changed_by: string | null; changed_at: string }
+
+export default function MorePage() {
+  const toast = useToast();
+  const [theme, setTheme] = useState<ThemePref>('system');
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const history = useAsync(async () => {
+    const { data } = await supabase().from('catalog_history').select('*').order('changed_at', { ascending: false }).limit(25);
+    return (data ?? []) as HistoryRow[];
+  });
+
+  useEffect(() => {
+    setTheme(currentPref());
+    supabase().auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ''));
+  }, []);
+
+  async function pickTheme(t: ThemePref) {
+    setTheme(t);
+    applyTheme(t);
+    const { data } = await supabase().auth.getUser();
+    if (data.user) await supabase().from('profiles').upsert({ id: data.user.id, theme: t });
+  }
+
+  async function exportJson() {
+    setBusy('json');
+    try {
+      const b = await buildBackup();
+      download(`color-grimoire-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(b, null, 2), 'application/json');
+      toast('Backup downloaded');
+    } catch (e) { toast(e instanceof Error ? e.message : 'Export failed'); } finally { setBusy(null); }
+  }
+  async function exportCsv() {
+    setBusy('csv');
+    try {
+      download(`color-grimoire-stash-${new Date().toISOString().slice(0, 10)}.csv`, await stashCsv(), 'text/csv');
+      toast('Stash spreadsheet downloaded');
+    } catch (e) { toast(e instanceof Error ? e.message : 'Export failed'); } finally { setBusy(null); }
+  }
+  async function setPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (pw.length < 8) return toast('Use at least 8 characters');
+    const { error } = await supabase().auth.updateUser({ password: pw });
+    if (error) toast(error.message); else { toast('Password set'); setPw(''); }
+  }
+  async function undo(h: HistoryRow) {
+    if (h.action !== 'UPDATE') return toast('Deleted rows can be restored from the JSON in history');
+    const { id, created_at, created_by, updated_at, updated_by, ...fields } = h.old_row as Record<string, unknown>;
+    void created_at; void created_by; void updated_at; void updated_by;
+    const { error } = await supabase().from(h.table_name).update(fields).eq('id', id as string);
+    if (error) toast(error.message); else { toast('Change undone'); history.reload(); }
+  }
+  const describe = (h: HistoryRow) => {
+    const o = h.old_row as Record<string, string | null>;
+    const what = o.code ?? o.title ?? o.name ?? h.row_id.slice(0, 6);
+    return `${h.action === 'UPDATE' ? 'Edited' : 'Deleted'} ${h.table_name.replace('_', ' ')} ${what}${o.hex ? ` (was ${o.hex})` : ''}`;
+  };
+
+  return (
+    <>
+      <PageHead eyebrow="Settings" title="More" />
+      <main className="wrap">
+        <section className="card grid gap-3">
+          <h2>Theme</h2>
+          <div className="flex flex-wrap gap-2">
+            <button className="mode" aria-pressed={theme === 'day'} onClick={() => pickTheme('day')}><Sun size={18} className="mr-1 inline" />Day</button>
+            <button className="mode" aria-pressed={theme === 'night'} onClick={() => pickTheme('night')}><Moon size={18} className="mr-1 inline" />Grimoire night</button>
+            <button className="mode" aria-pressed={theme === 'system'} onClick={() => pickTheme('system')}><SunMoon size={18} className="mr-1 inline" />Match device</button>
+          </div>
+          <div className="flex gap-1">{['#ff97b4', '#ffe2aa', '#8ee3e0', '#b0c571', '#cdbcff'].map((c) => <Flower key={c} hex={c} size={34} face tilt={c} />)}</div>
+        </section>
+
+        <section className="card grid gap-3">
+          <h2>Back up my data</h2>
+          <p className="sub">Download everything you&apos;ve added: stash, colors you tweaked, palettes, pages and pins, papers, books. Photos stay in the cloud; the backup lists where they are.</p>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn primary" disabled={!!busy} onClick={exportJson}><Download size={18} /> {busy === 'json' ? 'Packing…' : 'Full backup (.json)'}</button>
+            <button className="btn" disabled={!!busy} onClick={exportCsv}><Download size={18} /> {busy === 'csv' ? 'Packing…' : 'Stash spreadsheet (.csv)'}</button>
+          </div>
+        </section>
+
+        <section className="card grid gap-3">
+          <h2>Shared catalog</h2>
+          <p className="sub">Sets, colors, papers and books are shared with everyone who has an account. Anyone can fix them, and every edit can be undone here.</p>
+          <Link href="/catalog" className="btn justify-self-start">Manage my sets</Link>
+          <h3 className="text-[1.3rem]">Recent edits</h3>
+          {history.data?.length ? (
+            <ul className="m-0 grid list-none gap-1.5 p-0">
+              {history.data.map((h) => (
+                <li key={h.id} className="flex flex-wrap items-center gap-2 text-sm">
+                  {typeof h.old_row.hex === 'string' && <Flower hex={h.old_row.hex as string} size={22} stroke={2} />}
+                  <span className="min-w-0 flex-1">{describe(h)} <span className="sub text-xs">· {new Date(h.changed_at).toLocaleString()}</span></span>
+                  {h.action === 'UPDATE' && <button className="btn small" onClick={() => undo(h)}>Undo</button>}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="sub">No edits yet.</p>}
+        </section>
+
+        <section className="card grid gap-3">
+          <h2>Account</h2>
+          <p className="sub">Signed in as {email}</p>
+          <form onSubmit={setPassword} className="flex flex-wrap gap-2">
+            <input className="input max-w-[260px]" type="password" autoComplete="new-password" placeholder="New password" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <button className="btn">Set password</button>
+          </form>
+          <p className="sub text-xs">To add the app to your iPhone or iPad: open it in Safari, tap Share, then <b>Add to Home Screen</b>.</p>
+          <button className="btn small ghost justify-self-start" onClick={async () => { await supabase().auth.signOut(); window.location.href = '/login'; }}><LogOut size={16} /> Sign out</button>
+        </section>
+      </main>
+    </>
+  );
+}

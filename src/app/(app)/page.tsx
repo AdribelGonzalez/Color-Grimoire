@@ -1,0 +1,171 @@
+'use client';
+import Link from 'next/link';
+import { useMemo, useState } from 'react';
+import { Plus, Search } from 'lucide-react';
+import { FAMILIES, familyLabel, isHex, normalizeHex } from '@/lib/color';
+import { loadStash, MEDIA, sortEntries, type StashEntry } from '@/lib/data';
+import { indexEntries } from '@/lib/match';
+import { Flower } from '@/components/Flower';
+import { Legend, MatchesByMedium } from '@/components/Matches';
+import { SwatchSheet } from '@/components/SwatchSheet';
+import { AddSupplySheet } from '@/components/AddSupplySheet';
+import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
+
+export default function StashPage() {
+  const { data, error, loading, reload } = useAsync(loadStash);
+  const [q, setQ] = useState('');
+  const [fam, setFam] = useState<string | null>(null);
+  const [medium, setMedium] = useState<string | null>(null);
+  const [lineKey, setLineKey] = useState<string | null>(null);
+  const [tag, setTag] = useState<string | null>(null);
+  const [needs, setNeeds] = useState(false);
+  const [open, setOpen] = useState<StashEntry | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [target, setTarget] = useState('');
+
+  const entries = useMemo(() => (data?.entries ?? []).slice().sort(sortEntries), [data]);
+  const index = useMemo(() => indexEntries(entries), [entries]);
+  const allTags = useMemo(() => [...new Set(entries.flatMap((e) => e.tags))].sort(), [entries]);
+  const lines = useMemo(() => [...new Set(entries.map((e) => `${e.brand} ${e.line}`.trim()))].sort(), [entries]);
+  const media = useMemo(() => MEDIA.filter(([m]) => entries.some((e) => e.medium === m)), [entries]);
+
+  const shown = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return entries.filter(
+      (e) =>
+        (!fam || e.family === fam) &&
+        (!medium || e.medium === medium) &&
+        (!lineKey || `${e.brand} ${e.line}`.trim() === lineKey) &&
+        (!tag || e.tags.includes(tag)) &&
+        (!needs || !isHex(e.hex)) &&
+        (!s || [e.code, e.altCode, e.name, e.brand, e.line, e.hex, ...e.tags].some((v) => v?.toLowerCase().includes(s))),
+    );
+  }, [entries, q, fam, medium, lineKey, tag, needs]);
+
+  const grouped = useMemo(() => {
+    const g = new Map<string, StashEntry[]>();
+    for (const e of shown) {
+      const k = isHex(e.hex) ? e.family ?? 'unsorted' : 'needs';
+      if (!g.has(k)) g.set(k, []);
+      g.get(k)!.push(e);
+    }
+    const order = [...FAMILIES.map((f) => f[0] as string), 'unsorted', 'needs'];
+    return [...g.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+  }, [shown]);
+
+  const targetHex = normalizeHex(target);
+  const needCount = entries.filter((e) => !isHex(e.hex)).length;
+
+  return (
+    <>
+      <PageHead eyebrow="My stash" title="Color Grimoire" lede="Every marker, pen and pencil you own. Tap a flower to see its matches, or ✏️ to tweak it.">
+        <button className="btn primary" onClick={() => setAdding(true)}><Plus size={18} /> Add supply</button>
+        <Link href="/catalog" className="btn">My sets</Link>
+      </PageHead>
+      <main className="wrap">
+        {loading && !data && <Loading />}
+        {error && <ErrorNote error={error} />}
+
+        {data && entries.length === 0 && (
+          <section className="card empty">
+            <Flower hex="#ffe2aa" size={90} face tilt="empty" />
+            <h2>Your stash is empty</h2>
+            <p>Open <b>My sets</b> and mark the marker and pencil sets you own. Every color in them appears here.</p>
+            <Link href="/catalog" className="btn primary">Choose my sets</Link>
+          </section>
+        )}
+
+        {entries.length > 0 && (
+          <section className="card">
+            <h2>What color are you looking for?</h2>
+            <p className="sub mb-3">Type a hex code or use the picker to find your closest marker, pen and pencil.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input className="input max-w-[220px]" placeholder="#c8a48f" value={target} onChange={(e) => setTarget(e.target.value)} spellCheck={false} autoCapitalize="off" style={{ fontFamily: 'var(--font-display)', fontSize: '1.3rem' }} />
+              <label className="btn small">
+                <input type="color" value={targetHex ?? '#cdbcff'} onChange={(e) => setTarget(e.target.value)} style={{ width: 28, height: 24, border: 0, padding: 0, background: 'none' }} /> Pick
+              </label>
+              {target && <button className="btn small ghost" onClick={() => setTarget('')}>Clear</button>}
+            </div>
+            {targetHex && (
+              <div className="mt-4 grid gap-3">
+                <div className="flex items-center gap-3"><Flower hex={targetHex} size={70} face /><span className="chip"><b>LOOKING FOR</b>{targetHex}</span></div>
+                <MatchesByMedium index={index} hex={targetHex} onOpen={setOpen} />
+                <Legend />
+              </div>
+            )}
+          </section>
+        )}
+
+        {entries.length > 0 && (
+          <section className="card">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2>Swatch book</h2>
+              <span className="sub">{shown.length} of {entries.length}</span>
+            </div>
+            <div className="grid gap-2.5">
+              <label className="relative block max-w-[360px]">
+                <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
+                <input type="search" className="input" style={{ paddingLeft: 36, borderRadius: 999 }} placeholder="Find a code, name or tag" value={q} onChange={(e) => setQ(e.target.value)} />
+              </label>
+              <div className="scroll-x">
+                <button className="filter" aria-pressed={!fam} onClick={() => setFam(null)}>All colors</button>
+                {FAMILIES.filter(([f]) => entries.some((e) => e.family === f)).map(([f, l]) => (
+                  <button key={f} className="filter" aria-pressed={fam === f} onClick={() => setFam(fam === f ? null : f)}>{l}</button>
+                ))}
+              </div>
+              {media.length > 1 && (
+                <div className="scroll-x">
+                  <button className="filter" aria-pressed={!medium} onClick={() => setMedium(null)}>All media</button>
+                  {media.map(([m, l]) => <button key={m} className="filter" aria-pressed={medium === m} onClick={() => setMedium(medium === m ? null : m)}>{l}</button>)}
+                </div>
+              )}
+              {lines.length > 1 && (
+                <div className="scroll-x">
+                  <button className="filter" aria-pressed={!lineKey} onClick={() => setLineKey(null)}>All sets</button>
+                  {lines.map((l) => <button key={l} className="filter" aria-pressed={lineKey === l} onClick={() => setLineKey(lineKey === l ? null : l)}>{l}</button>)}
+                </div>
+              )}
+              {(allTags.length > 0 || needCount > 0) && (
+                <div className="scroll-x">
+                  {needCount > 0 && <button className="filter" aria-pressed={needs} onClick={() => setNeeds(!needs)}>Needs a swatch ({needCount})</button>}
+                  {allTags.map((t) => <button key={t} className="filter" aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}>#{t}</button>)}
+                </div>
+              )}
+            </div>
+
+            {grouped.map(([k, list]) => (
+              <div key={k} className="mt-5">
+                <h3 className="text-[1.45rem]">
+                  {k === 'needs' ? 'Needs a swatch' : familyLabel(k)} <small className="sub font-[family-name:var(--font-body)] text-xs">{list.length}</small>
+                </h3>
+                <div className="swatch-grid mt-2">
+                  {list.map((e) => (
+                    <button key={e.key} className="swatch-btn" onClick={() => setOpen(e)} title={`${e.code} ${e.name}`}>
+                      <Flower hex={e.hex} size={46} stroke={2.5} tilt={e.key} />
+                      <b>{e.code || '—'}</b>
+                      <small>{e.name || e.brandFamily || e.line}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {shown.length === 0 && <p className="empty">No swatches match those filters.</p>}
+          </section>
+        )}
+      </main>
+
+      {open && (
+        <SwatchSheet
+          key={open.key}
+          entry={open}
+          index={index}
+          allTags={allTags}
+          onClose={() => setOpen(null)}
+          onOpen={setOpen}
+          onSaved={() => { setOpen(null); reload(); }}
+        />
+      )}
+      {adding && <AddSupplySheet allTags={allTags} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />}
+    </>
+  );
+}

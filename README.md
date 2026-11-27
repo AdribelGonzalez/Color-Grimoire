@@ -1,0 +1,79 @@
+# Color Grimoire
+
+A cozy, installable web app for your coloring supplies: **stash & swatch book**, **palettes from screenshots**,
+**page planner with color pins**, **paper lab**, and your **coloring book library**.
+Day theme = Coco Wyo lavender paper; night theme = Grimoire plum-and-candlelight.
+
+Built with Next.js (App Router), React, Tailwind, Lucide and Supabase (Auth, Postgres, Storage). Deploys to Vercel.
+
+---
+
+## One-time setup (about 15 minutes)
+
+### 1. Create the Supabase project
+1. Go to [supabase.com](https://supabase.com) → **New project** (the free tier is plenty).
+2. Open **SQL Editor** → **New query**, paste all of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**.
+3. New query → paste [`supabase/seed-catalog.sql`](supabase/seed-catalog.sql) → **Run**.
+   This loads the shared catalog: 25 sets (Ohuhu Honolulu 344 / Oahu 320 with all colors), 11 papers and 41 coloring books.
+
+### 2. Lock sign-in to invited people only and turn on 6-digit codes
+1. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up". Keep **Email** enabled.
+2. **Authentication → Emails → Magic Link** template: replace the body with something like
+   ```html
+   <h2>Your Color Grimoire code</h2>
+   <p>Enter this code in the app: <strong>{{ .Token }}</strong></p>
+   ```
+   Codes work inside the home-screen app (links would open Safari instead).
+3. **Authentication → Users → Add user → Create new user**: add your email (tick **Auto Confirm User**).
+   Do the same for your friend's email. They sign in with the code too.
+
+### 3. Load your personal library
+1. Open [`supabase/seed-my-library.sql`](supabase/seed-my-library.sql), replace `YOUR-EMAIL@example.com` (line 6) with your login email.
+2. Paste it into the SQL Editor and **Run**. This marks your sets as owned, adds your open-stock pencils, tools,
+   papers with your test notes, and your 41 books linked to your Google Drive PDFs.
+   (Your friend doesn't run this; they pick their own sets in the app.)
+
+### 4. Deploy to Vercel
+1. Push this repo to GitHub (it's already there) and in [vercel.com](https://vercel.com) → **Add New → Project** → import it.
+2. Add the two environment variables from [`.env.local.example`](.env.local.example)
+   (Supabase → Project Settings → API: *Project URL* and *anon public* key).
+3. Deploy. Share the `*.vercel.app` link with your friend.
+
+### 5. Install it on iPhone / iPad
+Open the link in **Safari** → **Share** → **Add to Home Screen**. On a laptop (Chrome/Edge) use the install icon in the address bar.
+
+---
+
+## Day-to-day
+
+| Where | What |
+|---|---|
+| **Stash** | Every color you own, grouped by color family. Filter by family, medium, set, tag or "needs a swatch". Type a hex to find your closest marker, pen and pencil. Tap a flower → ✏️ to set **how it looks on your paper** (private), fix the **shared chart color**, tags and notes. |
+| **More → My sets** | Mark sets as Own / Incoming / Wishlist. **Add a set**, paste its codes, then use **Swatch card** to photograph your swatched card and tap each square to fill in colors. |
+| **Palettes** | Upload a screenshot, tap colors (with a magnifier) or auto-extract the 5 main ones, then see the closest supplies in your bag. Keep or discard the screenshot. |
+| **Planner** | Upload a blank page photo, pick a color, tap to drop labeled pins. Drag to move, tap to remove, hide pins to see the art. Legend lists every marker used. |
+| **Paper** | Your papers and test notes, a paper simulator (white / cream / toothy + your own papers) with split compare, and real photo tests. |
+| **Books** | Your coloring books; each links to its PDF in Google Drive (link is private to you). |
+| **More** | Day/Night/Match-device theme (syncs across devices), **backup download** (full JSON + stash CSV), shared edit history with **Undo**, password, sign out. |
+
+### Sharing rules
+* **Shared by everyone:** sets, colors, papers, book titles. Anyone can add or edit; every edit is saved in history and can be undone from **More**.
+  Only whoever added an entry can delete it; the seeded entries can't be deleted from the app.
+* **Private to you:** your stash, paper-color tweaks, tags, notes, palettes, projects, pins, photos, Drive links.
+* Photos are shrunk to 1600px WebP in the browser before upload and stored in a private bucket (only your folder is readable by you).
+
+---
+
+## Developing
+
+```bash
+cp .env.local.example .env.local   # fill in your Supabase URL + anon key
+npm install
+npm run dev                         # http://localhost:3000
+```
+
+* `npm run build` – production build (also type-checks).
+* `npm run seed:build` – regenerates `supabase/seed-*.sql` from `data/*.json` after editing the data files.
+* `prototype/` – the original HTML prototype the design is based on.
+
+Color matching uses CIEDE2000 (ΔE): **Twin** < 2.5, **Very close** < 5, **Close** < 8, **Near** < 12, otherwise **Stand-in**.

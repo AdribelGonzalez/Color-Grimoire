@@ -1,0 +1,348 @@
+'use client';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Eye, EyeOff, ImagePlus, Trash2 } from 'lucide-react';
+import { isDark, isHex } from '@/lib/color';
+import { loadStash, sortEntries, type StashEntry } from '@/lib/data';
+import { compressImage } from '@/lib/image';
+import { loadPalette } from '@/lib/palettes';
+import { indexEntries, nearest } from '@/lib/match';
+import { STATUS, useProjectOptions, type Project } from '@/lib/projects';
+import { currentUserId, removeImage, signedUrl, supabase, uploadImage } from '@/lib/supabase';
+import { Flower } from '@/components/Flower';
+import { ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
+
+interface Pin { id: string; stash_item_id: string | null; hex: string; label: string; x: number; y: number; note: string | null }
+interface Brush { hex: string; label: string; sub?: string }
+
+async function load(id: string) {
+  const sb = supabase();
+  const { data: project, error } = await sb
+    .from('projects')
+    .select('id, title, book_id, book_name, palette_id, paper_id, status, image_path, finished_image_path, notes, books(title, artist)')
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!project) return null;
+  const p = project as unknown as Project;
+  const [{ data: pins }, stash, palette, img, done] = await Promise.all([
+    sb.from('project_pins').select('id, stash_item_id, hex, label, x, y, note').eq('project_id', id).order('created_at'),
+    loadStash(),
+    p.palette_id ? loadPalette(p.palette_id) : Promise.resolve(null),
+    signedUrl(p.image_path),
+    signedUrl(p.finished_image_path),
+  ]);
+  return {
+    project: p,
+    pins: ((pins ?? []) as Pin[]).map((x) => ({ ...x, x: +x.x, y: +x.y })),
+    entries: stash.entries.filter((e) => isHex(e.hex)).sort(sortEntries),
+    palette,
+    img,
+    done,
+  };
+}
+
+export default function PlannerPage() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const toast = useToast();
+  const { data, error, loading, reload } = useAsync(() => load(id), [id]);
+  const [pins, setPins] = useState<Pin[]>([]);
+  const [brush, setBrush] = useState<Brush | null>(null);
+  const [show, setShow] = useState(true);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const [source, setSource] = useState<'palette' | 'stash'>('stash');
+  const [editing, setEditing] = useState(false);
+  const [showDone, setShowDone] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: string | null; x0: number; y0: number; moved: boolean; pointer: number } | null>(null);
+
+  useEffect(() => { if (data) { setPins(data.pins); if (data.palette?.palette_colors.length) setSource('palette'); } }, [data]);
+
+  const brushes = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return (data?.entries ?? [])
+      .filter((e) => !s || [e.code, e.name, e.brand, e.line, ...e.tags].some((v) => v?.toLowerCase().includes(s)))
+      .slice(0, 120);
+  }, [data, q]);
+
+  // Stash matches for palette colors, so a palette swatch drops a pin labeled with a real marker code.
+  const paletteBrushes: Brush[] = useMemo(() => {
+    if (!data?.palette) return [];
+    const idx = indexEntries(data.entries);
+    return data.palette.palette_colors.map((c) => {
+      const best = nearest(idx, c.hex, 1)[0];
+      return best ? { hex: best.e.hex!, label: best.e.code || best.e.name, sub: `for ${c.hex}` } : { hex: c.hex, label: c.label ?? c.hex };
+    });
+  }, [data]);
+
+  if (loading && !data) return <main className="wrap"><Loading what="this page" /></main>;
+  if (error) return <main className="wrap"><ErrorNote error={error} /></main>;
+  if (!data) return <main className="wrap"><p className="empty">Page not found.</p></main>;
+  const { project } = data;
+
+  const pos = (e: React.PointerEvent) => {
+    const r = stageRef.current!.getBoundingClientRect();
+    return { x: Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100)), y: Math.min(100, Math.max(0, ((e.clientY - r.top) / r.height) * 100)) };
+  };
+
+  async function drop(x: number, y: number) {
+    if (!brush) return toast('Pick a color first');
+    const user_id = await currentUserId();
+    const tmp: Pin = { id: 'tmp-' + Date.now(), stash_item_id: null, hex: brush.hex, label: brush.label, x, y, note: null };
+    setPins((p) => [...p, tmp]);
+    const { data: row, error } = await supabase()
+      .from('project_pins')
+      .insert({ user_id, project_id: project.id, hex: brush.hex, label: brush.label, x: +x.toFixed(3), y: +y.toFixed(3) })
+      .select('id, stash_item_id, hex, label, x, y, note')
+      .single();
+    if (error) { toast(error.message); setPins((p) => p.filter((q) => q.id !== tmp.id)); return; }
+    setPins((p) => p.map((q) => (q.id === tmp.id ? { ...(row as Pin), x, y } : q)));
+  }
+  async function movePin(pinId: string, x: number, y: number) {
+    await supabase().from('project_pins').update({ x: +x.toFixed(3), y: +y.toFixed(3) }).eq('id', pinId);
+  }
+  async function deletePin(pinId: string) {
+    setPins((p) => p.filter((q) => q.id !== pinId));
+    setSelected(null);
+    await supabase().from('project_pins').delete().eq('id', pinId);
+  }
+
+  const legend = [...new Map(pins.map((p) => [p.label + p.hex, p])).values()].map((p) => ({ ...p, count: pins.filter((q) => q.label === p.label && q.hex === p.hex).length }));
+  const sel = pins.find((p) => p.id === selected) ?? null;
+
+  return (
+    <>
+      <PageHead eyebrow={project.books ? `${project.books.artist ?? ''} · ${project.books.title}` : 'Page planner'} title={project.title}>
+        <Link href="/planner" className="btn small"><ArrowLeft size={16} /> Pages</Link>
+        <PencilButton label="Edit page" onClick={() => setEditing(true)} />
+      </PageHead>
+      <main className="wrap">
+        <div className="flex flex-wrap gap-1.5">
+          {STATUS.map(([s, l]) => (
+            <button key={s} className="filter" aria-pressed={project.status === s} onClick={async () => { await supabase().from('projects').update({ status: s }).eq('id', project.id); reload(); }}>{l}</button>
+          ))}
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <section className="card grid gap-3 !p-3">
+            {!data.img ? (
+              <div className="empty">
+                <p>Add a photo of the blank page to start dropping pins.</p>
+                <UploadButton label="Upload page photo" onFile={async (f) => {
+                  const path = await uploadImage(await compressImage(f), 'projects', 'page');
+                  await supabase().from('projects').update({ image_path: path }).eq('id', project.id);
+                  reload();
+                }} />
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button className="btn small" onClick={() => setShow(!show)}>{show ? <EyeOff size={16} /> : <Eye size={16} />} {show ? 'Hide pins' : 'Show pins'}</button>
+                  {data.done && <button className="btn small" onClick={() => setShowDone(!showDone)}>{showDone ? 'Show plan' : 'Show finished'}</button>}
+                  {brush ? (
+                    <span className="chip"><b>DROPPING</b><span className="inline-block h-3 w-3 rounded-full" style={{ background: brush.hex, border: '1.5px solid var(--ink)' }} /> {brush.label}</span>
+                  ) : <span className="sub">Pick a color, then tap the page.</span>}
+                </div>
+                <div
+                  ref={stageRef}
+                  className="stage"
+                  onPointerDown={(e) => {
+                    if (showDone) return;
+                    const target = (e.target as HTMLElement).closest('[data-pin]') as HTMLElement | null;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    drag.current = { id: target?.dataset.pin ?? null, x0: e.clientX, y0: e.clientY, moved: false, pointer: e.pointerId };
+                  }}
+                  onPointerMove={(e) => {
+                    const d = drag.current;
+                    if (!d || d.pointer !== e.pointerId) return;
+                    if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 6) d.moved = true;
+                    if (d.id && d.moved) {
+                      const { x, y } = pos(e);
+                      setPins((p) => p.map((q) => (q.id === d.id ? { ...q, x, y } : q)));
+                    }
+                  }}
+                  onPointerUp={(e) => {
+                    const d = drag.current;
+                    drag.current = null;
+                    if (!d) return;
+                    const { x, y } = pos(e);
+                    if (d.id) {
+                      if (d.moved) movePin(d.id, x, y);
+                      else setSelected(d.id === selected ? null : d.id);
+                    } else if (!d.moved) {
+                      setSelected(null);
+                      if (show) drop(x, y);
+                    }
+                  }}
+                  onPointerCancel={() => (drag.current = null)}
+                  onContextMenu={(e) => e.preventDefault()}
+                >
+                  <img src={showDone && data.done ? data.done : data.img} alt={project.title} draggable={false} />
+                  {show && !showDone && pins.map((p) => (
+                    <span
+                      key={p.id}
+                      data-pin={p.id}
+                      className="absolute grid -translate-x-1/2 -translate-y-full cursor-grab place-items-center"
+                      style={{ left: `${p.x}%`, top: `${p.y}%`, pointerEvents: 'auto', touchAction: 'none', zIndex: p.id === selected ? 3 : 2 }}
+                    >
+                      <span
+                        className="rounded-full px-1.5 text-[12px] leading-[20px] font-bold whitespace-nowrap"
+                        style={{ background: p.hex, color: isDark(p.hex) ? '#fffbf3' : '#2f2734', border: '2.5px solid #2f2734', boxShadow: p.id === selected ? '0 0 0 3px #fff, 0 0 0 5px #8f6fe8' : '0 2px 0 #2f2734' }}
+                      >{p.label}</span>
+                      <span style={{ width: 0, height: 0, borderLeft: '6px solid transparent', borderRight: '6px solid transparent', borderTop: '8px solid #2f2734' }} />
+                    </span>
+                  ))}
+                </div>
+                {sel && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-2xl p-2" style={{ border: '2.5px solid var(--ink)', background: 'var(--lav-soft)' }}>
+                    <Flower hex={sel.hex} size={32} stroke={2} />
+                    <b className="font-[family-name:var(--font-display)] text-lg">{sel.label}</b>
+                    <span className="sub text-xs">Drag the pin to move it</span>
+                    <button className="btn small ml-auto" onClick={() => deletePin(sel.id)}><Trash2 size={14} /> Remove pin</button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+
+          <aside className="grid content-start gap-4">
+            <section className="card grid gap-2 !p-3">
+              <h3 className="text-[1.4rem]">Color to drop</h3>
+              {paletteBrushes.length > 0 && (
+                <div className="flex gap-2">
+                  <button className="mode" aria-pressed={source === 'palette'} onClick={() => setSource('palette')}>Palette</button>
+                  <button className="mode" aria-pressed={source === 'stash'} onClick={() => setSource('stash')}>Stash</button>
+                </div>
+              )}
+              {source === 'palette' && paletteBrushes.length > 0 ? (
+                <div className="flex flex-wrap gap-1">
+                  {paletteBrushes.map((b) => (
+                    <button key={b.hex} className="swatch-btn" aria-pressed={brush?.hex === b.hex} style={brush?.hex === b.hex ? { borderColor: 'var(--ink)', background: 'var(--lav-soft)' } : undefined} onClick={() => setBrush(b)}>
+                      <Flower hex={b.hex} size={38} stroke={2.5} />
+                      <b className="!text-[.9rem]">{b.label}</b>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  <input className="input" type="search" placeholder="Search code, name, tag" value={q} onChange={(e) => setQ(e.target.value)} />
+                  <div className="grid max-h-[50dvh] grid-cols-4 gap-1 overflow-auto">
+                    {brushes.map((e: StashEntry) => (
+                      <button key={e.key} className="swatch-btn" style={brush?.label === e.code && brush.hex === e.hex ? { borderColor: 'var(--ink)', background: 'var(--lav-soft)' } : undefined} onClick={() => setBrush({ hex: e.hex!, label: e.code || e.name, sub: e.line })}>
+                        <Flower hex={e.hex} size={34} stroke={2.5} tilt={e.key} />
+                        <b className="!text-[.9rem]">{e.code}</b>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+            <section className="card grid gap-2 !p-3">
+              <h3 className="text-[1.4rem]">Legend</h3>
+              {legend.length === 0 ? <p className="sub">Pins you drop are listed here.</p> : (
+                <ul className="m-0 grid list-none gap-1 p-0">
+                  {legend.map((l) => (
+                    <li key={l.label + l.hex} className="flex items-center gap-2">
+                      <Flower hex={l.hex} size={28} stroke={2} />
+                      <b className="font-[family-name:var(--font-display)] text-lg">{l.label}</b>
+                      <span className="sub text-xs">{l.count}×</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </aside>
+        </div>
+      </main>
+      {editing && (
+        <EditProject
+          project={project}
+          onClose={() => setEditing(false)}
+          onSaved={() => { setEditing(false); reload(); }}
+          onDeleted={() => router.push('/planner')}
+        />
+      )}
+    </>
+  );
+}
+
+function UploadButton({ label, onFile }: { label: string; onFile: (f: File) => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  return (
+    <label className="btn primary">
+      <ImagePlus size={18} /> {busy ? 'Uploading…' : label}
+      <input type="file" accept="image/*" hidden disabled={busy} onChange={async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        setBusy(true);
+        try { await onFile(f); } catch (err) { toast(err instanceof Error ? err.message : 'Upload failed'); } finally { setBusy(false); }
+      }} />
+    </label>
+  );
+}
+
+function EditProject({ project, onClose, onSaved, onDeleted }: { project: Project; onClose: () => void; onSaved: () => void; onDeleted: () => void }) {
+  const { data: opts } = useProjectOptions();
+  const [title, setTitle] = useState(project.title);
+  const [bookId, setBookId] = useState(project.book_id ?? '');
+  const [paletteId, setPaletteId] = useState(project.palette_id ?? '');
+  const [paperId, setPaperId] = useState(project.paper_id ?? '');
+  const [notes, setNotes] = useState(project.notes ?? '');
+  const toast = useToast();
+  async function save() {
+    const { error } = await supabase().from('projects').update({ title: title.trim() || project.title, book_id: bookId || null, palette_id: paletteId || null, paper_id: paperId || null, notes: notes.trim() || null }).eq('id', project.id);
+    if (error) toast(error.message); else onSaved();
+  }
+  async function replace(kind: 'image_path' | 'finished_image_path', f: File) {
+    const path = await uploadImage(await compressImage(f), 'projects', kind === 'image_path' ? 'page' : 'finished');
+    await removeImage(project[kind]);
+    await supabase().from('projects').update({ [kind]: path }).eq('id', project.id);
+    toast('Photo saved');
+    onSaved();
+  }
+  async function remove() {
+    if (!confirm(`Delete “${project.title}” and its pins?`)) return;
+    await removeImage(project.image_path);
+    await removeImage(project.finished_image_path);
+    await supabase().from('projects').delete().eq('id', project.id);
+    onDeleted();
+  }
+  return (
+    <Sheet title="Edit page" onClose={onClose}>
+      <div className="grid gap-3">
+        <label className="label"><span>Title</span><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+        <label className="label"><span>Book</span>
+          <select className="select" value={bookId} onChange={(e) => setBookId(e.target.value)}>
+            <option value="">None</option>
+            {opts?.books.map((b) => <option key={b.id} value={b.id}>{b.artist ? `${b.artist}: ` : ''}{b.title}</option>)}
+          </select>
+        </label>
+        <label className="label"><span>Palette</span>
+          <select className="select" value={paletteId} onChange={(e) => setPaletteId(e.target.value)}>
+            <option value="">None</option>
+            {opts?.palettes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+        <label className="label"><span>Paper</span>
+          <select className="select" value={paperId} onChange={(e) => setPaperId(e.target.value)}>
+            <option value="">None</option>
+            {opts?.papers.map((p) => <option key={p.id} value={p.id}>{p.brand ? `${p.brand} ` : ''}{p.name}</option>)}
+          </select>
+        </label>
+        <label className="label"><span>Notes</span><textarea className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+        <div className="flex flex-wrap gap-2">
+          <UploadButton label="Replace page photo" onFile={(f) => replace('image_path', f)} />
+          <UploadButton label="Add finished photo" onFile={(f) => replace('finished_image_path', f)} />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn primary" onClick={save}>Save</button>
+          <button className="btn small ghost" onClick={remove}><Trash2 size={14} /> Delete page</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}

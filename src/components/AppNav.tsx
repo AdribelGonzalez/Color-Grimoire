@@ -1,0 +1,48 @@
+'use client';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect } from 'react';
+import { Palette, Sparkles, MapPin, Layers, BookOpen, Menu } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
+
+const TABS = [
+  { href: '/', label: 'Stash', icon: Sparkles, match: (p: string) => p === '/' || p.startsWith('/stash') },
+  { href: '/palettes', label: 'Palettes', icon: Palette },
+  { href: '/planner', label: 'Planner', icon: MapPin },
+  { href: '/paper', label: 'Paper', icon: Layers },
+  { href: '/books', label: 'Books', icon: BookOpen },
+  { href: '/more', label: 'More', icon: Menu, match: (p: string) => p.startsWith('/more') || p.startsWith('/catalog') },
+];
+
+export function AppNav() {
+  const path = usePathname();
+  // Pull the theme saved on my account so it follows me across devices.
+  useEffect(() => {
+    supabase()
+      .from('profiles')
+      .select('theme')
+      .maybeSingle()
+      .then(({ data }) => {
+        const t = data?.theme as ThemePref | undefined;
+        if (t && t !== currentPref()) applyTheme(t);
+      });
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    const fn = () => currentPref() === 'system' && applyTheme('system');
+    mq.addEventListener('change', fn);
+    return () => mq.removeEventListener('change', fn);
+  }, []);
+  return (
+    <nav className="tabbar" aria-label="Main">
+      {TABS.map(({ href, label, icon: Icon, match }) => {
+        const active = match ? match(path) : path.startsWith(href);
+        return (
+          <Link key={href} href={href} className="tab" aria-current={active ? 'page' : undefined}>
+            <Icon size={24} strokeWidth={2.4} />
+            <span>{label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
