@@ -16,19 +16,16 @@ Built with Next.js (App Router), React, Tailwind, Lucide and Supabase (Auth, Pos
 3. New query → paste [`supabase/seed-catalog.sql`](supabase/seed-catalog.sql) → **Run**.
    This loads the shared catalog: 25 sets (Ohuhu Honolulu 344 / Oahu 320 with all colors), 11 papers and 41 coloring books.
 
-### 2. Lock sign-in to invited people only and turn on 6-digit codes
+### 2. Lock sign-in to invited people and create your logins
 1. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up". Keep **Email** enabled.
-2. **Authentication → Emails → Magic Link** template: replace the body with something like
-   ```html
-   <h2>Your Color Grimoire code</h2>
-   <p>Enter this code in the app: <strong>{{ .Token }}</strong></p>
-   ```
-   Codes work inside the home-screen app (links would open Safari instead).
-3. **Authentication → Users → Add user → Create new user**: add your email (tick **Auto Confirm User**).
-   Do the same for your friend's email. They sign in with the code too.
+2. **Authentication → Users → Add user → Create new user**: enter your email and a password, tick **Auto Confirm User**.
+   Do the same for your friend. You both sign in on the **Password** tab (the default).
+3. *Optional, email codes:* Supabase only lets you edit email templates after you add custom SMTP
+   (**Authentication → Emails → SMTP Settings**, e.g. Gmail with an app password). Then edit the **Magic Link** template to
+   `<p>Your Color Grimoire code: <strong>{{ .Token }}</strong></p>` and the "Email me a code" tab will work.
 
 ### 3. Load your personal library
-1. Open [`supabase/seed-my-library.sql`](supabase/seed-my-library.sql), replace `YOUR-EMAIL@example.com` (line 6) with your login email.
+1. Open [`supabase/seed-my-library.sql`](supabase/seed-my-library.sql), replace `YOUR-EMAIL@example.com` (line 9) with your login email.
 2. Paste it into the SQL Editor and **Run**. This marks your sets as owned, adds your open-stock pencils, tools,
    papers with your test notes, and your 41 books linked to your Google Drive PDFs.
    (Your friend doesn't run this; they pick their own sets in the app.)

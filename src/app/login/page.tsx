@@ -7,7 +7,7 @@ import { Toggle } from '@/components/ui';
 type Mode = 'code' | 'password';
 
 export default function LoginPage() {
-  const [mode, setMode] = useState<Mode>('code');
+  const [mode, setMode] = useState<Mode>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -53,7 +53,7 @@ export default function LoginPage() {
         <div className="mb-4 flex gap-1.5">
           {['#ff97b4', '#ffe2aa', '#8ee3e0', '#b0c571', '#f7c9a4'].map((c) => <Flower key={c} hex={c} size={30} tilt={c} />)}
         </div>
-        <Toggle label="Sign-in method" value={mode} onChange={(m) => { setMode(m); setMsg(null); }} options={[['code', 'Email me a code'], ['password', 'Password']] as const} />
+        <Toggle label="Sign-in method" value={mode} onChange={(m) => { setMode(m); setMsg(null); }} options={[['password', 'Password'], ['code', 'Email me a code']] as const} />
 
         {mode === 'code' && !sent && (
           <form onSubmit={sendCode} className="mt-4 grid gap-3">
@@ -83,7 +83,7 @@ export default function LoginPage() {
               <input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             </label>
             <button className="btn primary" disabled={busy}>{busy ? 'Opening…' : 'Sign in'}</button>
-            <p className="sub">No password yet? Sign in with a code, then set one in More → Account.</p>
+            <p className="sub">Forgot it? Ask the grimoire keeper to reset it in Supabase, or change it later in More → Account.</p>
           </form>
         )}
         {msg && <p className="note mt-3" style={{ borderColor: 'var(--warn)' }}>{msg}</p>}
