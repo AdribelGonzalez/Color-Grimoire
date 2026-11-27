@@ -1,0 +1,4166 @@
+{
+ "honolulu": [
+  {
+   "code": "Y111",
+   "old_code": "Y2",
+   "hex": "#e3af35",
+   "name": "Mustard",
+   "family": "Yellows"
+  },
+  {
+   "code": "Y26",
+   "old_code": "Y3",
+   "hex": "#e8c470",
+   "name": "Light Gold",
+   "family": "Yellows"
+  },
+  {
+   "code": "Y216",
+   "old_code": "YR1",
+   "hex": "#c38c49",
+   "name": "Caramel",
+   "family": "Golden Browns"
+  },
+  {
+   "code": "YR313",
+   "old_code": "BR2",
+   "hex": "#b77855",
+   "name": "Potato Brown",
+   "family": "Tan Browns"
+  },
+  {
+   "code": "R014",
+   "old_code": "R2",
+   "hex": "#bf544c",
+   "name": "Deep Vermillion",
+   "family": "Pink Reds"
+  },
+  {
+   "code": "R210",
+   "old_code": "R1",
+   "hex": "#d38092",
+   "name": "Deep Blush",
+   "family": "Dusty Pinks"
+  },
+  {
+   "code": "R413",
+   "old_code": "R5",
+   "hex": "#b95369",
+   "name": "Amaranth",
+   "family": "Pink Reds"
+  },
+  {
+   "code": "RV08",
+   "old_code": "R10",
+   "hex": "#e396b8",
+   "name": "Pastel Pink",
+   "family": "Bright Purple Pinks"
+  },
+  {
+   "code": "RV311",
+   "old_code": "P2",
+   "hex": "#b9478c",
+   "name": "Pansy",
+   "family": "Bright Purple Pinks"
+  },
+  {
+   "code": "V010",
+   "old_code": "P4",
+   "hex": "#9277aa",
+   "name": "Faded Violet",
+   "family": "Dusty Purples"
+  },
+  {
+   "code": "V18",
+   "old_code": "P3",
+   "hex": "#d5b0cf",
+   "name": "Bright Lavender",
+   "family": "Purples"
+  },
+  {
+   "code": "V416",
+   "old_code": "P5",
+   "hex": "#4a3f81",
+   "name": "",
+   "family": "Cool Purples"
+  },
+  {
+   "code": "Y07",
+   "old_code": "GY6",
+   "hex": "#e8d588",
+   "name": "",
+   "family": "Yellows"
+  },
+  {
+   "code": "Y213",
+   "old_code": "YR2",
+   "hex": "#d98f44",
+   "name": "Dark Marigold",
+   "family": "Bright Coppers"
+  },
+  {
+   "code": "YR07",
+   "old_code": "YR4",
+   "hex": "#f3bd99",
+   "name": "Salmon Orange",
+   "family": "Bright Coppers"
+  },
+  {
+   "code": "YR112",
+   "old_code": "YR3",
+   "hex": "#e5843f",
+   "name": "Orange",
+   "family": "Oranges"
+  },
+  {
+   "code": "YR39",
+   "old_code": "BR3",
+   "hex": "#dea182",
+   "name": "Cinnamon",
+   "family": "Bright Coppers"
+  },
+  {
+   "code": "YR515",
+   "old_code": "YR5",
+   "hex": "#c27559",
+   "name": "Burnt Silenna",
+   "family": "Bright Coppers"
+  },
+  {
+   "code": "E415",
+   "old_code": "BR1",
+   "hex": "#8e6b57",
+   "name": "Cedar Brown",
+   "family": "Yellow Coppers"
+  },
+  {
+   "code": "R28",
+   "old_code": "R9",
+   "hex": "#e397b1",
+   "name": "Pink Carnation",
+   "family": "Dusty Pinks"
+  },
+  {
+   "code": "R215",
+   "old_code": "R8",
+   "hex": "#944d53",
+   "name": "Morello Cherry",
+   "family": "Reds"
+  },
+  {
+   "code": "R412",
+   "old_code": "R4",
+   "hex": "#c15169",
+   "name": "Cerise",
+   "family": "Reds"
+  },
+  {
+   "code": "R514",
+   "old_code": "R7",
+   "hex": "#8b5062",
+   "name": "Prune Juice",
+   "family": "Reds"
+  },
+  {
+   "code": "RV212",
+   "old_code": "RP1",
+   "hex": "#ce347d",
+   "name": "Rich Raspberry",
+   "family": "Bright Pinks"
+  },
+  {
+   "code": "Y29",
+   "old_code": "YR33",
+   "hex": "#e2a03f",
+   "name": "Melon Yellow",
+   "family": "Golden Browns"
+  },
+  {
+   "code": "YR17",
+   "old_code": "Y4",
+   "hex": "#f1b787",
+   "name": "",
+   "family": "Oranges"
+  },
+  {
+   "code": "E22",
+   "old_code": "GY173",
+   "hex": "#efe4c6",
+   "name": "",
+   "family": "Dusty Yellow Greens"
+  },
+  {
+   "code": "R013",
+   "old_code": "Y5",
+   "hex": "#d36959",
+   "name": "",
+   "family": "Corals"
+  },
+  {
+   "code": "R46",
+   "old_code": "R12",
+   "hex": "#d3868c",
+   "name": "",
+   "family": "Dusty Pinks"
+  },
+  {
+   "code": "RV111",
+   "old_code": "RP6",
+   "hex": "#d6558e",
+   "name": "Hot Pink",
+   "family": "Bright Pinks"
+  },
+  {
+   "code": "BV29",
+   "old_code": "R13",
+   "hex": "#6471a5",
+   "name": "",
+   "family": "Dusty Purple Blues"
+  },
+  {
+   "code": "BV31",
+   "old_code": "BG3",
+   "hex": "#e3e8ec",
+   "name": "Cloud Blue",
+   "family": "Blue Greys"
+  },
+  {
+   "code": "B02",
+   "old_code": "BG4",
+   "hex": "#c3e2e5",
+   "name": "",
+   "family": "Ice Blue Greens"
+  },
+  {
+   "code": "B114",
+   "old_code": "B64",
+   "hex": "#177696",
+   "name": "Cerulean Blue",
+   "family": "Ice Green Blues"
+  },
+  {
+   "code": "BG212",
+   "old_code": "G4",
+   "hex": "#3daa8d",
+   "name": "Bright Pine Green",
+   "family": "Jade Greens"
+  },
+  {
+   "code": "G013",
+   "old_code": "BG5",
+   "hex": "#80aeac",
+   "name": "",
+   "family": "Dusty Blue Greens"
+  },
+  {
+   "code": "Y27",
+   "old_code": "Y1",
+   "hex": "#e6bb5f",
+   "name": "Sunflower",
+   "family": "Yellows"
+  },
+  {
+   "code": "Y28",
+   "old_code": "Y6",
+   "hex": "#e1b053",
+   "name": "Corn Yellow",
+   "family": "Yellows"
+  },
+  {
+   "code": "Y315",
+   "old_code": "Y8",
+   "hex": "#bb8e4b",
+   "name": "Olive Yellow",
+   "family": "Dusty Yellow Browns"
+  },
+  {
+   "code": "Y415",
+   "old_code": "Y9",
+   "hex": "#c5925b",
+   "name": "Sand Storm",
+   "family": "Golden Browns"
+  },
+  {
+   "code": "Y611",
+   "old_code": "Y11",
+   "hex": "#cba880",
+   "name": "Dark Sand",
+   "family": "Earth Browns"
+  },
+  {
+   "code": "YR04",
+   "old_code": "R18",
+   "hex": "#f8e6d8",
+   "name": "Pastel Peach",
+   "family": "Fair Skin"
+  },
+  {
+   "code": "YR111",
+   "old_code": "Y10",
+   "hex": "#e68944",
+   "name": "",
+   "family": "Oranges"
+  },
+  {
+   "code": "YR33",
+   "old_code": "R19",
+   "hex": "#f7ddd0",
+   "name": "Rose Cream",
+   "family": "Fair Skin"
+  },
+  {
+   "code": "YR34",
+   "old_code": "R20",
+   "hex": "#f3ccbd",
+   "name": "Peach Cream",
+   "family": "Fair Skin"
+  },
+  {
+   "code": "E212",
+   "old_code": "Y7",
+   "hex": "#bda776",
+   "name": "",
+   "family": "Dusty Green Yellow Browns"
+  },
+  {
+   "code": "E511",
+   "old_code": "Y12",
+   "hex": "#956d63",
+   "name": "Chocolate Mocha",
+   "family": "Red Browns"
+  },
+  {
+   "code": "E515",
+   "old_code": "Y13",
+   "hex": "#625350",
+   "name": "Black Brown",
+   "family": "Red Browns"
+  },
+  {
+   "code": "BV315",
+   "old_code": "PB4",
+   "hex": "#366792",
+   "name": "Cobalt Blue",
+   "family": "Dusty Purple Blues"
+  },
+  {
+   "code": "BV514",
+   "old_code": "PB5",
+   "hex": "#516a93",
+   "name": "Vintage Navy",
+   "family": "Dusty Purple Blues"
+  },
+  {
+   "code": "B310",
+   "old_code": "BGII03",
+   "hex": "#aec5cd",
+   "name": "Blue Dusk",
+   "family": "Blue Greys"
+  },
+  {
+   "code": "B315",
+   "old_code": "PB11",
+   "hex": "#4e7d8f",
+   "name": "Deep Cerulean",
+   "family": "Ice Green Blues"
+  },
+  {
+   "code": "B411",
+   "old_code": "BGII05",
+   "hex": "#7794a4",
+   "name": "Rich Slate Blue",
+   "family": "Blue Greys"
+  },
+  {
+   "code": "B415",
+   "old_code": "BGII09",
+   "hex": "#4c5a65",
+   "name": "Stormy Night",
+   "family": "Blue Greys"
+  },
+  {
+   "code": "BG05",
+   "old_code": "BG68",
+   "hex": "#a7d4d9",
+   "name": "Light Sea Blue",
+   "family": "Ice Blue Greens"
+  },
+  {
+   "code": "BG215",
+   "old_code": "BG8",
+   "hex": "#168b78",
+   "name": "",
+   "family": "Dusty Blue Greens"
+  },
+  {
+   "code": "BG314",
+   "old_code": "BG6",
+   "hex": "#048984",
+   "name": "Peacock Green",
+   "family": "Bright Blue Greens"
+  },
+  {
+   "code": "BG315",
+   "old_code": "BG7",
+   "hex": "#2f8079",
+   "name": "Castleton Green",
+   "family": "Bright Blue Greens"
+  },
+  {
+   "code": "G311",
+   "old_code": "G3",
+   "hex": "#5db180",
+   "name": "",
+   "family": "Cool Greens"
+  },
+  {
+   "code": "G316",
+   "old_code": "BG2",
+   "hex": "#356f63",
+   "name": "Deep Jade Green",
+   "family": "Cool Greens"
+  },
+  {
+   "code": "BV310",
+   "old_code": "PB2",
+   "hex": "#5382b6",
+   "name": "Brilliant Blue",
+   "family": "Pure Blues"
+  },
+  {
+   "code": "B08",
+   "old_code": "PB7",
+   "hex": "#87c4d6",
+   "name": "Cotton Candy Blue",
+   "family": "Ice Green Blues"
+  },
+  {
+   "code": "B111",
+   "old_code": "PB8",
+   "hex": "#2197c9",
+   "name": "Pool Blue",
+   "family": "Ice Green Blues"
+  },
+  {
+   "code": "BG114",
+   "old_code": "PB9",
+   "hex": "#5fb2b8",
+   "name": "",
+   "family": "Ice Blue Greens"
+  },
+  {
+   "code": "BG311",
+   "old_code": "PB10",
+   "hex": "#51b2a1",
+   "name": "Turquoise",
+   "family": "Bright Blue Greens"
+  },
+  {
+   "code": "G36",
+   "old_code": "G8",
+   "hex": "#91c499",
+   "name": "",
+   "family": "Cool Greens"
+  },
+  {
+   "code": "G310",
+   "old_code": "G2",
+   "hex": "#6aa974",
+   "name": "Shamrock Green",
+   "family": "Cool Greens"
+  },
+  {
+   "code": "G312",
+   "old_code": "G1",
+   "hex": "#25936e",
+   "name": "Emerald Green",
+   "family": "Jade Greens"
+  },
+  {
+   "code": "G410",
+   "old_code": "GY2",
+   "hex": "#93b568",
+   "name": "Grass Green",
+   "family": "Greens"
+  },
+  {
+   "code": "CG18",
+   "old_code": "CGII04",
+   "hex": "#9ba4ad",
+   "name": "",
+   "family": "Cool Greys"
+  },
+  {
+   "code": "BGY24",
+   "old_code": "CGII07",
+   "hex": "#738088",
+   "name": "Storm Grey",
+   "family": "Cool Greys"
+  },
+  {
+   "code": "120",
+   "old_code": "120",
+   "hex": "#2a2c29",
+   "name": "Black",
+   "family": "Natural Greys"
+  },
+  {
+   "code": "RV314",
+   "old_code": "P1",
+   "hex": "#944071",
+   "name": "Grape Juice",
+   "family": "Bright Purple Pinks"
+  },
+  {
+   "code": "V13",
+   "old_code": "R11",
+   "hex": "#dfd3e7",
+   "name": "Greyed Lavender",
+   "family": "Dusty Purples"
+  },
+  {
+   "code": "BV38",
+   "old_code": "PB1",
+   "hex": "#8fb5d9",
+   "name": "Sky Blue",
+   "family": "Pure Blues"
+  },
+  {
+   "code": "B115",
+   "old_code": "PB6",
+   "hex": "#0d5e95",
+   "name": "Classic Blue",
+   "family": "Ice Blues"
+  },
+  {
+   "code": "G114",
+   "old_code": "G5",
+   "hex": "#639387",
+   "name": "",
+   "family": "Dusty Blue Greens"
+  },
+  {
+   "code": "G315",
+   "old_code": "BG1",
+   "hex": "#1f7a6b",
+   "name": "Dark Emerald",
+   "family": "Jade Greens"
+  },
+  {
+   "code": "G49",
+   "old_code": "GY1",
+   "hex": "#acc88e",
+   "name": "Sour Apple",
+   "family": "Greens"
+  },
+  {
+   "code": "YG012",
+   "old_code": "GY4",
+   "hex": "#cac976",
+   "name": "Yellow Green",
+   "family": "Yellow Greens"
+  },
+  {
+   "code": "YG211",
+   "old_code": "GY5",
+   "hex": "#acb655",
+   "name": "",
+   "family": "Yellow Greens"
+  },
+  {
+   "code": "YG510",
+   "old_code": "GY3",
+   "hex": "#acc061",
+   "name": "Bud Green",
+   "family": "Greens"
+  },
+  {
+   "code": "YGY11",
+   "old_code": "WG01",
+   "hex": "#d5ccc3",
+   "name": "Collingwood Grey",
+   "family": "Warm Greys"
+  },
+  {
+   "code": "WG10",
+   "old_code": "CGII00",
+   "hex": "#f5f5f3",
+   "name": "Porcelain",
+   "family": "Cool Greys"
+  },
+  {
+   "code": "G112",
+   "old_code": "G9",
+   "hex": "#94b6a6",
+   "name": "Pale Cobalt Green",
+   "family": "Dusty Blue Greens"
+  },
+  {
+   "code": "G113",
+   "old_code": "G6",
+   "hex": "#71a28f",
+   "name": "",
+   "family": "Dusty Blue Greens"
+  },
+  {
+   "code": "G43",
+   "old_code": "GY172",
+   "hex": "#dae6ce",
+   "name": "",
+   "family": "Cool Greens"
+  },
+  {
+   "code": "YG06",
+   "old_code": "GY7",
+   "hex": "#dbdfa4",
+   "name": "",
+   "family": "Yellow Greens"
+  },
+  {
+   "code": "YG212",
+   "old_code": "GY8",
+   "hex": "#9c9350",
+   "name": "Guacamole",
+   "family": "Green Yellows"
+  },
+  {
+   "code": "CG17",
+   "old_code": "CG5",
+   "hex": "#a0a4ad",
+   "name": "Cool Grey",
+   "family": "Cool Greys"
+  },
+  {
+   "code": "BGY15",
+   "old_code": "GG5",
+   "hex": "#909e9f",
+   "name": "Blue Steel Grey",
+   "family": "Green Greys"
+  },
+  {
+   "code": "WG26",
+   "old_code": "WG3",
+   "hex": "#bdb5b3",
+   "name": "",
+   "family": "Warm Greys"
+  },
+  {
+   "code": "WG27",
+   "old_code": "WG4",
+   "hex": "#aba3a0",
+   "name": "Antique Silver",
+   "family": "Warm Greys"
+  },
+  {
+   "code": "GG03",
+   "old_code": "GG1",
+   "hex": "#d3dfdd",
+   "name": "Silver Cloud",
+   "family": "Green Greys"
+  },
+  {
+   "code": "GG05",
+   "old_code": "GG3",
+   "hex": "#9caba8",
+   "name": "Evergreen Fog",
+   "family": "Green Greys"
+  },
+  {
+   "code": "GG10",
+   "old_code": "CG2",
+   "hex": "#d6d7d9",
+   "name": "Soft Cool Grey",
+   "family": "Cool Greys"
+  },
+  {
+   "code": "R015",
+   "old_code": "R3",
+   "hex": "#aa454b",
+   "name": "Crimson",
+   "family": "Corals"
+  },
+  {
+   "code": "R16",
+   "old_code": "R21",
+   "hex": "#f4c6c6",
+   "name": "Light Salmon",
+   "family": "Pink Reds"
+  },
+  {
+   "code": "R213",
+   "old_code": "R6",
+   "hex": "#b24c61",
+   "name": "Pomegranate",
+   "family": "Reds"
+  },
+  {
+   "code": "R38",
+   "old_code": "R23",
+   "hex": "#da8aa7",
+   "name": "Rose Pink",
+   "family": "Pale Pinks"
+  },
+  {
+   "code": "RV17",
+   "old_code": "R22",
+   "hex": "#eba8b9",
+   "name": "Pink",
+   "family": "Bright Pinks"
+  },
+  {
+   "code": "RV18",
+   "old_code": "R14",
+   "hex": "#e696b3",
+   "name": "Bubblegum",
+   "family": "Pale Pinks"
+  },
+  {
+   "code": "RV19",
+   "old_code": "R15",
+   "hex": "#e38bb1",
+   "name": "Dahlia Pink",
+   "family": "Bright Pinks"
+  },
+  {
+   "code": "RV316",
+   "old_code": "R16",
+   "hex": "#7b4279",
+   "name": "Grape Jelly",
+   "family": "Purples"
+  },
+  {
+   "code": "V216",
+   "old_code": "R17",
+   "hex": "#5a4d95",
+   "name": "",
+   "family": "Cool Purples"
+  },
+  {
+   "code": "V38",
+   "old_code": "R24",
+   "hex": "#b0aed3",
+   "name": "Deep Periwinkle",
+   "family": "Blue Purples"
+  },
+  {
+   "code": "BV26",
+   "old_code": "R25",
+   "hex": "#b4b7d8",
+   "name": "Pale Blue Violet",
+   "family": "Blue Purples"
+  },
+  {
+   "code": "BV314",
+   "old_code": "PB3",
+   "hex": "#486e9f",
+   "name": "Lapis Lazuli",
+   "family": "Dusty Purple Blues"
+  },
+  {
+   "code": "YG015",
+   "old_code": "GY42",
+   "hex": "#8d8753",
+   "name": "Dark Olive",
+   "family": "Yellow Greens"
+  },
+  {
+   "code": "YG414",
+   "old_code": "GY43",
+   "hex": "#698868",
+   "name": "Dark Fern Green",
+   "family": "Greens"
+  },
+  {
+   "code": "YG415",
+   "old_code": "G7",
+   "hex": "#5d7165",
+   "name": "",
+   "family": "Dusty Blue Greens"
+  },
+  {
+   "code": "CG25",
+   "old_code": "NG03",
+   "hex": "#a9abaa",
+   "name": "Deep Grey",
+   "family": "Natural Greys"
+  },
+  {
+   "code": "BGY02",
+   "old_code": "BG9",
+   "hex": "#b9c3c5",
+   "name": "",
+   "family": "Blue Greys"
+  },
+  {
+   "code": "BGY18",
+   "old_code": "GG9",
+   "hex": "#727a7c",
+   "name": "",
+   "family": "Green Greys"
+  },
+  {
+   "code": "BGY25",
+   "old_code": "CGII08",
+   "hex": "#6b757e",
+   "name": "",
+   "family": "Cool Greys"
+  },
+  {
+   "code": "BGY35",
+   "old_code": "CGII09",
+   "hex": "#686c77",
+   "name": "",
+   "family": "Cool Greys"
+  },
+  {
+   "code": "BGY38",
+   "old_code": "NG09",
+   "hex": "#52555a",
+   "name": "Charcoal Grey",
+   "family": "Natural Greys"
+  },
+  {
+   "code": "WG37",
+   "old_code": "WG09",
+   "hex": "#636162",
+   "name": "",
+   "family": "Warm Greys"
+  },
+  {
+   "code": "GG15",
+   "old_code": "NG07",
+   "hex": "#5f646a",
+   "name": "Dark Neutral Grey",
+   "family": "Natural Greys"
+  },
+  {
+   "code": "GG16",
+   "old_code": "NG06",
+   "hex": "#696d71",
+   "name": "Dark Anchor Grey",
+   "family": "Natural Greys"
+  },
+  {
+   "code": "Y02",
+   "old_code": "Y030",
+   "hex": "#f2ebbd",
+   "name": "Lemon Chiffon",
+   "family": "Yellows"
+  },
+  {
+   "code": "Y14",
+   "old_code": "G020",
+   "hex": "#edeba0",
+   "name": "Pale Lemon Yellow",
+   "family": "Fluorescent Yellows"
+  },
+  {
+   "code": "Y45",
+   "old_code": "YR240",
+   "hex": "#ecc59a",
+   "name": "",
+   "family": "Yellow Coppers"
+  },
+  {
+   "code": "Y55",
+   "old_code": "Y120",
+   "hex": "#f8e1c2",
+   "name": "",
+   "family": "Golden Browns"
+  },
+  {
+   "code": "Y62",
+   "old_code": "E280",
+   "hex": "#f5e9d9",
+   "name": "",
+   "family": "Earth Browns"
+  },
+  {
+   "code": "Y69",
+   "old_code": "E210",
+   "hex": "#e0c6a5",
+   "name": "",
+   "family": "Earth Browns"
+  },
+  {
+   "code": "YR06",
+   "old_code": "E090",
+   "hex": "#f6d6bf",
+   "name": "",
+   "family": "Tan Browns"
+  },
+  {
+   "code": "YR11",
+   "old_code": "YR110",
+   "hex": "#fadfce",
+   "name": "Peachy Blush",
+   "family": "Corals"
+  },
+  {
+   "code": "YR43",
+   "old_code": "R080",
+   "hex": "#f9dcd4",
+   "name": "",
+   "family": "Fair Skin"
+  },
+  {
+   "code": "YR52",
+   "old_code": "YR030",
+   "hex": "#f8e4dd",
+   "name": "Cameo Rose",
+   "family": "Corals"
+  },
+  {
+   "code": "YR55",
+   "old_code": "E470",
+   "hex": "#eecabe",
+   "name": "",
+   "family": "Fair Skin"
+  },
+  {
+   "code": "YR59",
+   "old_code": "YR070",
+   "hex": "#efb19c",
+   "name": "",
+   "family": "Corals"
+  },
+  {
+   "code": "RV25",
+   "old_code": "RV180",
+   "hex": "#e7b7cf",
+   "name": "Rosy Lilac",
+   "family": "Dusty Pink Purples"
+  },
+  {
+   "code": "RV33",
+   "old_code": "RV160",
+   "hex": "#ead2e2",
+   "name": "",
+   "family": "Dusty Pink Purples"
+  },
+  {
+   "code": "RV34",
+   "old_code": "V020",
+   "hex": "#ecd1e4",
+   "name": "",
+   "family": "Purples"
+  },
+  {
+   "code": "V14",
+   "old_code": "V030",
+   "hex": "#ceb7d3",
+   "name": "",
+   "family": "Dusty Purples"
+  },
+  {
+   "code": "V22",
+   "old_code": "V230",
+   "hex": "#dcd3e8",
+   "name": "",
+   "family": "Cool Purples"
+  },
+  {
+   "code": "BV05",
+   "old_code": "B340",
+   "hex": "#a4c1e1",
+   "name": "Cornflower",
+   "family": "Dusty Purple Blues"
+  },
+  {
+   "code": "BV32",
+   "old_code": "B220",
+   "hex": "#daecf0",
+   "name": "",
+   "family": "Dusty Green Blues"
+  },
+  {
+   "code": "BV35",
+   "old_code": "B120",
+   "hex": "#b9d6e6",
+   "name": "Arctic Blue",
+   "family": "Pure Blues"
+  },
+  {
+   "code": "B03",
+   "old_code": "B030",
+   "hex": "#c8dce3",
+   "name": "Frost",
+   "family": "Ice Green Blues"
+  },
+  {
+   "code": "B05",
+   "old_code": "B050",
+   "hex": "#b2d6e2",
+   "name": "",
+   "family": "Ice Green Blues"
+  },
+  {
+   "code": "B21",
+   "old_code": "MG020",
+   "hex": "#e3f1f1",
+   "name": "",
+   "family": "Blue Greys"
+  },
+  {
+   "code": "B28",
+   "old_code": "B250",
+   "hex": "#afcce0",
+   "name": "Smoke Blue",
+   "family": "Dusty Green Blues"
+  },
+  {
+   "code": "E05",
+   "old_code": "G220",
+   "hex": "#e3e5cd",
+   "name": "",
+   "family": "Dusty Yellow Greens"
+  },
+  {
+   "code": "E14",
+   "old_code": "YG040",
+   "hex": "#dbd0be",
+   "name": "",
+   "family": "Yellow Greys"
+  },
+  {
+   "code": "E26",
+   "old_code": "Y230",
+   "hex": "#e7d3ae",
+   "name": "Pale Celery",
+   "family": "Dusty Green Yellow Browns"
+  },
+  {
+   "code": "E46",
+   "old_code": "E220",
+   "hex": "#eaba96",
+   "name": "",
+   "family": "Tan Browns"
+  },
+  {
+   "code": "E85",
+   "old_code": "E050",
+   "hex": "#e4c2c0",
+   "name": "Cherry Taupe",
+   "family": "Red Browns"
+  },
+  {
+   "code": "E92",
+   "old_code": "E380",
+   "hex": "#e1d2cb",
+   "name": "",
+   "family": "Red Browns"
+  },
+  {
+   "code": "R15",
+   "old_code": "R110",
+   "hex": "#f3c2bd",
+   "name": "Lychee Juice",
+   "family": "Fair Skin"
+  },
+  {
+   "code": "R22",
+   "old_code": "RV260",
+   "hex": "#fae6e7",
+   "name": "",
+   "family": "Dusty Pinks"
+  },
+  {
+   "code": "R27",
+   "old_code": "R120",
+   "hex": "#db8da5",
+   "name": "Pink Satin",
+   "family": "Pink Reds"
+  },
+  {
+   "code": "R54",
+   "old_code": "R250",
+   "hex": "#e1c7d2",
+   "name": "Lavender Fog",
+   "family": "Dusty Red Purples"
+  },
+  {
+   "code": "RV04",
+   "old_code": "RV030",
+   "hex": "#f0c5d9",
+   "name": "Light Orchid",
+   "family": "Pale Pinks"
+  },
+  {
+   "code": "RV05",
+   "old_code": "RV280",
+   "hex": "#f0bad2",
+   "name": "Pink Pearl",
+   "family": "Pale Pinks"
+  },
+  {
+   "code": "BG24",
+   "old_code": "G420",
+   "hex": "#c5decb",
+   "name": "Sea Glass Glue",
+   "family": "Jade Greens"
+  },
+  {
+   "code": "BG310",
+   "old_code": "G340",
+   "hex": "#aed8ce",
+   "name": "Seafoam Green",
+   "family": "Bright Blue Greens"
+  },
+  {
+   "code": "G34",
+   "old_code": "G120",
+   "hex": "#cde4ca",
+   "name": "Pale Green",
+   "family": "Bright Blue Greens"
+  },
+  {
+   "code": "G47",
+   "old_code": "G140",
+   "hex": "#a6ce90",
+   "name": "Spring Green",
+   "family": "Cool Greens"
+  },
+  {
+   "code": "CG01",
+   "old_code": "CG020",
+   "hex": "#eeeeee",
+   "name": "",
+   "family": "Natural Greys"
+  },
+  {
+   "code": "CG24",
+   "old_code": "CG050",
+   "hex": "#bbbfbe",
+   "name": "",
+   "family": "Natural Greys"
+  },
+  {
+   "code": "BGY00",
+   "old_code": "BG050",
+   "hex": "#d7dddd",
+   "name": "Cashmere Grey",
+   "family": "Cool Greys"
+  },
+  {
+   "code": "YGY02",
+   "old_code": "RG030",
+   "hex": "#e5e0da",
+   "name": "",
+   "family": "Red Greys"
+  },
+  {
+   "code": "YGY13",
+   "old_code": "WG050",
+   "hex": "#dbd9cc",
+   "name": "Oyster Grey",
+   "family": "Warm Greys"
+  },
+  {
+   "code": "WG01",
+   "old_code": "RG110",
+   "hex": "#dfd6db",
+   "name": "",
+   "family": "Red Greys"
+  },
+  {
+   "code": "WG04",
+   "old_code": "RG120",
+   "hex": "#d8d2d4",
+   "name": "",
+   "family": "Red Greys"
+  },
+  {
+   "code": "GG24",
+   "old_code": "GG020",
+   "hex": "#d1d3ce",
+   "name": "",
+   "family": "Green Greys"
+  },
+  {
+   "code": "Y09",
+   "old_code": "Y050",
+   "hex": "#e2ce6f",
+   "name": "",
+   "family": "Yellows"
+  },
+  {
+   "code": "Y39",
+   "old_code": "Y260",
+   "hex": "#e1c282",
+   "name": "",
+   "family": "Dusty Yellow Browns"
+  },
+  {
+   "code": "Y311",
+   "old_code": "Y270",
+   "hex": "#d4af6b",
+   "name": "",
+   "family": "Dusty Yellow Browns"
+  },
+  {
+   "code": "Y46",
+   "old_code": "YR250",
+   "hex": "#ecb87f",
+   "name": "",
+   "family": "Yellow Coppers"
+  },
+  {
+   "code": "Y410",
+   "old_code": "YR260",
+   "hex": "#e4af6b",
+   "name": "",
+   "family": "Golden Browns"
+  },
+  {
+   "code": "Y412",
+   "old_code": "E490",
+   "hex": "#dfaa80",
+   "name": "",
+   "family": "Yellow Coppers"
+  },
+  {
+   "code": "Y413",
+   "old_code": "E240",
+   "hex": "#d2a377",
+   "name": "",
+   "family": "Yellow Coppers"
+  },
+  {
+   "code": "YR19",
+   "old_code": "YR170",
+   "hex": "#ebac5c",
+   "name": "Marigold Orange",
+   "family": "Oranges"
+  },
+  {
+   "code": "YR312",
+   "old_code": "E110",
+   "hex": "#c98e6e",
+   "name": "",
+   "family": "Tan Browns"
+  },
+  {
+   "code": "YR513",
+   "old_code": "YR190",
+   "hex": "#e17956",
+   "name": "",
+   "family": "Corals"
+  },
+  {
+   "code": "E19",
+   "old_code": "YG080",
+   "hex": "#ccc2a7",
+   "name": "",
+   "family": "Yellow Greys"
+  },
+  {
+   "code": "E211",
+   "old_code": "E440",
+   "hex": "#d0b588",
+   "name": "",
+   "family": "Earth Browns"
+  },
+  {
+   "code": "RV39",
+   "old_code": "RV080",
+   "hex": "#d2709f",
+   "name": "Bright Fuchsia",
+   "family": "Bright Purple Pinks"
+  },
+  {
+   "code": "RV57",
+   "old_code": "V160",
+   "hex": "#d1a9cb",
+   "name": "Dark Lilac",
+   "family": "Dusty Pink Purples"
+  },
+  {
+   "code": "V29",
+   "old_code": "V060",
+   "hex": "#9185ad",
+   "name": "Dull Violet",
+   "family": "Dusty Purples"
+  },
+  {
+   "code": "V46",
+   "old_code": "V250",
+   "hex": "#b0a5cd",
+   "name": "",
+   "family": "Cool Purples"
+  },
+  {
+   "code": "V412",
+   "old_code": "V270",
+   "hex": "#9b8bbc",
+   "name": "",
+   "family": "Cool Purples"
+  },
+  {
+   "code": "BV08",
+   "old_code": "B350",
+   "hex": "#84a4cd",
+   "name": "",
+   "family": "Dusty Purple Blues"
+  },
+  {
+   "code": "BV013",
+   "old_code": "B380",
+   "hex": "#3f5a9f",
+   "name": "French Ultramarine",
+   "family": "Bright Purple Blues"
+  },
+  {
+   "code": "BV28",
+   "old_code": "V370",
+   "hex": "#6c7db5",
+   "name": "Bluebonnet",
+   "family": "Dusty Purple Blues"
+  },
+  {
+   "code": "BV48",
+   "old_code": "B260",
+   "hex": "#9db5cd",
+   "name": "Distressed Denim",
+   "family": "Dusty Green Blues"
+  },
+  {
+   "code": "BV415",
+   "old_code": "B290",
+   "hex": "#4580a0",
+   "name": "Antwerp Blue",
+   "family": "Dusty Green Blues"
+  },
+  {
+   "code": "BV58",
+   "old_code": "B140",
+   "hex": "#8bc0e0",
+   "name": "",
+   "family": "Pure Blues"
+  },
+  {
+   "code": "B09",
+   "old_code": "B070",
+   "hex": "#61b2cd",
+   "name": "",
+   "family": "Ice Green Blues"
+  },
+  {
+   "code": "E311",
+   "old_code": "E300",
+   "hex": "#b99f84",
+   "name": "",
+   "family": "Earth Browns"
+  },
+  {
+   "code": "E413",
+   "old_code": "E310",
+   "hex": "#997e69",
+   "name": "Dark Brown",
+   "family": "Golden Browns"
+  },
+  {
+   "code": "E58",
+   "old_code": "E170",
+   "hex": "#c29a81",
+   "name": "",
+   "family": "Tan Browns"
+  },
+  {
+   "code": "E610",
+   "old_code": "E060",
+   "hex": "#b87364",
+   "name": "",
+   "family": "Bright Coppers"
+  },
+  {
+   "code": "E97",
+   "old_code": "E400",
+   "hex": "#bfa29c",
+   "name": "",
+   "family": "Red Browns"
+  },
+  {
+   "code": "R23",
+   "old_code": "RV270",
+   "hex": "#f8d9df",
+   "name": "Sakura",
+   "family": "Dusty Pinks"
+  },
+  {
+   "code": "R48",
+   "old_code": "R200",
+   "hex": "#d16e80",
+   "name": "Cherry Rose",
+   "family": "Pink Reds"
+  },
+  {
+   "code": "R410",
+   "old_code": "R160",
+   "hex": "#ce6472",
+   "name": "",
+   "family": "Reds"
+  },
+  {
+   "code": "R57",
+   "old_code": "R280",
+   "hex": "#c0859b",
+   "name": "Rose Dust",
+   "family": "Dusty Red Purples"
+  },
+  {
+   "code": "RV09",
+   "old_code": "RV070",
+   "hex": "#e17eaa",
+   "name": "Disco Pink",
+   "family": "Bright Pinks"
+  },
+  {
+   "code": "RV28",
+   "old_code": "RV200",
+   "hex": "#cb85a9",
+   "name": "Hibiscus Pink",
+   "family": "Pale Pinks"
+  },
+  {
+   "code": "RV29",
+   "old_code": "RV320",
+   "hex": "#c7759b",
+   "name": "Plum Pink",
+   "family": "Bright Pinks"
+  },
+  {
+   "code": "B311",
+   "old_code": "MG060",
+   "hex": "#94b5c4",
+   "name": "Stone Blue",
+   "family": "Blue Greys"
+  },
+  {
+   "code": "BG211",
+   "old_code": "G360",
+   "hex": "#7bbda2",
+   "name": "Spearmint",
+   "family": "Jade Greens"
+  },
+  {
+   "code": "G44",
+   "old_code": "G440",
+   "hex": "#bcdab8",
+   "name": "Sea Glass Green",
+   "family": "Cool Greens"
+  },
+  {
+   "code": "YG111",
+   "old_code": "G060",
+   "hex": "#dfd78c",
+   "name": "Celery",
+   "family": "Green Yellows"
+  },
+  {
+   "code": "YG112",
+   "old_code": "G070",
+   "hex": "#ded56e",
+   "name": "Lemon Lime",
+   "family": "Green Yellows"
+  },
+  {
+   "code": "YG36",
+   "old_code": "G240",
+   "hex": "#bbc7a3",
+   "name": "",
+   "family": "Dusty Yellow Greens"
+  },
+  {
+   "code": "YG610",
+   "old_code": "G170",
+   "hex": "#99c25a",
+   "name": "Bright Lime",
+   "family": "Greens"
+  },
+  {
+   "code": "YG611",
+   "old_code": "G190",
+   "hex": "#8bb85b",
+   "name": "",
+   "family": "Greens"
+  },
+  {
+   "code": "CG28",
+   "old_code": "CG070",
+   "hex": "#7e8386",
+   "name": "Web Grey",
+   "family": "Natural Greys"
+  },
+  {
+   "code": "BGY13",
+   "old_code": "GG060",
+   "hex": "#9fa7aa",
+   "name": "",
+   "family": "Green Greys"
+  },
+  {
+   "code": "WG06",
+   "old_code": "RG150",
+   "hex": "#b2a8b0",
+   "name": "Star Dust",
+   "family": "Red Greys"
+  },
+  {
+   "code": "GG12",
+   "old_code": "BG070",
+   "hex": "#acbabd",
+   "name": "Pastel Icy Grey",
+   "family": "Cool Greys"
+  },
+  {
+   "code": "Y00",
+   "old_code": "Y010",
+   "hex": "#fdfaf1",
+   "name": "",
+   "family": "Dusty Yellow Browns"
+  },
+  {
+   "code": "Y03",
+   "old_code": "G030",
+   "hex": "#f2f1c3",
+   "name": "Pastel Yellow",
+   "family": "Green Yellows"
+  },
+  {
+   "code": "Y06",
+   "old_code": "Y040",
+   "hex": "#eee290",
+   "name": "",
+   "family": "Yellows"
+  },
+  {
+   "code": "Y17",
+   "old_code": "Y080",
+   "hex": "#ebde6b",
+   "name": "",
+   "family": "Yellows"
+  },
+  {
+   "code": "Y19",
+   "old_code": "Y070",
+   "hex": "#e9cd3d",
+   "name": "",
+   "family": "Yellows"
+  },
+  {
+   "code": "Y215",
+   "old_code": "Y180",
+   "hex": "#cc8543",
+   "name": "",
+   "family": "Yellow Coppers"
+  },
+  {
+   "code": "Y34",
+   "old_code": "Y121",
+   "hex": "#f9f1de",
+   "name": "Eggnog yellow",
+   "family": "Dusty Yellow Browns"
+  },
+  {
+   "code": "Y42",
+   "old_code": "Y110",
+   "hex": "#f5e4ca",
+   "name": "",
+   "family": "Golden Browns"
+  },
+  {
+   "code": "Y49",
+   "old_code": "Y140",
+   "hex": "#e3b168",
+   "name": "",
+   "family": "Golden Browns"
+  },
+  {
+   "code": "Y416",
+   "old_code": "Y210",
+   "hex": "#ab784b",
+   "name": "Golden Brown",
+   "family": "Golden Browns"
+  },
+  {
+   "code": "Y59",
+   "old_code": "Y130",
+   "hex": "#e1b97b",
+   "name": "",
+   "family": "Golden Browns"
+  },
+  {
+   "code": "Y515",
+   "old_code": "E370",
+   "hex": "#b48567",
+   "name": "",
+   "family": "Golden Browns"
+  },
+  {
+   "code": "YR00",
+   "old_code": "E010",
+   "hex": "#fdeddd",
+   "name": "",
+   "family": "Fair Skin"
+  },
+  {
+   "code": "YR03",
+   "old_code": "YR220",
+   "hex": "#f9e7d9",
+   "name": "",
+   "family": "Fair Skin"
+  },
+  {
+   "code": "YR015",
+   "old_code": "YR172",
+   "hex": "#d47e4b",
+   "name": "",
+   "family": "Oranges"
+  },
+  {
+   "code": "YR213",
+   "old_code": "YR180",
+   "hex": "#d88e47",
+   "name": "",
+   "family": "Bright Coppers"
+  },
+  {
+   "code": "YR215",
+   "old_code": "E080",
+   "hex": "#b35d4e",
+   "name": "",
+   "family": "Bright Coppers"
+  },
+  {
+   "code": "YR314",
+   "old_code": "E260",
+   "hex": "#a76e53",
+   "name": "",
+   "family": "Tan Browns"
+  },
+  {
+   "code": "YR45",
+   "old_code": "E030",
+   "hex": "#f3cbbf",
+   "name": "",
+   "family": "Fair Skin"
+  },
+  {
+   "code": "YR47",
+   "old_code": "R29",
+   "hex": "#efc7bb",
+   "name": "Dusty Peach",
+   "family": "Fair Skin"
+  },
+  {
+   "code": "YR57",
+   "old_code": "BR208",
+   "hex": "#f2b7a5",
+   "name": "Tropical Peach",
+   "family": "Corals"
+  },
+  {
+   "code": "YR58",
+   "old_code": "R050",
+   "hex": "#f3c2b4",
+   "name": "Pink Sand",
+   "family": "Corals"
+  },
+  {
+   "code": "YR511",
+   "old_code": "YR090",
+   "hex": "#ea9d7f",
+   "name": "Pale Coral",
+   "family": "Corals"
+  },
+  {
+   "code": "E06",
+   "old_code": "E432",
+   "hex": "#dad5bf",
+   "name": "",
+   "family": "Yellow Green Greys"
+  },
+  {
+   "code": "E011",
+   "old_code": "E434",
+   "hex": "#aba994",
+   "name": "",
+   "family": "Yellow Green Greys"
+  },
+  {
+   "code": "E17",
+   "old_code": "Y250",
+   "hex": "#d5cba7",
+   "name": "",
+   "family": "Dusty Green Yellow Browns"
+  },
+  {
+   "code": "E313",
+   "old_code": "E450",
+   "hex": "#8d795e",
+   "name": "",
+   "family": "Earth Browns"
+  },
+  {
+   "code": "E314",
+   "old_code": "E460",
+   "hex": "#786757",
+   "name": "",
+   "family": "Earth Browns"
+  },
+  {
+   "code": "E44",
+   "old_code": "E160",
+   "hex": "#f3d6b6",
+   "name": "",
+   "family": "Tan Browns"
+  },
+  {
+   "code": "E69",
+   "old_code": "E120",
+   "hex": "#d4ab8f",
+   "name": "Russet Brown",
+   "family": "Tan Browns"
+  },
+  {
+   "code": "E614",
+   "old_code": "E130",
+   "hex": "#8c6057",
+   "name": "",
+   "family": "Tan Browns"
+  },
+  {
+   "code": "E713",
+   "old_code": "R284",
+   "hex": "#955d5e",
+   "name": "",
+   "family": "Bright Coppers"
+  },
+  {
+   "code": "E914",
+   "old_code": "E430",
+   "hex": "#80635f",
+   "name": "",
+   "family": "Red Browns"
+  },
+  {
+   "code": "R012",
+   "old_code": "R070",
+   "hex": "#d75e55",
+   "name": "",
+   "family": "Corals"
+  },
+  {
+   "code": "R016",
+   "old_code": "R180",
+   "hex": "#a73e3a",
+   "name": "",
+   "family": "Reds"
+  },
+  {
+   "code": "R112",
+   "old_code": "R150",
+   "hex": "#da696d",
+   "name": "",
+   "family": "Reds"
+  },
+  {
+   "code": "R25",
+   "old_code": "RV300",
+   "hex": "#ecabbf",
+   "name": "",
+   "family": "Pink Reds"
+  },
+  {
+   "code": "R26",
+   "old_code": "R190",
+   "hex": "#e39fb4",
+   "name": "",
+   "family": "Dusty Pinks"
+  },
+  {
+   "code": "R211",
+   "old_code": "R230",
+   "hex": "#ad4e66",
+   "name": "",
+   "family": "Pink Reds"
+  },
+  {
+   "code": "R212",
+   "old_code": "R170",
+   "hex": "#b44d6b",
+   "name": "",
+   "family": "Reds"
+  },
+  {
+   "code": "R310",
+   "old_code": "RV330",
+   "hex": "#c46d8f",
+   "name": "Purplish Pink",
+   "family": "Dusty Pinks"
+  },
+  {
+   "code": "R312",
+   "old_code": "RV350",
+   "hex": "#b6536f",
+   "name": "",
+   "family": "Dusty Pinks"
+  },
+  {
+   "code": "R50",
+   "old_code": "R242",
+   "hex": "#f8e7ed",
+   "name": "Orchid Wisp",
+   "family": "Dusty Red Purples"
+  },
+  {
+   "code": "R56",
+   "old_code": "R270",
+   "hex": "#d3afb9",
+   "name": "",
+   "family": "Dusty Red Purples"
+  },
+  {
+   "code": "R59",
+   "old_code": "R240",
+   "hex": "#9a5568",
+   "name": "Wine Berry",
+   "family": "Dusty Pinks"
+  },
+  {
+   "code": "R513",
+   "old_code": "R290",
+   "hex": "#90545e",
+   "name": "Deep Wine",
+   "family": "Reds"
+  },
+  {
+   "code": "R69",
+   "old_code": "R282",
+   "hex": "#9d7478",
+   "name": "",
+   "family": "Dusty Red Purples"
+  },
+  {
+   "code": "R612",
+   "old_code": "R340",
+   "hex": "#805c66",
+   "name": "Raisin",
+   "family": "Dusty Red Purples"
+  },
+  {
+   "code": "R615",
+   "old_code": "R350",
+   "hex": "#6b5a64",
+   "name": "",
+   "family": "Red Greys"
+  },
+  {
+   "code": "RV01",
+   "old_code": "RV010",
+   "hex": "#fdf4f9",
+   "name": "",
+   "family": "Pale Pinks"
+  },
+  {
+   "code": "RV23",
+   "old_code": "RV130",
+   "hex": "#f4dce9",
+   "name": "Pink Wisp",
+   "family": "Pale Pinks"
+  },
+  {
+   "code": "RV35",
+   "old_code": "V150",
+   "hex": "#e3c3da",
+   "name": "Bright Lilac",
+   "family": "Purples"
+  },
+  {
+   "code": "RV310",
+   "old_code": "RV100",
+   "hex": "#c55d92",
+   "name": "",
+   "family": "Bright Purple Pinks"
+  },
+  {
+   "code": "RV514",
+   "old_code": "RV240",
+   "hex": "#925d79",
+   "name": "Violet Merlot",
+   "family": "Dusty Pink Purples"
+  },
+  {
+   "code": "RV515",
+   "old_code": "RV250",
+   "hex": "#845172",
+   "name": "Ripe Mulberry",
+   "family": "Dusty Pink Purples"
+  },
+  {
+   "code": "V08",
+   "old_code": "V050",
+   "hex": "#a888b9",
+   "name": "",
+   "family": "Dusty Purples"
+  },
+  {
+   "code": "V013",
+   "old_code": "V210",
+   "hex": "#85598e",
+   "name": "Violet",
+   "family": "Purples"
+  },
+  {
+   "code": "V015",
+   "old_code": "V080",
+   "hex": "#846f8e",
+   "name": "Deep Violet",
+   "family": "Dusty Purples"
+  },
+  {
+   "code": "V112",
+   "old_code": "V070",
+   "hex": "#a06ba3",
+   "name": "",
+   "family": "Purples"
+  },
+  {
+   "code": "V32",
+   "old_code": "V322",
+   "hex": "#e3e9f5",
+   "name": "Icy Periwinkle",
+   "family": "Purple Greys"
+  },
+  {
+   "code": "V34",
+   "old_code": "V330",
+   "hex": "#dbd9ee",
+   "name": "",
+   "family": "Cool Purples"
+  },
+  {
+   "code": "V414",
+   "old_code": "V320",
+   "hex": "#695f9b",
+   "name": "",
+   "family": "Cool Purples"
+  },
+  {
+   "code": "BV015",
+   "old_code": "B440",
+   "hex": "#47549a",
+   "name": "",
+   "family": "Bright Purple Blues"
+  },
+  {
+   "code": "BV15",
+   "old_code": "V340",
+   "hex": "#c0c5d8",
+   "name": "",
+   "family": "Purple Greys"
+  },
+  {
+   "code": "BV115",
+   "old_code": "V450",
+   "hex": "#707190",
+   "name": "",
+   "family": "Purple Greys"
+  },
+  {
+   "code": "BV210",
+   "old_code": "V390",
+   "hex": "#525d9d",
+   "name": "Blueberry",
+   "family": "Blue Purples"
+  },
+  {
+   "code": "BV311",
+   "old_code": "B180",
+   "hex": "#2063a7",
+   "name": "Royal Blue",
+   "family": "Pure Blues"
+  },
+  {
+   "code": "BV312",
+   "old_code": "B190",
+   "hex": "#1f62a6",
+   "name": "Deep Royal Blue",
+   "family": "Pure Blues"
+  },
+  {
+   "code": "BV414",
+   "old_code": "B270",
+   "hex": "#6d91b1",
+   "name": "Denim Blue",
+   "family": "Dusty Green Blues"
+  },
+  {
+   "code": "B06",
+   "old_code": "B110",
+   "hex": "#90cddf",
+   "name": "",
+   "family": "Ice Blues"
+  },
+  {
+   "code": "B015",
+   "old_code": "B090",
+   "hex": "#06769c",
+   "name": "",
+   "family": "Ice Green Blues"
+  },
+  {
+   "code": "B112",
+   "old_code": "B080",
+   "hex": "#138eba",
+   "name": "Process Blue",
+   "family": "Ice Blues"
+  },
+  {
+   "code": "B27",
+   "old_code": "MG030",
+   "hex": "#c4d6e0",
+   "name": "Fog Blue",
+   "family": "Blue Greys"
+  },
+  {
+   "code": "B412",
+   "old_code": "MG100",
+   "hex": "#627f8d",
+   "name": "",
+   "family": "Blue Greys"
+  },
+  {
+   "code": "BG04",
+   "old_code": "G322",
+   "hex": "#badbe0",
+   "name": "",
+   "family": "Ice Blue Greens"
+  },
+  {
+   "code": "BG09",
+   "old_code": "G326",
+   "hex": "#89c7c6",
+   "name": "",
+   "family": "Ice Blue Greens"
+  },
+  {
+   "code": "BG011",
+   "old_code": "G500",
+   "hex": "#21a6ab",
+   "name": "",
+   "family": "Ice Blue Greens"
+  },
+  {
+   "code": "BG19",
+   "old_code": "G324",
+   "hex": "#8ecaca",
+   "name": "",
+   "family": "Ice Blue Greens"
+  },
+  {
+   "code": "BG21",
+   "old_code": "G320",
+   "hex": "#e7f1e9",
+   "name": "",
+   "family": "Bright Blue Greens"
+  },
+  {
+   "code": "G012",
+   "old_code": "G330",
+   "hex": "#9dbfb1",
+   "name": "",
+   "family": "Dusty Blue Greens"
+  },
+  {
+   "code": "G24",
+   "old_code": "G410",
+   "hex": "#c4d2c1",
+   "name": "Celadon",
+   "family": "Dusty Blue Greens"
+  },
+  {
+   "code": "G210",
+   "old_code": "G490",
+   "hex": "#7db294",
+   "name": "Sea Green",
+   "family": "Cool Greens"
+  },
+  {
+   "code": "G313",
+   "old_code": "G390",
+   "hex": "#2a7f5e",
+   "name": "",
+   "family": "Cool Greens"
+  },
+  {
+   "code": "G41",
+   "old_code": "G110",
+   "hex": "#d9e9cf",
+   "name": "Peppermint",
+   "family": "Greens"
+  },
+  {
+   "code": "YG07",
+   "old_code": "G050",
+   "hex": "#d9dc8f",
+   "name": "Honeydew Melon",
+   "family": "Yellow Greens"
+  },
+  {
+   "code": "YG113",
+   "old_code": "G080",
+   "hex": "#cfc651",
+   "name": "",
+   "family": "Green Yellows"
+  },
+  {
+   "code": "YG29",
+   "old_code": "G260",
+   "hex": "#b6c079",
+   "name": "Apple Green",
+   "family": "Yellow Greens"
+  },
+  {
+   "code": "YG215",
+   "old_code": "G300",
+   "hex": "#8c8568",
+   "name": "Thatch Green",
+   "family": "Green Yellows"
+  },
+  {
+   "code": "YG312",
+   "old_code": "G270",
+   "hex": "#abb880",
+   "name": "",
+   "family": "Yellow Greens"
+  },
+  {
+   "code": "YG413",
+   "old_code": "G470",
+   "hex": "#7b9b6c",
+   "name": "",
+   "family": "Greens"
+  },
+  {
+   "code": "YG66",
+   "old_code": "G130",
+   "hex": "#cfe0ac",
+   "name": "Fresh Green",
+   "family": "Greens"
+  },
+  {
+   "code": "CG02",
+   "old_code": "CG030",
+   "hex": "#e7e7e9",
+   "name": "",
+   "family": "Natural Greys"
+  },
+  {
+   "code": "YGY05",
+   "old_code": "RG050",
+   "hex": "#bfb4b2",
+   "name": "",
+   "family": "Red Greys"
+  },
+  {
+   "code": "YGY17",
+   "old_code": "WG070",
+   "hex": "#bfb7ac",
+   "name": "",
+   "family": "Warm Greys"
+  },
+  {
+   "code": "YGY18",
+   "old_code": "WG090",
+   "hex": "#948b84",
+   "name": "",
+   "family": "Warm Greys"
+  },
+  {
+   "code": "WG08",
+   "old_code": "RG080",
+   "hex": "#92858c",
+   "name": "Heathered Grape",
+   "family": "Red Greys"
+  },
+  {
+   "code": "WG38",
+   "old_code": "WG130",
+   "hex": "#545557",
+   "name": "",
+   "family": "Warm Greys"
+  },
+  {
+   "code": "GG07",
+   "old_code": "GG110",
+   "hex": "#88898b",
+   "name": "",
+   "family": "Natural Greys"
+  },
+  {
+   "code": "GG11",
+   "old_code": "BG060",
+   "hex": "#bdbec2",
+   "name": "Fog Grey",
+   "family": "Cool Greys"
+  },
+  {
+   "code": "GG25",
+   "old_code": "GG040",
+   "hex": "#b8c3bd",
+   "name": "",
+   "family": "Green Greys"
+  },
+  {
+   "code": "FY00",
+   "old_code": "FY010",
+   "hex": "#e1de59",
+   "name": "Fluorescent Yellow",
+   "family": "Fluorescent Yellows"
+  },
+  {
+   "code": "FY01",
+   "old_code": "FY020",
+   "hex": "#e78d3f",
+   "name": "Fluorescent Orange",
+   "family": "Fluorescent Oranges"
+  },
+  {
+   "code": "FY02",
+   "old_code": "FY030",
+   "hex": "#dc6964",
+   "name": "Fluorescent Red",
+   "family": "Fluorescent Oranges"
+  },
+  {
+   "code": "FY04",
+   "old_code": "FY050",
+   "hex": "#797cb3",
+   "name": "Fluorescent Violet",
+   "family": "Blue Purples"
+  }
+ ],
+ "oahu": [
+  {
+   "code": "Y08",
+   "old_code": "Y397",
+   "hex": "#e6d27d",
+   "name": "Pineapple"
+  },
+  {
+   "code": "Y28",
+   "old_code": "Y495",
+   "hex": "#e0af52",
+   "name": "Corn Yellow"
+  },
+  {
+   "code": "Y29",
+   "old_code": "Y691",
+   "hex": "#e2a03c",
+   "name": "Melon Yellow"
+  },
+  {
+   "code": "Y611",
+   "old_code": "E280",
+   "hex": "#cba880",
+   "name": "Dark Sand"
+  },
+  {
+   "code": "YR04",
+   "old_code": "E494",
+   "hex": "#f8e5d6",
+   "name": "Pastel Peach"
+  },
+  {
+   "code": "YR112",
+   "old_code": "YR792",
+   "hex": "#e5833d",
+   "name": "Orange"
+  },
+  {
+   "code": "YR515",
+   "old_code": "E679",
+   "hex": "#c4755b",
+   "name": "Burnt Silenna"
+  },
+  {
+   "code": "E613",
+   "old_code": "E769",
+   "hex": "#965f54",
+   "name": "Reddish Brown"
+  },
+  {
+   "code": "R215",
+   "old_code": "R865",
+   "hex": "#934b54",
+   "name": "Morello Cherry"
+  },
+  {
+   "code": "R38",
+   "old_code": "RV390",
+   "hex": "#da89a7",
+   "name": "Rose Pink"
+  },
+  {
+   "code": "R510",
+   "old_code": "R457",
+   "hex": "#8b505d",
+   "name": "Wine Red"
+  },
+  {
+   "code": "RV08",
+   "old_code": "RV210",
+   "hex": "#e295b8",
+   "name": "Pastel Pink"
+  },
+  {
+   "code": "RV17",
+   "old_code": "R295",
+   "hex": "#eba7ba",
+   "name": "Pink"
+  },
+  {
+   "code": "RV111",
+   "old_code": "RV610",
+   "hex": "#d6558f",
+   "name": "Hot Pink"
+  },
+  {
+   "code": "RV314",
+   "old_code": "RV968",
+   "hex": "#944170",
+   "name": "Grape Juice"
+  },
+  {
+   "code": "RV316",
+   "old_code": "V651",
+   "hex": "#7a4279",
+   "name": "Grape Jelly"
+  },
+  {
+   "code": "V010",
+   "old_code": "V369",
+   "hex": "#9277ab",
+   "name": "Faded Violet"
+  },
+  {
+   "code": "V18",
+   "old_code": "V284",
+   "hex": "#d5b1d0",
+   "name": "Bright Lavender"
+  },
+  {
+   "code": "BV26",
+   "old_code": "B281",
+   "hex": "#b3b7d7",
+   "name": "Pale Blue Violet"
+  },
+  {
+   "code": "BV38",
+   "old_code": "B290",
+   "hex": "#8fb4d8",
+   "name": "Sky Blue"
+  },
+  {
+   "code": "BV514",
+   "old_code": "B463",
+   "hex": "#516c93",
+   "name": "Vintage Navy"
+  },
+  {
+   "code": "B08",
+   "old_code": "B289",
+   "hex": "#85c5d5",
+   "name": "Cotton Candy Blue"
+  },
+  {
+   "code": "B111",
+   "old_code": "B883",
+   "hex": "#2097c8",
+   "name": "Pool Blue"
+  },
+  {
+   "code": "B115",
+   "old_code": "B956",
+   "hex": "#115e94",
+   "name": "Classic Blue"
+  },
+  {
+   "code": "B415",
+   "old_code": "MG170",
+   "hex": "#4c5b66",
+   "name": "Stormy Night"
+  },
+  {
+   "code": "BG05",
+   "old_code": "G191",
+   "hex": "#a7d5d8",
+   "name": "Light Sea Blue"
+  },
+  {
+   "code": "BG010",
+   "old_code": "G482",
+   "hex": "#41afb0",
+   "name": "Peacock Blue"
+  },
+  {
+   "code": "BG312",
+   "old_code": "G471",
+   "hex": "#40a49a",
+   "name": "Deep Turquoise"
+  },
+  {
+   "code": "BG315",
+   "old_code": "G850",
+   "hex": "#338079",
+   "name": "Castleton Green"
+  },
+  {
+   "code": "G310",
+   "old_code": "G472",
+   "hex": "#6aa974",
+   "name": "Shamrock Green"
+  },
+  {
+   "code": "G49",
+   "old_code": "G284",
+   "hex": "#adc98f",
+   "name": "Sour Apple"
+  },
+  {
+   "code": "YG012",
+   "old_code": "G289",
+   "hex": "#c8ca74",
+   "name": "Yellow Green"
+  },
+  {
+   "code": "YG015",
+   "old_code": "G554",
+   "hex": "#8b8851",
+   "name": "Dark Olive"
+  },
+  {
+   "code": "BGY05",
+   "old_code": "BG082",
+   "hex": "#888f96",
+   "name": "Shark Grey"
+  },
+  {
+   "code": "YGY11",
+   "old_code": "WG150",
+   "hex": "#d6cfc1",
+   "name": "Collingwood Grey"
+  },
+  {
+   "code": "WG27",
+   "old_code": "WG170",
+   "hex": "#aaa3a0",
+   "name": "Antique Silver"
+  },
+  {
+   "code": "GG10",
+   "old_code": "BG042",
+   "hex": "#d4d7d7",
+   "name": "Soft Cool Grey"
+  },
+  {
+   "code": "FY00",
+   "old_code": "FY010",
+   "hex": "#e1df58",
+   "name": "Fluorescent Yellow"
+  },
+  {
+   "code": "FY01",
+   "old_code": "FY020",
+   "hex": "#e68b3e",
+   "name": "Fluorescent Orange"
+  },
+  {
+   "code": "120",
+   "old_code": "120",
+   "hex": "#292c2c",
+   "name": "Black"
+  },
+  {
+   "code": "YR02",
+   "old_code": "WG140",
+   "hex": "#fce9db",
+   "name": "Peach Silk"
+  },
+  {
+   "code": "YR07",
+   "old_code": "YR295",
+   "hex": "#f2bd9b",
+   "name": "Salmon Orange"
+  },
+  {
+   "code": "YR114",
+   "old_code": "YR892",
+   "hex": "#e16e4d",
+   "name": "Deep Sunset Orange"
+  },
+  {
+   "code": "E312",
+   "old_code": "E463",
+   "hex": "#b09772",
+   "name": "Fennel Seed"
+  },
+  {
+   "code": "E513",
+   "old_code": "E340",
+   "hex": "#816f65",
+   "name": "Taupe Brown"
+  },
+  {
+   "code": "R015",
+   "old_code": "R586",
+   "hex": "#aa464c",
+   "name": "Crimson"
+  },
+  {
+   "code": "R412",
+   "old_code": "R584",
+   "hex": "#c35066",
+   "name": "Cerise"
+  },
+  {
+   "code": "RV311",
+   "old_code": "V567",
+   "hex": "#b9478b",
+   "name": "Pansy"
+  },
+  {
+   "code": "V38",
+   "old_code": "V189",
+   "hex": "#b0aed2",
+   "name": "Deep Periwinkle"
+  },
+  {
+   "code": "BV310",
+   "old_code": "B575",
+   "hex": "#5281b6",
+   "name": "Brilliant Blue"
+  },
+  {
+   "code": "BV314",
+   "old_code": "B659",
+   "hex": "#496e9e",
+   "name": "Lapis Lazuli"
+  },
+  {
+   "code": "B010",
+   "old_code": "B389",
+   "hex": "#67b8cd",
+   "name": "Blue Lagoon"
+  },
+  {
+   "code": "B114",
+   "old_code": "B860",
+   "hex": "#197595",
+   "name": "Cerulean Blue"
+  },
+  {
+   "code": "B411",
+   "old_code": "MG069",
+   "hex": "#7694a4",
+   "name": "Rich Slate Blue"
+  },
+  {
+   "code": "BG212",
+   "old_code": "G473",
+   "hex": "#3daa8d",
+   "name": "Bright Pine Green"
+  },
+  {
+   "code": "G410",
+   "old_code": "G483",
+   "hex": "#68a974",
+   "name": "Grass Green"
+  },
+  {
+   "code": "YG414",
+   "old_code": "G345",
+   "hex": "#6d8968",
+   "name": "Dark Fern Green"
+  },
+  {
+   "code": "WG10",
+   "old_code": "BG038",
+   "hex": "#f4f5f1",
+   "name": "Porcelain"
+  },
+  {
+   "code": "WG36",
+   "old_code": "WG200",
+   "hex": "#655c5e",
+   "name": "Deep Slate Grey"
+  },
+  {
+   "code": "GG05",
+   "old_code": "GG030",
+   "hex": "#9aaaa7",
+   "name": "Evergreen Fog"
+  },
+  {
+   "code": "Y111",
+   "old_code": "Y696",
+   "hex": "#e4af34",
+   "name": "Mustard"
+  },
+  {
+   "code": "Y26",
+   "old_code": "Y295",
+   "hex": "#e7c46f",
+   "name": "Light Gold"
+  },
+  {
+   "code": "Y27",
+   "old_code": "Y494",
+   "hex": "#e4bb5e",
+   "name": "Sunflower"
+  },
+  {
+   "code": "Y210",
+   "old_code": "Y593",
+   "hex": "#df9948",
+   "name": "Pumpkin Yellow"
+  },
+  {
+   "code": "Y213",
+   "old_code": "Y792",
+   "hex": "#d98f44",
+   "name": "Dark Marigold"
+  },
+  {
+   "code": "Y216",
+   "old_code": "Y583",
+   "hex": "#c38d48",
+   "name": "Caramel"
+  },
+  {
+   "code": "Y315",
+   "old_code": "Y764",
+   "hex": "#bb8f4b",
+   "name": "Olive Yellow"
+  },
+  {
+   "code": "Y415",
+   "old_code": "Y585",
+   "hex": "#c5925c",
+   "name": "Sand Storm"
+  },
+  {
+   "code": "E511",
+   "old_code": "E357",
+   "hex": "#966d61",
+   "name": "Chocolate Mocha"
+  },
+  {
+   "code": "E615",
+   "old_code": "E644",
+   "hex": "#7c5348",
+   "name": "Cherry Cola"
+  },
+  {
+   "code": "R16",
+   "old_code": "R193",
+   "hex": "#f4c7c7",
+   "name": "Light Salmon"
+  },
+  {
+   "code": "R213",
+   "old_code": "RV783",
+   "hex": "#b34c63",
+   "name": "Pomegranate"
+  },
+  {
+   "code": "R413",
+   "old_code": "RV687",
+   "hex": "#b8536b",
+   "name": "Amaranth"
+  },
+  {
+   "code": "RV212",
+   "old_code": "RV789",
+   "hex": "#ce337d",
+   "name": "Rich Raspberry"
+  },
+  {
+   "code": "RV313",
+   "old_code": "RV777",
+   "hex": "#ad3883",
+   "name": "Dark Pansy"
+  },
+  {
+   "code": "BG311",
+   "old_code": "G477",
+   "hex": "#51b2a1",
+   "name": "Turquoise"
+  },
+  {
+   "code": "G312",
+   "old_code": "G750",
+   "hex": "#26916f",
+   "name": "Emerald Green"
+  },
+  {
+   "code": "G315",
+   "old_code": "G950",
+   "hex": "#207a69",
+   "name": "Dark Emerald"
+  },
+  {
+   "code": "BGY08",
+   "old_code": "MG109",
+   "hex": "#58707b",
+   "name": "Gentleman Grey"
+  },
+  {
+   "code": "WG28",
+   "old_code": "WG180",
+   "hex": "#8e8988",
+   "name": "Jet Grey"
+  },
+  {
+   "code": "Y211",
+   "old_code": "Y697",
+   "hex": "#d9963f",
+   "name": "Deep Yellow"
+  },
+  {
+   "code": "YR33",
+   "old_code": "R196",
+   "hex": "#f7ded1",
+   "name": "Rose Cream"
+  },
+  {
+   "code": "YR34",
+   "old_code": "E194",
+   "hex": "#f3ccbd",
+   "name": "Peach Cream"
+  },
+  {
+   "code": "YR39",
+   "old_code": "E287",
+   "hex": "#dea283",
+   "name": "Cinnamon"
+  },
+  {
+   "code": "YR316",
+   "old_code": "E645",
+   "hex": "#8c5e4b",
+   "name": "Hazelnut Cocoa"
+  },
+  {
+   "code": "R014",
+   "old_code": "R687",
+   "hex": "#c1534d",
+   "name": "Deep Vermillion"
+  },
+  {
+   "code": "R111",
+   "old_code": "R588",
+   "hex": "#c971a9",
+   "name": "Hot PInk Carnation"
+  },
+  {
+   "code": "R28",
+   "old_code": "R293",
+   "hex": "#e396b1",
+   "name": "Pink Carnation"
+  },
+  {
+   "code": "R210",
+   "old_code": "R393",
+   "hex": "#d38093",
+   "name": "Deep Blush"
+  },
+  {
+   "code": "R214",
+   "old_code": "R872",
+   "hex": "#a9475a",
+   "name": "Cranberry"
+  },
+  {
+   "code": "RV19",
+   "old_code": "RV398",
+   "hex": "#e38bb1",
+   "name": "Dahlia Pink"
+  },
+  {
+   "code": "V214",
+   "old_code": "V660",
+   "hex": "#745196",
+   "name": "Purple"
+  },
+  {
+   "code": "BV315",
+   "old_code": "B953",
+   "hex": "#366791",
+   "name": "Cobalt Blue"
+  },
+  {
+   "code": "B315",
+   "old_code": "B459",
+   "hex": "#4f7c90",
+   "name": "Deep Cerulean"
+  },
+  {
+   "code": "BG314",
+   "old_code": "G862",
+   "hex": "#058a82",
+   "name": "Peacock Green"
+  },
+  {
+   "code": "G213",
+   "old_code": "G458",
+   "hex": "#3ba084",
+   "name": "Rainforest Green"
+  },
+  {
+   "code": "G215",
+   "old_code": "G448",
+   "hex": "#168b77",
+   "name": "Dark Green"
+  },
+  {
+   "code": "G316",
+   "old_code": "G840",
+   "hex": "#346f62",
+   "name": "Deep Jade Green"
+  },
+  {
+   "code": "FY02",
+   "old_code": "FY030",
+   "hex": "#e06864",
+   "name": "Fluorescent Red"
+  },
+  {
+   "code": "FY03",
+   "old_code": "FY040",
+   "hex": "#d76b9b",
+   "name": "Fluorescent Pink"
+  },
+  {
+   "code": "Y66",
+   "old_code": "Y286",
+   "hex": "#e4c49d",
+   "name": "Almond Cream"
+  },
+  {
+   "code": "YR313",
+   "old_code": "E763",
+   "hex": "#b57956",
+   "name": "Potato Brown"
+  },
+  {
+   "code": "E315",
+   "old_code": "E4440",
+   "hex": "#7c6a5c",
+   "name": "Vandyke Brown"
+  },
+  {
+   "code": "E415",
+   "old_code": "E557",
+   "hex": "#8e6a57",
+   "name": "Cedar Brown"
+  },
+  {
+   "code": "E514",
+   "old_code": "E342",
+   "hex": "#7a655e",
+   "name": "Dark Chocolate"
+  },
+  {
+   "code": "E515",
+   "old_code": "Y533",
+   "hex": "#615451",
+   "name": "Black Brown"
+  },
+  {
+   "code": "R414",
+   "old_code": "R585",
+   "hex": "#b65f71",
+   "name": "LIght Maroon"
+  },
+  {
+   "code": "R514",
+   "old_code": "RV757",
+   "hex": "#8b5062",
+   "name": "Prune Juice"
+  },
+  {
+   "code": "RV18",
+   "old_code": "RV211",
+   "hex": "#e696b2",
+   "name": "Bubblegum"
+  },
+  {
+   "code": "BV31",
+   "old_code": "MG011",
+   "hex": "#e3e8ec",
+   "name": "Cloud Blue"
+  },
+  {
+   "code": "B310",
+   "old_code": "MG031",
+   "hex": "#adc5cd",
+   "name": "Blue Dusk"
+  },
+  {
+   "code": "CG17",
+   "old_code": "BG081",
+   "hex": "#a0a6ab",
+   "name": "Cool Grey"
+  },
+  {
+   "code": "BGY15",
+   "old_code": "GG080",
+   "hex": "#909da0",
+   "name": "Blue Steel Grey"
+  },
+  {
+   "code": "BGY17",
+   "old_code": "GG090",
+   "hex": "#707e81",
+   "name": "Cyberspace"
+  },
+  {
+   "code": "BGY24",
+   "old_code": "BG083",
+   "hex": "#748087",
+   "name": "Storm Grey"
+  },
+  {
+   "code": "WG12",
+   "old_code": "BG041",
+   "hex": "#e5e5e3",
+   "name": "Smoke White"
+  },
+  {
+   "code": "WG23",
+   "old_code": "WG160",
+   "hex": "#d5d3d0",
+   "name": "Dorian Grey"
+  },
+  {
+   "code": "WG35",
+   "old_code": "WG190",
+   "hex": "#7f7572",
+   "name": "Peppercorn Grey"
+  },
+  {
+   "code": "GG03",
+   "old_code": "GG010",
+   "hex": "#d4ddda",
+   "name": "Silver Cloud"
+  },
+  {
+   "code": "GG11",
+   "old_code": "BG043",
+   "hex": "#bbbec0",
+   "name": "Fog Grey"
+  },
+  {
+   "code": "Y34",
+   "old_code": "Y195",
+   "hex": "#faf1db",
+   "name": "Eggnog yellow"
+  },
+  {
+   "code": "Y310",
+   "old_code": "Y488",
+   "hex": "#dab466",
+   "name": "Gold Satin"
+  },
+  {
+   "code": "Y43",
+   "old_code": "E191",
+   "hex": "#f3e0c4",
+   "name": "Warm Beige"
+  },
+  {
+   "code": "Y48",
+   "old_code": "Y396",
+   "hex": "#e6b479",
+   "name": "Light Apricot"
+  },
+  {
+   "code": "Y516",
+   "old_code": "E761",
+   "hex": "#996c4d",
+   "name": "Walnut"
+  },
+  {
+   "code": "Y68",
+   "old_code": "E187",
+   "hex": "#e2cba9",
+   "name": "Light Milk Tea"
+  },
+  {
+   "code": "Y613",
+   "old_code": "E371",
+   "hex": "#bfa176",
+   "name": "Twine Beige"
+  },
+  {
+   "code": "YR36",
+   "old_code": "E399",
+   "hex": "#edb89a",
+   "name": "Orange Pie"
+  },
+  {
+   "code": "YR37",
+   "old_code": "E477",
+   "hex": "#e9b389",
+   "name": "Roasted Cashew"
+  },
+  {
+   "code": "YR310",
+   "old_code": "E384",
+   "hex": "#cd9579",
+   "name": "Light Toffee"
+  },
+  {
+   "code": "YR47",
+   "old_code": "R195",
+   "hex": "#efc8bc",
+   "name": "Dusty Peach"
+  },
+  {
+   "code": "E215",
+   "old_code": "YG130",
+   "hex": "#786a57",
+   "name": "Dark Khaki Green"
+  },
+  {
+   "code": "E47",
+   "old_code": "E288",
+   "hex": "#dcb38f",
+   "name": "Camel"
+  },
+  {
+   "code": "E411",
+   "old_code": "E475",
+   "hex": "#c2926b",
+   "name": "Tumbleweed"
+  },
+  {
+   "code": "E64",
+   "old_code": "E180",
+   "hex": "#cdb0a2",
+   "name": "Light Taupe"
+  },
+  {
+   "code": "E66",
+   "old_code": "E189",
+   "hex": "#c8a48f",
+   "name": "Light Fawn"
+  },
+  {
+   "code": "E75",
+   "old_code": "E190",
+   "hex": "#e0b6aa",
+   "name": "Light Rose Taupe"
+  },
+  {
+   "code": "E710",
+   "old_code": "E363",
+   "hex": "#c18e84",
+   "name": "Copper Brown"
+  },
+  {
+   "code": "E711",
+   "old_code": "E364",
+   "hex": "#a77c73",
+   "name": "Old Mahogany"
+  },
+  {
+   "code": "E712",
+   "old_code": "E355",
+   "hex": "#a6716f",
+   "name": "Sweet Rosy Brown"
+  },
+  {
+   "code": "R68",
+   "old_code": "R275",
+   "hex": "#a6808a",
+   "name": "Deep Mauve"
+  },
+  {
+   "code": "RV210",
+   "old_code": "RV477",
+   "hex": "#c26e95",
+   "name": "Red Velvet"
+  },
+  {
+   "code": "RV45",
+   "old_code": "R186",
+   "hex": "#d4b8c8",
+   "name": "Plum Blossom"
+  },
+  {
+   "code": "RV53",
+   "old_code": "V789",
+   "hex": "#dfcae0",
+   "name": "Lilac"
+  },
+  {
+   "code": "RV58",
+   "old_code": "V280",
+   "hex": "#c392b5",
+   "name": "Deep Lilac"
+  },
+  {
+   "code": "V07",
+   "old_code": "V276",
+   "hex": "#a590bd",
+   "name": "Smoky Lavender"
+  },
+  {
+   "code": "V12",
+   "old_code": "V890",
+   "hex": "#e3d6e9",
+   "name": "Dusty Orchid"
+  },
+  {
+   "code": "V25",
+   "old_code": "V289",
+   "hex": "#c7b1d1",
+   "name": "Violet Rose"
+  },
+  {
+   "code": "BV19",
+   "old_code": "B271",
+   "hex": "#a1a4c3",
+   "name": "Blue Iris"
+  },
+  {
+   "code": "CG03",
+   "old_code": "CG020",
+   "hex": "#e4e8e9",
+   "name": "Beacon Grey"
+  },
+  {
+   "code": "CG13",
+   "old_code": "CG023",
+   "hex": "#e1e1e2",
+   "name": "Thundercloud Grey"
+  },
+  {
+   "code": "CG25",
+   "old_code": "CG041",
+   "hex": "#aaa8a9",
+   "name": "Deep Grey"
+  },
+  {
+   "code": "CG26",
+   "old_code": "CG051",
+   "hex": "#9d9fa0",
+   "name": "Anchor Grey"
+  },
+  {
+   "code": "CG27",
+   "old_code": "CG071",
+   "hex": "#878a8f",
+   "name": "Dark Grey"
+  },
+  {
+   "code": "BGY38",
+   "old_code": "CG140",
+   "hex": "#525559",
+   "name": "Charcoal Grey"
+  },
+  {
+   "code": "WG24",
+   "old_code": "RG040",
+   "hex": "#cac0bf",
+   "name": "Pavestone Grey"
+  },
+  {
+   "code": "GG15",
+   "old_code": "CG090",
+   "hex": "#5f636a",
+   "name": "Dark Neutral Grey"
+  },
+  {
+   "code": "GG16",
+   "old_code": "CG080",
+   "hex": "#676c70",
+   "name": "Dark Anchor Grey"
+  },
+  {
+   "code": "GG18",
+   "old_code": "GG130",
+   "hex": "#5a5f65",
+   "name": "Eclipse Grey"
+  },
+  {
+   "code": "GG20",
+   "old_code": "CG021",
+   "hex": "#e3e5e1",
+   "name": "Pale Grey"
+  },
+  {
+   "code": "Y411",
+   "old_code": "YR394",
+   "hex": "#eab47f",
+   "name": "Eggshell Brown"
+  },
+  {
+   "code": "Y57",
+   "old_code": "E293",
+   "hex": "#f4d0a2",
+   "name": "Unbleached Titanium"
+  },
+  {
+   "code": "Y610",
+   "old_code": "E182",
+   "hex": "#dac09e",
+   "name": "Sand"
+  },
+  {
+   "code": "Y615",
+   "old_code": "Y468",
+   "hex": "#a38059",
+   "name": "Olive Wood"
+  },
+  {
+   "code": "YR09",
+   "old_code": "YR596",
+   "hex": "#e9a16f",
+   "name": "Sandstone"
+  },
+  {
+   "code": "YR25",
+   "old_code": "YR196",
+   "hex": "#efb296",
+   "name": "Powder Orange"
+  },
+  {
+   "code": "YR29",
+   "old_code": "YR495",
+   "hex": "#e6946e",
+   "name": "Grapefruit"
+  },
+  {
+   "code": "YR38",
+   "old_code": "YR492",
+   "hex": "#dfa57f",
+   "name": "Burnt Ochre"
+  },
+  {
+   "code": "YR44",
+   "old_code": "R194",
+   "hex": "#f0d1c4",
+   "name": "Pale Complexion"
+  },
+  {
+   "code": "YR57",
+   "old_code": "YR296",
+   "hex": "#f0b7a4",
+   "name": "Tropical Peach"
+  },
+  {
+   "code": "YR510",
+   "old_code": "YR493",
+   "hex": "#eca28d",
+   "name": "Spicy Salmon"
+  },
+  {
+   "code": "E13",
+   "old_code": "E195",
+   "hex": "#dbd3bc",
+   "name": "Limestone"
+  },
+  {
+   "code": "E30",
+   "old_code": "E989",
+   "hex": "#e0d4c2",
+   "name": "French Grey"
+  },
+  {
+   "code": "E36",
+   "old_code": "E289",
+   "hex": "#dbc6a3",
+   "name": "Old Salen Grey"
+  },
+  {
+   "code": "E49",
+   "old_code": "E294",
+   "hex": "#d5aa8f",
+   "name": "Honey Brown"
+  },
+  {
+   "code": "E59",
+   "old_code": "E367",
+   "hex": "#a97762",
+   "name": "Chestnut"
+  },
+  {
+   "code": "E612",
+   "old_code": "E558",
+   "hex": "#a37668",
+   "name": "Brick Brown"
+  },
+  {
+   "code": "E714",
+   "old_code": "R446",
+   "hex": "#875454",
+   "name": "Madder Brown"
+  },
+  {
+   "code": "E81",
+   "old_code": "R192",
+   "hex": "#f4dad7",
+   "name": "Spanish Pink"
+  },
+  {
+   "code": "E814",
+   "old_code": "R258",
+   "hex": "#816763",
+   "name": "Caput Mortuum"
+  },
+  {
+   "code": "E912",
+   "old_code": "E262",
+   "hex": "#a7857b",
+   "name": "Hearthstone"
+  },
+  {
+   "code": "R613",
+   "old_code": "R341",
+   "hex": "#7a5f61",
+   "name": "Burgundy Bark"
+  },
+  {
+   "code": "RV24",
+   "old_code": "RV194",
+   "hex": "#ecbed5",
+   "name": "Dull Pink"
+  },
+  {
+   "code": "V13",
+   "old_code": "V891",
+   "hex": "#ddd4e6",
+   "name": "Greyed Lavender"
+  },
+  {
+   "code": "V23",
+   "old_code": "V188",
+   "hex": "#d5cde3",
+   "name": "Pale Lavender"
+  },
+  {
+   "code": "V24",
+   "old_code": "V287",
+   "hex": "#c4b7d6",
+   "name": "Evening Petunia"
+  },
+  {
+   "code": "V33",
+   "old_code": "B990",
+   "hex": "#e0e4f0",
+   "name": "Lavender Mist"
+  },
+  {
+   "code": "BG115",
+   "old_code": "G460",
+   "hex": "#4f8ea0",
+   "name": "Dark Teal"
+  },
+  {
+   "code": "G112",
+   "old_code": "G177",
+   "hex": "#93b7a8",
+   "name": "Pale Cobalt Green"
+  },
+  {
+   "code": "YG013",
+   "old_code": "G487",
+   "hex": "#c4bb50",
+   "name": "Chartreuse"
+  },
+  {
+   "code": "YG212",
+   "old_code": "G468",
+   "hex": "#9c934f",
+   "name": "Guacamole"
+  },
+  {
+   "code": "YG510",
+   "old_code": "G479",
+   "hex": "#abbf60",
+   "name": "Bud Green"
+  },
+  {
+   "code": "YGY03",
+   "old_code": "E685",
+   "hex": "#e5dad1",
+   "name": "Worldly Grey"
+  },
+  {
+   "code": "YGY21",
+   "old_code": "YG010",
+   "hex": "#ebeae5",
+   "name": "Pearl"
+  },
+  {
+   "code": "YGY22",
+   "old_code": "YG020",
+   "hex": "#dedbd8",
+   "name": "Grey Tint"
+  },
+  {
+   "code": "YGY24",
+   "old_code": "YG030",
+   "hex": "#cdcbc4",
+   "name": "Horizon Grey"
+  },
+  {
+   "code": "YGY25",
+   "old_code": "YG040",
+   "hex": "#cfd0c8",
+   "name": "Sea Salt"
+  },
+  {
+   "code": "YGY26",
+   "old_code": "YG051",
+   "hex": "#b0ad9f",
+   "name": "Cement Grey"
+  },
+  {
+   "code": "YGY27",
+   "old_code": "YG150",
+   "hex": "#9e9b8c",
+   "name": "Deep Horizon Grey"
+  },
+  {
+   "code": "GG28",
+   "old_code": "YG140",
+   "hex": "#6e746c",
+   "name": "Rock Bottom Grey"
+  },
+  {
+   "code": "Y02",
+   "old_code": "Y196",
+   "hex": "#f4ecbd",
+   "name": "Lemon Chiffon"
+  },
+  {
+   "code": "Y03",
+   "old_code": "G193",
+   "hex": "#f4f0c4",
+   "name": "Pastel Yellow"
+  },
+  {
+   "code": "Y14",
+   "old_code": "G195",
+   "hex": "#edeb9f",
+   "name": "Pale Lemon Yellow"
+  },
+  {
+   "code": "Y214",
+   "old_code": "YR593",
+   "hex": "#d3853e",
+   "name": "Sweet Potato"
+  },
+  {
+   "code": "Y37",
+   "old_code": "Y291",
+   "hex": "#e9cb9d",
+   "name": "Light Wheat"
+  },
+  {
+   "code": "Y416",
+   "old_code": "Y569",
+   "hex": "#aa784b",
+   "name": "Golden Brown"
+  },
+  {
+   "code": "YR014",
+   "old_code": "YR687",
+   "hex": "#d28456",
+   "name": "Tuscan Orange"
+  },
+  {
+   "code": "YR11",
+   "old_code": "YR297",
+   "hex": "#fadfd0",
+   "name": "Peachy Blush"
+  },
+  {
+   "code": "YR19",
+   "old_code": "YR696",
+   "hex": "#ecac5d",
+   "name": "Marigold Orange"
+  },
+  {
+   "code": "YR110",
+   "old_code": "YR695",
+   "hex": "#e08c50",
+   "name": "Light Orange"
+  },
+  {
+   "code": "YR27",
+   "old_code": "YR496",
+   "hex": "#e7a07e",
+   "name": "Peach Cobbler"
+  },
+  {
+   "code": "YR214",
+   "old_code": "E686",
+   "hex": "#d5836d",
+   "name": "Terracotta"
+  },
+  {
+   "code": "YR52",
+   "old_code": "YR198",
+   "hex": "#f6e5dd",
+   "name": "Cameo Rose"
+  },
+  {
+   "code": "YR54",
+   "old_code": "R198",
+   "hex": "#f6d9cf",
+   "name": "Pink Forest"
+  },
+  {
+   "code": "YR58",
+   "old_code": "R294",
+   "hex": "#f3c2b5",
+   "name": "Pink Sand"
+  },
+  {
+   "code": "E69",
+   "old_code": "E373",
+   "hex": "#b07964",
+   "name": "Russet Brown"
+  },
+  {
+   "code": "E85",
+   "old_code": "E183",
+   "hex": "#e3c3bf",
+   "name": "Cherry Taupe"
+  },
+  {
+   "code": "E93",
+   "old_code": "E188",
+   "hex": "#d9c6bd",
+   "name": "Rosy Grey"
+  },
+  {
+   "code": "E913",
+   "old_code": "E356",
+   "hex": "#8b7069",
+   "name": "Walnut Brown"
+  },
+  {
+   "code": "E915",
+   "old_code": "E530",
+   "hex": "#625450",
+   "name": "Dark Bark Brown"
+  },
+  {
+   "code": "R15",
+   "old_code": "R197",
+   "hex": "#f1c2be",
+   "name": "Lychee Juice"
+  },
+  {
+   "code": "R19",
+   "old_code": "R394",
+   "hex": "#d5767a",
+   "name": "Amsterdam Rose"
+  },
+  {
+   "code": "R23",
+   "old_code": "RV193",
+   "hex": "#f9d9df",
+   "name": "Sakura"
+  },
+  {
+   "code": "R27",
+   "old_code": "R296",
+   "hex": "#db90a6",
+   "name": "Pink Satin"
+  },
+  {
+   "code": "R310",
+   "old_code": "RV591",
+   "hex": "#c56d8d",
+   "name": "Purplish Pink"
+  },
+  {
+   "code": "YR511",
+   "old_code": "YR494",
+   "hex": "#ea9b7e",
+   "name": "Pale Coral"
+  },
+  {
+   "code": "E03",
+   "old_code": "G391",
+   "hex": "#eceedf",
+   "name": "Pale Sage"
+  },
+  {
+   "code": "E111",
+   "old_code": "YG100",
+   "hex": "#bbaa93",
+   "name": "Pewter Green"
+  },
+  {
+   "code": "E26",
+   "old_code": "Y190",
+   "hex": "#e7d3ae",
+   "name": "Pale Celery"
+  },
+  {
+   "code": "E413",
+   "old_code": "E460",
+   "hex": "#9a7b68",
+   "name": "Dark Brown"
+  },
+  {
+   "code": "R48",
+   "old_code": "R490",
+   "hex": "#d36f7e",
+   "name": "Cherry Rose"
+  },
+  {
+   "code": "R50",
+   "old_code": "R495",
+   "hex": "#f7eaed",
+   "name": "Orchid Wisp"
+  },
+  {
+   "code": "R54",
+   "old_code": "R189",
+   "hex": "#e1c7d1",
+   "name": "Lavender Fog"
+  },
+  {
+   "code": "R57",
+   "old_code": "R278",
+   "hex": "#bf869a",
+   "name": "Rose Dust"
+  },
+  {
+   "code": "R58",
+   "old_code": "R480",
+   "hex": "#b26a7b",
+   "name": "Garnet Rose"
+  },
+  {
+   "code": "R59",
+   "old_code": "R468",
+   "hex": "#985568",
+   "name": "Wine Berry"
+  },
+  {
+   "code": "R513",
+   "old_code": "R455",
+   "hex": "#8f535d",
+   "name": "Deep Wine"
+  },
+  {
+   "code": "R612",
+   "old_code": "R247",
+   "hex": "#7f5d66",
+   "name": "Raisin"
+  },
+  {
+   "code": "RV04",
+   "old_code": "RV910",
+   "hex": "#eec3d8",
+   "name": "Light Orchid"
+  },
+  {
+   "code": "RV05",
+   "old_code": "RV198",
+   "hex": "#efbcd3",
+   "name": "Pink Pearl"
+  },
+  {
+   "code": "RV09",
+   "old_code": "RV394",
+   "hex": "#e080a9",
+   "name": "Disco Pink"
+  },
+  {
+   "code": "RV23",
+   "old_code": "RV192",
+   "hex": "#f5dbe9",
+   "name": "Pink Wisp"
+  },
+  {
+   "code": "RV25",
+   "old_code": "RV295",
+   "hex": "#e6b7d0",
+   "name": "Rosy Lilac"
+  },
+  {
+   "code": "RV27",
+   "old_code": "RV380",
+   "hex": "#d28cb2",
+   "name": "Orchid Pink"
+  },
+  {
+   "code": "RV28",
+   "old_code": "RV288",
+   "hex": "#cb87a6",
+   "name": "Hibiscus Pink"
+  },
+  {
+   "code": "RV29",
+   "old_code": "RV490",
+   "hex": "#c77599",
+   "name": "Plum Pink"
+  },
+  {
+   "code": "RV211",
+   "old_code": "RV593",
+   "hex": "#c64883",
+   "name": "Dragonfruit Pink"
+  },
+  {
+   "code": "RV31",
+   "old_code": "RV195",
+   "hex": "#f4e3ee",
+   "name": "Lilac Mist"
+  },
+  {
+   "code": "RV32",
+   "old_code": "V192",
+   "hex": "#f7e2ed",
+   "name": "Lilac Blush"
+  },
+  {
+   "code": "RV35",
+   "old_code": "V191",
+   "hex": "#e2c4db",
+   "name": "Bright Lilac"
+  },
+  {
+   "code": "RV39",
+   "old_code": "RV497",
+   "hex": "#d2709f",
+   "name": "Bright Fuchsia"
+  },
+  {
+   "code": "RV57",
+   "old_code": "V185",
+   "hex": "#d1abca",
+   "name": "Dark Lilac"
+  },
+  {
+   "code": "RV514",
+   "old_code": "RV457",
+   "hex": "#925e7a",
+   "name": "Violet Merlot"
+  },
+  {
+   "code": "RV515",
+   "old_code": "RV649",
+   "hex": "#845173",
+   "name": "Ripe Mulberry"
+  },
+  {
+   "code": "V09",
+   "old_code": "V268",
+   "hex": "#9f78ac",
+   "name": "Vintage Purple"
+  },
+  {
+   "code": "V013",
+   "old_code": "V460",
+   "hex": "#856f8f",
+   "name": "Violet"
+  },
+  {
+   "code": "V015",
+   "old_code": "V463",
+   "hex": "#856f8f",
+   "name": "Deep Violet"
+  },
+  {
+   "code": "V016",
+   "old_code": "V449",
+   "hex": "#71597f",
+   "name": "Eggplant"
+  },
+  {
+   "code": "V29",
+   "old_code": "V380",
+   "hex": "#9184ae",
+   "name": "Dull Violet"
+  },
+  {
+   "code": "V32",
+   "old_code": "V889",
+   "hex": "#e0e7f3",
+   "name": "Icy Periwinkle"
+  },
+  {
+   "code": "V35",
+   "old_code": "V187",
+   "hex": "#c2bedc",
+   "name": "Lavender Silk"
+  },
+  {
+   "code": "V411",
+   "old_code": "V366",
+   "hex": "#968ebb",
+   "name": "Lavender Indigo"
+  },
+  {
+   "code": "V413",
+   "old_code": "V558",
+   "hex": "#746aa3",
+   "name": "Blue Violet"
+  },
+  {
+   "code": "BV03",
+   "old_code": "B991",
+   "hex": "#e1e6f3",
+   "name": "Powder Blue"
+  },
+  {
+   "code": "BV04",
+   "old_code": "B188",
+   "hex": "#c5d6ea",
+   "name": "Light Cornflower"
+  },
+  {
+   "code": "BV05",
+   "old_code": "B287",
+   "hex": "#a4c2e2",
+   "name": "Cornflower"
+  },
+  {
+   "code": "BV09",
+   "old_code": "B369",
+   "hex": "#6986bc",
+   "name": "Deep Cornflower"
+  },
+  {
+   "code": "BV013",
+   "old_code": "B572",
+   "hex": "#405a9e",
+   "name": "French Ultramarine"
+  },
+  {
+   "code": "BV014",
+   "old_code": "B768",
+   "hex": "#2b519a",
+   "name": "Ultramarine"
+  },
+  {
+   "code": "BV18",
+   "old_code": "V281",
+   "hex": "#a9a9cb",
+   "name": "Hydrangea Blue"
+  },
+  {
+   "code": "BV27",
+   "old_code": "B377",
+   "hex": "#919ac6",
+   "name": "Blue Bell"
+  },
+  {
+   "code": "BV28",
+   "old_code": "V381",
+   "hex": "#6c7db5",
+   "name": "Bluebonnet"
+  },
+  {
+   "code": "BV210",
+   "old_code": "V473",
+   "hex": "#535c9e",
+   "name": "Blueberry"
+  },
+  {
+   "code": "BV34",
+   "old_code": "B194",
+   "hex": "#cfdfea",
+   "name": "Ice Blue"
+  },
+  {
+   "code": "BV35",
+   "old_code": "B193",
+   "hex": "#b7d6e5",
+   "name": "Arctic Blue"
+  },
+  {
+   "code": "BV37",
+   "old_code": "B294",
+   "hex": "#80add2",
+   "name": "Glacier Blue"
+  },
+  {
+   "code": "BV311",
+   "old_code": "B672",
+   "hex": "#2363a8",
+   "name": "Royal Blue"
+  },
+  {
+   "code": "BV312",
+   "old_code": "B878",
+   "hex": "#1f63a6",
+   "name": "Deep Royal Blue"
+  },
+  {
+   "code": "BV48",
+   "old_code": "B291",
+   "hex": "#9eb5ce",
+   "name": "Distressed Denim"
+  },
+  {
+   "code": "BV414",
+   "old_code": "B383",
+   "hex": "#6f92b2",
+   "name": "Denim Blue"
+  },
+  {
+   "code": "BV415",
+   "old_code": "B563",
+   "hex": "#4580a1",
+   "name": "Antwerp Blue"
+  },
+  {
+   "code": "BV59",
+   "old_code": "B384",
+   "hex": "#80a2d0",
+   "name": "Summer Sky"
+  },
+  {
+   "code": "B03",
+   "old_code": "B996",
+   "hex": "#c6dde4",
+   "name": "Frost"
+  },
+  {
+   "code": "B07",
+   "old_code": "B292",
+   "hex": "#99cee1",
+   "name": "Light Blue"
+  },
+  {
+   "code": "B112",
+   "old_code": "B683",
+   "hex": "#138dba",
+   "name": "Process Blue"
+  },
+  {
+   "code": "B27",
+   "old_code": "MG030",
+   "hex": "#c5d5e0",
+   "name": "Fog Blue"
+  },
+  {
+   "code": "B28",
+   "old_code": "B190",
+   "hex": "#accadc",
+   "name": "Smoke Blue"
+  },
+  {
+   "code": "B311",
+   "old_code": "MG060",
+   "hex": "#93b8c3",
+   "name": "Stone Blue"
+  },
+  {
+   "code": "BG22",
+   "old_code": "G693",
+   "hex": "#d3e8da",
+   "name": "Mint Mist"
+  },
+  {
+   "code": "BG24",
+   "old_code": "G786",
+   "hex": "#c3dfcb",
+   "name": "Sea Glass Glue"
+  },
+  {
+   "code": "BG211",
+   "old_code": "G382",
+   "hex": "#7abda4",
+   "name": "Spearmint"
+  },
+  {
+   "code": "BG310",
+   "old_code": "G190",
+   "hex": "#aed6ce",
+   "name": "Seafoam Green"
+  },
+  {
+   "code": "G24",
+   "old_code": "G493",
+   "hex": "#c4d2bf",
+   "name": "Celadon"
+  },
+  {
+   "code": "G29",
+   "old_code": "G271",
+   "hex": "#8db197",
+   "name": "Faded Green"
+  },
+  {
+   "code": "G210",
+   "old_code": "G370",
+   "hex": "#80b396",
+   "name": "Sea Green"
+  },
+  {
+   "code": "G34",
+   "old_code": "G794",
+   "hex": "#cee4c8",
+   "name": "Pale Green"
+  },
+  {
+   "code": "G41",
+   "old_code": "G796",
+   "hex": "#d9e9cf",
+   "name": "Peppermint"
+  },
+  {
+   "code": "G44",
+   "old_code": "G185",
+   "hex": "#bcdbb7",
+   "name": "Sea Glass Green"
+  },
+  {
+   "code": "G47",
+   "old_code": "G189",
+   "hex": "#a7cd91",
+   "name": "Spring Green"
+  },
+  {
+   "code": "YG07",
+   "old_code": "G291",
+   "hex": "#d9da8c",
+   "name": "Honeydew Melon"
+  },
+  {
+   "code": "YG014",
+   "old_code": "G369",
+   "hex": "#9fa14d",
+   "name": "Matcha"
+  },
+  {
+   "code": "YG111",
+   "old_code": "G292",
+   "hex": "#dfd78a",
+   "name": "Celery"
+  },
+  {
+   "code": "YG112",
+   "old_code": "G495",
+   "hex": "#dfd46f",
+   "name": "Lemon Lime"
+  },
+  {
+   "code": "YG114",
+   "old_code": "G578",
+   "hex": "#b9a54e",
+   "name": "Olive Green"
+  },
+  {
+   "code": "YG29",
+   "old_code": "G287",
+   "hex": "#b8c07a",
+   "name": "Apple Green"
+  },
+  {
+   "code": "YG215",
+   "old_code": "G536",
+   "hex": "#8b8568",
+   "name": "Thatch Green"
+  },
+  {
+   "code": "YG313",
+   "old_code": "G364",
+   "hex": "#96a372",
+   "name": "Camo Green"
+  },
+  {
+   "code": "YG66",
+   "old_code": "G299",
+   "hex": "#cfe0a9",
+   "name": "Fresh Green"
+  },
+  {
+   "code": "YG610",
+   "old_code": "G494",
+   "hex": "#9ac25b",
+   "name": "Bright Lime"
+  },
+  {
+   "code": "CG14",
+   "old_code": "CG040",
+   "hex": "#d7d8d8",
+   "name": "Pewter Grey"
+  },
+  {
+   "code": "CG28",
+   "old_code": "CG070",
+   "hex": "#808287",
+   "name": "Web Grey"
+  },
+  {
+   "code": "BGY00",
+   "old_code": "BG050",
+   "hex": "#d7dddc",
+   "name": "Cashmere Grey"
+  },
+  {
+   "code": "BGY36",
+   "old_code": "BG120",
+   "hex": "#5d6a74",
+   "name": "Navy Grey"
+  },
+  {
+   "code": "YGY01",
+   "old_code": "RG020",
+   "hex": "#eee9e5",
+   "name": "Cornforth White"
+  },
+  {
+   "code": "YGY13",
+   "old_code": "WG050",
+   "hex": "#dbd9cc",
+   "name": "Oyster Grey"
+  },
+  {
+   "code": "WG05",
+   "old_code": "RG140",
+   "hex": "#d9d2d6",
+   "name": "Lavender Grey"
+  },
+  {
+   "code": "WG06",
+   "old_code": "RG160",
+   "hex": "#b2a9af",
+   "name": "Star Dust"
+  },
+  {
+   "code": "WG08",
+   "old_code": "RG080",
+   "hex": "#90858b",
+   "name": "Heathered Grape"
+  },
+  {
+   "code": "GG12",
+   "old_code": "BG080",
+   "hex": "#aababf",
+   "name": "Pastel Icy Grey"
+  },
+  {
+   "code": "FY04",
+   "old_code": "FY050",
+   "hex": "#797bb4",
+   "name": "Fluorescent Violet"
+  }
+ ]
+}

@@ -1,0 +1,951 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style></head><body>
+<title>Ohuhu Marker Match</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Mali:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a coloring-book page. Lavender banner with a scalloped edge, one search card,
+   the palette as outlined flower swatches (like a palette post), two marker-set columns,
+   and the full marker library at the bottom. One deliberate light look: pastel marker world. */
+:root{
+  --ground:#f1ecff;      /* lavender paper */
+  --dot:#e1d8ff;         /* paper dots */
+  --band:#d8ceff;        /* banner */
+  --card:#fffbf3;        /* cream card */
+  --white:#ffffff;
+  --ink:#2f2734;         /* outline ink */
+  --ink-soft:#6b6076;    /* secondary text */
+  --shadow:#d6cbfa;      /* sticker shadow */
+  --lav:#cdbcff; --lav-deep:#8f6fe8; --lav-soft:#ebe4ff;
+  --pink:#ff97b4; --mint:#8ee3e0; --butter:#ffe2aa; --peach:#f7c9a4; --leaf:#b0c571;
+  --warn:#a3335a;
+  --p-twin:#bdf2ee; --p-vclose:#dcefb4; --p-close:#ffeab3; --p-near:#ffd8c2; --p-far:#ffd1de; --p-same:#e4daff;
+  --display:"Gaegu","Chalkboard SE","Comic Sans MS","Segoe Print",cursive;
+  --body:"Mali","Chalkboard SE","Trebuchet MS",system-ui,sans-serif;
+  --r:24px;
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+body{
+  background-color:var(--ground);
+  background-image:radial-gradient(var(--dot) 1.7px, transparent 1.9px);
+  background-size:26px 26px;
+  color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px dashed var(--lav-deep);outline-offset:3px;border-radius:12px}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+p{margin:0}
+
+/* ---------- banner ---------- */
+.hero{
+  position:relative;background:var(--band);
+  margin-top:calc(-1 * env(safe-area-inset-top, 0px));
+  padding-top:calc(env(safe-area-inset-top, 0px) + 2.4rem);padding-bottom:2.6rem;
+}
+.hero::after{ /* scalloped edge, like the drippy blossom canopy */
+  content:"";position:absolute;left:0;right:0;top:100%;height:16px;
+  background:radial-gradient(circle at 14px 0, var(--band) 13px, transparent 13.6px) repeat-x;
+  background-size:28px 16px;
+}
+.hero-in{
+  position:relative;max-width:1080px;margin:0 auto;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));
+}
+.eyebrow{font-family:var(--display);font-weight:700;font-size:1.15rem;letter-spacing:.06em;text-transform:uppercase;color:var(--lav-deep)}
+.hero h1{font-size:clamp(2.7rem, 8vw, 4.6rem);letter-spacing:.03em;text-transform:uppercase;margin:.2rem 0 .7rem;max-width:calc(100% - clamp(84px, 22vw, 200px))}
+.hero .lede{max-width:34rem;font-size:1.02rem}
+.deco{position:absolute;pointer-events:none}
+.deco.sky{right:max(16px, env(safe-area-inset-right, 0px));top:-6px;width:clamp(120px, 22vw, 200px)}
+.deco.sp1{left:46%;top:-14px;width:26px}
+.deco.sp2{right:30%;bottom:-6px;width:20px}
+.hero-flowers{display:flex;gap:6px;margin-top:1.1rem;flex-wrap:wrap}
+.hero-flowers .flw{width:34px;height:34px}
+
+/* ---------- shared ---------- */
+.wrap{
+  max-width:1080px;margin:0 auto;display:grid;gap:26px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:2.6rem 3rem;
+}
+.card{background:var(--card);border:3px solid var(--ink);border-radius:var(--r);box-shadow:0 6px 0 var(--shadow);padding:22px clamp(16px, 3vw, 28px);min-width:0}
+.card-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;margin-bottom:14px}
+.card h2{font-size:clamp(1.8rem, 4vw, 2.3rem)}
+.sub{color:var(--ink-soft);font-size:.92rem}
+.btn{
+  display:inline-flex;align-items:center;gap:6px;border:2.5px solid var(--ink);border-radius:999px;
+  background:var(--white);padding:5px 14px;font-family:var(--display);font-weight:700;font-size:1.15rem;line-height:1.2;
+  transition:transform .12s ease, box-shadow .12s ease;box-shadow:0 3px 0 var(--ink);
+}
+.btn:hover{transform:translateY(-1px);box-shadow:0 4px 0 var(--ink)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.btn.primary{background:var(--pink)}
+.btn.small{font-size:1rem;padding:3px 11px;box-shadow:0 2px 0 var(--ink)}
+.flw{display:block;overflow:visible}
+.fl-line{fill:none;stroke:var(--ink);stroke-width:var(--sw, 3px);stroke-linejoin:round}
+.split-line{stroke:var(--ink);stroke-width:var(--sw, 3px);stroke-dasharray:4 5;stroke-linecap:round;vector-effect:non-scaling-stroke;opacity:.55}
+
+/* ---------- search ---------- */
+.modes{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 14px}
+.mode{border:2.5px solid var(--ink);border-radius:999px;background:var(--white);padding:4px 15px;font-family:var(--display);font-weight:700;font-size:1.2rem;line-height:1.2}
+.mode[aria-checked="true"],.mode[aria-selected="true"]{background:var(--lav);box-shadow:inset 0 -3px 0 rgba(47,39,52,.18)}
+.field{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap}
+.field textarea{
+  flex:1 1 260px;min-width:0;min-height:5.4rem;resize:vertical;border:3px solid var(--ink);border-radius:18px;background:var(--white);
+  padding:10px 14px;font-family:var(--display);font-weight:700;font-size:1.35rem;line-height:1.25;letter-spacing:.02em;
+}
+.field textarea::placeholder{color:#a79db1}
+.field-side{display:flex;flex-direction:column;gap:10px;justify-content:center}
+.picker{display:inline-flex;align-items:center;gap:8px;font-family:var(--display);font-weight:700;font-size:1.1rem}
+.picker input{width:44px;height:44px;border:2.5px solid var(--ink);border-radius:50%;padding:0;background:none;cursor:pointer;overflow:hidden}
+.picker input::-webkit-color-swatch-wrapper{padding:0}
+.picker input::-webkit-color-swatch{border:none;border-radius:50%}
+.picker input::-moz-color-swatch{border:none;border-radius:50%}
+.hint{margin-top:10px;color:var(--ink-soft);font-size:.92rem;max-width:62ch}
+.hint b{color:var(--ink);font-weight:600}
+.hint .warn{color:var(--warn)}
+.examples{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;font-size:.92rem;color:var(--ink-soft)}
+
+/* ---------- palette ---------- */
+.pal-grid{display:grid;grid-template-columns:repeat(auto-fill, minmax(124px, 1fr));gap:12px}
+.pal-item{
+  display:flex;flex-direction:column;align-items:center;gap:4px;border:2.5px solid transparent;border-radius:18px;background:none;
+  padding:10px 6px 10px;text-align:center;min-width:0;
+}
+.pal-item:hover{background:var(--lav-soft)}
+.pal-item[aria-pressed="true"]{border-color:var(--ink);background:var(--lav-soft)}
+.pal-item .flw{width:72px;height:72px;--sw:3px}
+.pal-label{font-family:var(--display);font-weight:700;font-size:1.25rem;line-height:1.1}
+.pal-codes{display:grid;gap:2px;font-size:.8rem;line-height:1.3;width:100%}
+.pc{display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.pc i{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--ink);flex:none}
+.pc span{color:var(--ink-soft)}
+.pc b{font-weight:700}
+
+/* ---------- detail ---------- */
+.detail-head{display:flex;flex-wrap:wrap;gap:18px 26px;align-items:center;margin-bottom:22px}
+.target .flw{width:150px;height:150px;--sw:4.5px}
+.target-info{flex:1 1 260px;min-width:0;display:grid;gap:8px}
+.target-info h2{font-size:clamp(2.2rem, 6vw, 3.1rem)}
+.target-info .tname{font-size:1rem;color:var(--ink-soft)}
+.conv{display:flex;flex-wrap:wrap;gap:8px}
+.chip{
+  display:inline-flex;align-items:baseline;gap:6px;border:2px solid var(--ink);border-radius:12px;background:var(--white);
+  padding:3px 10px;font-size:.92rem;font-variant-numeric:tabular-nums;
+}
+.chip span{font-family:var(--display);font-weight:700;font-size:1rem;color:var(--ink-soft);letter-spacing:.04em}
+button.chip:hover{background:var(--lav-soft)}
+.note{border:2px dashed var(--lav-deep);border-radius:14px;padding:8px 12px;font-size:.92rem;background:var(--lav-soft);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.sets{display:grid;grid-template-columns:repeat(auto-fit, minmax(290px, 1fr));gap:20px}
+.set{min-width:0}
+.set-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px;padding-bottom:6px;border-bottom:3px dotted var(--lav)}
+.set-head h3{font-size:1.7rem}
+.matches{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.match{
+  display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:12px;align-items:center;
+  border:2.5px solid var(--ink);border-radius:18px;background:var(--white);padding:9px 12px;
+}
+.match:first-child{background:#fffdf7;border-width:3px}
+.match .flw{width:62px;height:62px;--sw:3px}
+.m-code{font-family:var(--display);font-weight:700;font-size:1.65rem;line-height:1}
+.m-old{font-family:var(--body);font-weight:500;font-size:.8rem;color:var(--ink-soft);margin-left:4px;letter-spacing:0}
+.m-name{font-size:.88rem;color:var(--ink-soft);overflow-wrap:anywhere}
+.m-score{display:grid;justify-items:end;gap:3px}
+.pill{border:2px solid var(--ink);border-radius:999px;padding:1px 10px;font-family:var(--display);font-weight:700;font-size:1.02rem;white-space:nowrap}
+.pill.twin{background:var(--p-twin)} .pill.vclose{background:var(--p-vclose)} .pill.close{background:var(--p-close)}
+.pill.near{background:var(--p-near)} .pill.far{background:var(--p-far)} .pill.same{background:var(--p-same)}
+.de{font-size:.76rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.m-warn{grid-column:1 / -1;font-size:.82rem;color:var(--warn);background:var(--p-far);border-radius:10px;padding:4px 10px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:16px;font-size:.84rem;color:var(--ink-soft);align-items:center}
+.legend .pill{font-size:.92rem}
+.empty{display:grid;justify-items:center;text-align:center;gap:10px;padding:24px 8px;color:var(--ink-soft)}
+.empty .flw{width:90px;height:90px;--sw:3.5px}
+
+/* ---------- feedback ---------- */
+.rate-btn{border:2px solid var(--ink);border-radius:999px;background:var(--white);padding:0 11px;font-family:var(--display);font-weight:700;font-size:1rem;line-height:1.5}
+.rate-btn:hover,.rate-btn[aria-expanded="true"]{background:var(--lav-soft)}
+.rated{font-size:.74rem;border-radius:999px;padding:0 8px;border:1.5px solid var(--ink);white-space:nowrap}
+.v-twin{background:var(--p-twin)} .v-close{background:var(--p-close)} .v-far{background:var(--p-far)}
+.rate-panel{grid-column:1 / -1;display:grid;gap:10px;border-top:2.5px dashed var(--lav);margin-top:4px;padding-top:12px}
+.rp-q{font-size:.92rem}
+.rp-row{display:flex;flex-wrap:wrap;gap:6px}
+.rp-choice{border:2.5px solid var(--ink);border-radius:999px;background:var(--white);padding:2px 14px;font-family:var(--display);font-weight:700;font-size:1.1rem}
+.rp-choice[aria-pressed="true"]{box-shadow:inset 0 -3px 0 rgba(47,39,52,.18)}
+.rp-choice[data-verdict="twin"][aria-pressed="true"]{background:var(--p-twin)}
+.rp-choice[data-verdict="close"][aria-pressed="true"]{background:var(--p-close)}
+.rp-choice[data-verdict="far"][aria-pressed="true"]{background:var(--p-far)}
+.rp-fields{display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr);gap:10px}
+.rp-fields label{display:grid;gap:3px;font-size:.84rem;color:var(--ink-soft)}
+.rp-fields input,.rp-fields textarea{border:2px solid var(--ink);border-radius:12px;background:var(--white);padding:6px 10px;font-size:.95rem;color:var(--ink);min-width:0;width:100%}
+.rp-fields textarea{min-height:2.6rem;resize:vertical}
+.rp-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.rp-err{color:var(--warn);font-size:.86rem}
+.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none;box-shadow:0 3px 0 var(--ink)}
+.fb-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.fb{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:12px;align-items:start;border:2.5px solid var(--ink);border-radius:18px;background:var(--white);padding:10px 12px}
+.fb .flw{width:54px;height:54px;--sw:2.5px}
+.fb-title{font-family:var(--display);font-weight:700;font-size:1.3rem;line-height:1.15}
+.fb-title span{font-family:var(--body);font-weight:500;font-size:.8rem;color:var(--ink-soft)}
+.fb-meta,.fb-by{font-size:.84rem;color:var(--ink-soft)}
+.fb-meta b{color:var(--ink);font-weight:600}
+.fb-note{font-size:.9rem;margin-top:2px;overflow-wrap:anywhere}
+.fb-reply{font-size:.88rem;margin-top:6px;background:var(--p-twin);border-radius:10px;padding:4px 10px;overflow-wrap:anywhere}
+.fb-side{display:grid;justify-items:end;gap:6px}
+.fb-msg{font-size:.92rem;color:var(--ink-soft);border:2px dashed var(--lav-deep);border-radius:14px;padding:8px 12px;background:var(--lav-soft);margin-bottom:12px}
+.link-btn{background:none;border:none;padding:0;color:var(--lav-deep);text-decoration:underline;font:inherit;font-size:.86rem}
+
+/* ---------- library ---------- */
+.lib-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.lib-tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:6px}
+.lib-tools input{border:2.5px solid var(--ink);border-radius:999px;background:var(--white);padding:6px 14px;min-width:0;flex:1 1 200px;max-width:320px}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.filter{border:2px solid var(--ink);border-radius:999px;background:var(--white);padding:2px 11px;font-size:.86rem}
+.filter[aria-pressed="true"]{background:var(--butter)}
+.fam{margin-top:18px}
+.fam h3{font-size:1.45rem;display:flex;align-items:baseline;gap:8px}
+.fam h3 small{font-family:var(--body);font-size:.8rem;font-weight:500;color:var(--ink-soft)}
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill, minmax(70px, 1fr));gap:4px 6px;margin-top:8px}
+.lib-item{display:grid;justify-items:center;gap:1px;background:none;border:2px solid transparent;border-radius:14px;padding:6px 2px 4px}
+.lib-item:hover{background:var(--lav-soft);border-color:var(--ink)}
+.lib-item .flw{width:46px;height:46px;--sw:2.5px}
+.lib-item b{font-family:var(--display);font-weight:700;font-size:1.08rem;line-height:1}
+.lib-item small{font-size:.68rem;color:var(--ink-soft);line-height:1.1}
+.lib-empty{margin-top:14px;color:var(--ink-soft)}
+
+/* ---------- footer ---------- */
+.about{display:grid;gap:8px;font-size:.88rem;color:var(--ink-soft);max-width:70ch}
+.about h2{font-size:1.5rem;color:var(--ink)}
+.about a{color:var(--lav-deep)}
+.toast{
+  position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);
+  background:var(--ink);color:var(--card);border-radius:999px;padding:7px 18px;font-family:var(--display);font-weight:700;font-size:1.15rem;z-index:20;
+}
+.copybox{width:100%;min-height:7rem;margin-top:10px;border:2px solid var(--ink);border-radius:12px;padding:8px;font-size:.85rem}
+@media (max-width:560px){
+  .deco.sky{width:84px;top:-30px}
+  .target .flw{width:118px;height:118px}
+  .hero .eyebrow{max-width:calc(100% - 96px)}
+  .match{grid-template-columns:52px minmax(0,1fr);gap:4px 12px}
+  .match .flw{width:52px;height:52px;grid-row:span 2}
+  .m-score{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;justify-content:start}
+  .rp-fields{grid-template-columns:1fr}
+  .fb{grid-template-columns:44px minmax(0,1fr)}
+  .fb .flw{width:44px;height:44px}
+  .fb-side{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-items:start}
+}
+@media (prefers-reduced-motion: reduce){ .btn{transition:none} .btn:hover,.btn:active{transform:none} }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <path id="fp" vector-effect="non-scaling-stroke" d=""></path>
+    <clipPath id="rh"><rect x="0" y="-60" width="60" height="120"></rect></clipPath>
+  </defs>
+</svg>
+
+<header class="hero">
+  <div class="hero-in">
+    <svg class="deco sky" viewBox="0 0 200 120" aria-hidden="true">
+      <circle cx="150" cy="44" r="24" fill="#ffb648" stroke="#2f2734" stroke-width="4"></circle>
+      <g stroke="#2f2734" stroke-width="4" fill="#ffffff">
+        <circle cx="70" cy="74" r="26"></circle><circle cx="104" cy="60" r="30"></circle><circle cx="138" cy="78" r="22"></circle>
+        <rect x="44" y="74" width="116" height="26" rx="13"></rect>
+      </g>
+      <g fill="#ffffff"><circle cx="70" cy="74" r="24"></circle><circle cx="104" cy="60" r="28"></circle><circle cx="138" cy="78" r="20"></circle><rect x="46" y="76" width="112" height="22" rx="11"></rect></g>
+      <g fill="#2f2734"><circle cx="94" cy="76" r="3.2"></circle><circle cx="116" cy="76" r="3.2"></circle></g>
+      <path d="M100 84 Q105 89 110 84" fill="none" stroke="#2f2734" stroke-width="3" stroke-linecap="round"></path>
+      <g fill="#ff8fab" opacity=".55"><ellipse cx="84" cy="85" rx="6" ry="3.5"></ellipse><ellipse cx="126" cy="85" rx="6" ry="3.5"></ellipse></g>
+    </svg>
+    <svg class="deco sp1" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 -9V9M-9 0H9" stroke="#f7c9a4" stroke-width="4.5" stroke-linecap="round"></path></svg>
+    <svg class="deco sp2" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 -9V9M-9 0H9" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round"></path></svg>
+    <p class="eyebrow">Honolulu B 320 &amp; Oahu 320</p>
+    <h1>Ohuhu Marker Match</h1>
+    <p class="lede">Found a palette you love? Type its hex, RGB or CMYK color, or a marker code, and see which markers in each set come closest.</p>
+    <div class="hero-flowers" id="heroFlowers" aria-hidden="true"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" aria-labelledby="searchTitle">
+    <h2 id="searchTitle">What color are you looking for?</h2>
+    <div class="modes" role="radiogroup" aria-label="What you are typing">
+      <button class="mode" role="radio" data-mode="hex" id="mode-hex">Hex</button>
+      <button class="mode" role="radio" data-mode="rgb" id="mode-rgb">RGB</button>
+      <button class="mode" role="radio" data-mode="cmyk" id="mode-cmyk">CMYK</button>
+      <button class="mode" role="radio" data-mode="honolulu" id="mode-honolulu">Honolulu code</button>
+      <button class="mode" role="radio" data-mode="oahu" id="mode-oahu">Oahu code</button>
+    </div>
+    <div class="field">
+      <textarea id="q" rows="3" spellcheck="false" autocomplete="off" aria-label="Colors or marker codes" aria-describedby="hint"></textarea>
+      <div class="field-side">
+        <label class="picker" id="pickerWrap"><input type="color" id="picker" value="#bc8fff" aria-label="Pick a color"><span>Pick</span></label>
+        <button class="btn small" id="clear" type="button">Clear</button>
+      </div>
+    </div>
+    <p class="hint" id="hint"></p>
+    <div class="examples">
+      <span>Try:</span>
+      <button class="btn small" type="button" data-ex="lavender">Lavender palette</button>
+      <button class="btn small" type="button" data-ex="honolulu">Honolulu RV08</button>
+      <button class="btn small" type="button" data-ex="oahu">Oahu BG010</button>
+      <button class="btn small" type="button" data-ex="rgb">RGB 255, 151, 180</button>
+    </div>
+  </section>
+
+  <section class="card" id="palette" aria-labelledby="palTitle" hidden>
+    <div class="card-head">
+      <div><h2 id="palTitle">Palette</h2><p class="sub" id="palSub"></p></div>
+      <button class="btn small" id="copyPal" type="button">Copy marker codes</button>
+    </div>
+    <div class="pal-grid" id="palGrid"></div>
+    <textarea class="copybox" id="copyBox" readonly hidden aria-label="Marker codes to copy"></textarea>
+  </section>
+
+  <section class="card" id="detail" aria-label="Matches"></section>
+
+  <section class="card" id="library" aria-labelledby="libTitle">
+    <div class="card-head">
+      <div><h2 id="libTitle">Marker library</h2><p class="sub">Every marker in both 320 sets. Tap one to see its matches.</p></div>
+    </div>
+    <div class="lib-tabs" role="tablist" aria-label="Marker set">
+      <button class="mode" role="tab" id="lib-honolulu" data-lib="honolulu">Honolulu B 320</button>
+      <button class="mode" role="tab" id="lib-oahu" data-lib="oahu">Oahu 320</button>
+    </div>
+    <div class="lib-tools">
+      <input type="search" id="libSearch" placeholder="Find a code or name" aria-label="Find a marker by code or name">
+      <div class="filters" id="libFilters"></div>
+    </div>
+    <div id="libBody"></div>
+  </section>
+
+  <section class="card" id="feedback" aria-labelledby="fbTitle">
+    <div class="card-head">
+      <div><h2 id="fbTitle">Match feedback</h2><p class="sub">Swatched a match and it looks off on paper? Tap <b>Rate</b> on that match. Notes from both of you collect here, and Claude reads them to make the matches better.</p></div>
+      <div class="filters" id="fbFilters"></div>
+    </div>
+    <p class="fb-msg" id="fbMsg" hidden></p>
+    <ol class="fb-list" id="fbList"></ol>
+  </section>
+
+  <footer class="card about">
+    <h2>About the colors</h2>
+    <p>Marker colors come from Ohuhu's official color charts for Honolulu B 320 and Oahu 320 (<a href="https://ca.ohuhu.com/pages/color-codes-index" target="_blank" rel="noopener">Ohuhu Color Codes Index</a>). New codes like R014 are the same across Ohuhu lines, so the same code means the same color in both sets. Old codes are different for each line.</p>
+    <p>Color names and Oahu old codes come from the Oahu 320 swatch card. Honolulu-only markers don't have a name on that card, so they show their chromatic-card family instead.</p>
+    <p>Closeness is measured with CIEDE2000 (ΔE). Under about 2.5 is hard to tell apart; above 12 is a clear difference. Screens and charts never match real ink on paper exactly, so swatch your markers before a big piece. Ohuhu's two charts disagree on three markers (G410, E69, V013); the app flags them.</p>
+    <p>Ratings you send with <b>Rate</b> are saved with this app and shared with everyone who can edit it. Claude uses them to correct marker colors and to tune what counts as a Twin or Close.</p>
+  </footer>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+'use strict';
+const DATA = {"honolulu":[["Y111","Y2","#e3af35","Mustard","Yellows"],["Y26","Y3","#e8c470","Light Gold","Yellows"],["Y216","YR1","#c38c49","Caramel","Golden Browns"],["YR313","BR2","#b77855","Potato Brown","Tan Browns"],["R014","R2","#bf544c","Deep Vermillion","Pink Reds"],["R210","R1","#d38092","Deep Blush","Dusty Pinks"],["R413","R5","#b95369","Amaranth","Pink Reds"],["RV08","R10","#e396b8","Pastel Pink","Bright Purple Pinks"],["RV311","P2","#b9478c","Pansy","Bright Purple Pinks"],["V010","P4","#9277aa","Faded Violet","Dusty Purples"],["V18","P3","#d5b0cf","Bright Lavender","Purples"],["V416","P5","#4a3f81","","Cool Purples"],["Y07","GY6","#e8d588","","Yellows"],["Y213","YR2","#d98f44","Dark Marigold","Bright Coppers"],["YR07","YR4","#f3bd99","Salmon Orange","Bright Coppers"],["YR112","YR3","#e5843f","Orange","Oranges"],["YR39","BR3","#dea182","Cinnamon","Bright Coppers"],["YR515","YR5","#c27559","Burnt Silenna","Bright Coppers"],["E415","BR1","#8e6b57","Cedar Brown","Yellow Coppers"],["R28","R9","#e397b1","Pink Carnation","Dusty Pinks"],["R215","R8","#944d53","Morello Cherry","Reds"],["R412","R4","#c15169","Cerise","Reds"],["R514","R7","#8b5062","Prune Juice","Reds"],["RV212","RP1","#ce347d","Rich Raspberry","Bright Pinks"],["Y29","YR33","#e2a03f","Melon Yellow","Golden Browns"],["YR17","Y4","#f1b787","","Oranges"],["E22","GY173","#efe4c6","","Dusty Yellow Greens"],["R013","Y5","#d36959","","Corals"],["R46","R12","#d3868c","","Dusty Pinks"],["RV111","RP6","#d6558e","Hot Pink","Bright Pinks"],["BV29","R13","#6471a5","","Dusty Purple Blues"],["BV31","BG3","#e3e8ec","Cloud Blue","Blue Greys"],["B02","BG4","#c3e2e5","","Ice Blue Greens"],["B114","B64","#177696","Cerulean Blue","Ice Green Blues"],["BG212","G4","#3daa8d","Bright Pine Green","Jade Greens"],["G013","BG5","#80aeac","","Dusty Blue Greens"],["Y27","Y1","#e6bb5f","Sunflower","Yellows"],["Y28","Y6","#e1b053","Corn Yellow","Yellows"],["Y315","Y8","#bb8e4b","Olive Yellow","Dusty Yellow Browns"],["Y415","Y9","#c5925b","Sand Storm","Golden Browns"],["Y611","Y11","#cba880","Dark Sand","Earth Browns"],["YR04","R18","#f8e6d8","Pastel Peach","Fair Skin"],["YR111","Y10","#e68944","","Oranges"],["YR33","R19","#f7ddd0","Rose Cream","Fair Skin"],["YR34","R20","#f3ccbd","Peach Cream","Fair Skin"],["E212","Y7","#bda776","","Dusty Green Yellow Browns"],["E511","Y12","#956d63","Chocolate Mocha","Red Browns"],["E515","Y13","#625350","Black Brown","Red Browns"],["BV315","PB4","#366792","Cobalt Blue","Dusty Purple Blues"],["BV514","PB5","#516a93","Vintage Navy","Dusty Purple Blues"],["B310","BGII03","#aec5cd","Blue Dusk","Blue Greys"],["B315","PB11","#4e7d8f","Deep Cerulean","Ice Green Blues"],["B411","BGII05","#7794a4","Rich Slate Blue","Blue Greys"],["B415","BGII09","#4c5a65","Stormy Night","Blue Greys"],["BG05","BG68","#a7d4d9","Light Sea Blue","Ice Blue Greens"],["BG215","BG8","#168b78","","Dusty Blue Greens"],["BG314","BG6","#048984","Peacock Green","Bright Blue Greens"],["BG315","BG7","#2f8079","Castleton Green","Bright Blue Greens"],["G311","G3","#5db180","","Cool Greens"],["G316","BG2","#356f63","Deep Jade Green","Cool Greens"],["BV310","PB2","#5382b6","Brilliant Blue","Pure Blues"],["B08","PB7","#87c4d6","Cotton Candy Blue","Ice Green Blues"],["B111","PB8","#2197c9","Pool Blue","Ice Green Blues"],["BG114","PB9","#5fb2b8","","Ice Blue Greens"],["BG311","PB10","#51b2a1","Turquoise","Bright Blue Greens"],["G36","G8","#91c499","","Cool Greens"],["G310","G2","#6aa974","Shamrock Green","Cool Greens"],["G312","G1","#25936e","Emerald Green","Jade Greens"],["G410","GY2","#93b568","Grass Green","Greens"],["CG18","CGII04","#9ba4ad","","Cool Greys"],["BGY24","CGII07","#738088","Storm Grey","Cool Greys"],["120","120","#2a2c29","Black","Natural Greys"],["RV314","P1","#944071","Grape Juice","Bright Purple Pinks"],["V13","R11","#dfd3e7","Greyed Lavender","Dusty Purples"],["BV38","PB1","#8fb5d9","Sky Blue","Pure Blues"],["B115","PB6","#0d5e95","Classic Blue","Ice Blues"],["G114","G5","#639387","","Dusty Blue Greens"],["G315","BG1","#1f7a6b","Dark Emerald","Jade Greens"],["G49","GY1","#acc88e","Sour Apple","Greens"],["YG012","GY4","#cac976","Yellow Green","Yellow Greens"],["YG211","GY5","#acb655","","Yellow Greens"],["YG510","GY3","#acc061","Bud Green","Greens"],["YGY11","WG01","#d5ccc3","Collingwood Grey","Warm Greys"],["WG10","CGII00","#f5f5f3","Porcelain","Cool Greys"],["G112","G9","#94b6a6","Pale Cobalt Green","Dusty Blue Greens"],["G113","G6","#71a28f","","Dusty Blue Greens"],["G43","GY172","#dae6ce","","Cool Greens"],["YG06","GY7","#dbdfa4","","Yellow Greens"],["YG212","GY8","#9c9350","Guacamole","Green Yellows"],["CG17","CG5","#a0a4ad","Cool Grey","Cool Greys"],["BGY15","GG5","#909e9f","Blue Steel Grey","Green Greys"],["WG26","WG3","#bdb5b3","","Warm Greys"],["WG27","WG4","#aba3a0","Antique Silver","Warm Greys"],["GG03","GG1","#d3dfdd","Silver Cloud","Green Greys"],["GG05","GG3","#9caba8","Evergreen Fog","Green Greys"],["GG10","CG2","#d6d7d9","Soft Cool Grey","Cool Greys"],["R015","R3","#aa454b","Crimson","Corals"],["R16","R21","#f4c6c6","Light Salmon","Pink Reds"],["R213","R6","#b24c61","Pomegranate","Reds"],["R38","R23","#da8aa7","Rose Pink","Pale Pinks"],["RV17","R22","#eba8b9","Pink","Bright Pinks"],["RV18","R14","#e696b3","Bubblegum","Pale Pinks"],["RV19","R15","#e38bb1","Dahlia Pink","Bright Pinks"],["RV316","R16","#7b4279","Grape Jelly","Purples"],["V216","R17","#5a4d95","","Cool Purples"],["V38","R24","#b0aed3","Deep Periwinkle","Blue Purples"],["BV26","R25","#b4b7d8","Pale Blue Violet","Blue Purples"],["BV314","PB3","#486e9f","Lapis Lazuli","Dusty Purple Blues"],["YG015","GY42","#8d8753","Dark Olive","Yellow Greens"],["YG414","GY43","#698868","Dark Fern Green","Greens"],["YG415","G7","#5d7165","","Dusty Blue Greens"],["CG25","NG03","#a9abaa","Deep Grey","Natural Greys"],["BGY02","BG9","#b9c3c5","","Blue Greys"],["BGY18","GG9","#727a7c","","Green Greys"],["BGY25","CGII08","#6b757e","","Cool Greys"],["BGY35","CGII09","#686c77","","Cool Greys"],["BGY38","NG09","#52555a","Charcoal Grey","Natural Greys"],["WG37","WG09","#636162","","Warm Greys"],["GG15","NG07","#5f646a","Dark Neutral Grey","Natural Greys"],["GG16","NG06","#696d71","Dark Anchor Grey","Natural Greys"],["Y02","Y030","#f2ebbd","Lemon Chiffon","Yellows"],["Y14","G020","#edeba0","Pale Lemon Yellow","Fluorescent Yellows"],["Y45","YR240","#ecc59a","","Yellow Coppers"],["Y55","Y120","#f8e1c2","","Golden Browns"],["Y62","E280","#f5e9d9","","Earth Browns"],["Y69","E210","#e0c6a5","","Earth Browns"],["YR06","E090","#f6d6bf","","Tan Browns"],["YR11","YR110","#fadfce","Peachy Blush","Corals"],["YR43","R080","#f9dcd4","","Fair Skin"],["YR52","YR030","#f8e4dd","Cameo Rose","Corals"],["YR55","E470","#eecabe","","Fair Skin"],["YR59","YR070","#efb19c","","Corals"],["RV25","RV180","#e7b7cf","Rosy Lilac","Dusty Pink Purples"],["RV33","RV160","#ead2e2","","Dusty Pink Purples"],["RV34","V020","#ecd1e4","","Purples"],["V14","V030","#ceb7d3","","Dusty Purples"],["V22","V230","#dcd3e8","","Cool Purples"],["BV05","B340","#a4c1e1","Cornflower","Dusty Purple Blues"],["BV32","B220","#daecf0","","Dusty Green Blues"],["BV35","B120","#b9d6e6","Arctic Blue","Pure Blues"],["B03","B030","#c8dce3","Frost","Ice Green Blues"],["B05","B050","#b2d6e2","","Ice Green Blues"],["B21","MG020","#e3f1f1","","Blue Greys"],["B28","B250","#afcce0","Smoke Blue","Dusty Green Blues"],["E05","G220","#e3e5cd","","Dusty Yellow Greens"],["E14","YG040","#dbd0be","","Yellow Greys"],["E26","Y230","#e7d3ae","Pale Celery","Dusty Green Yellow Browns"],["E46","E220","#eaba96","","Tan Browns"],["E85","E050","#e4c2c0","Cherry Taupe","Red Browns"],["E92","E380","#e1d2cb","","Red Browns"],["R15","R110","#f3c2bd","Lychee Juice","Fair Skin"],["R22","RV260","#fae6e7","","Dusty Pinks"],["R27","R120","#db8da5","Pink Satin","Pink Reds"],["R54","R250","#e1c7d2","Lavender Fog","Dusty Red Purples"],["RV04","RV030","#f0c5d9","Light Orchid","Pale Pinks"],["RV05","RV280","#f0bad2","Pink Pearl","Pale Pinks"],["BG24","G420","#c5decb","Sea Glass Glue","Jade Greens"],["BG310","G340","#aed8ce","Seafoam Green","Bright Blue Greens"],["G34","G120","#cde4ca","Pale Green","Bright Blue Greens"],["G47","G140","#a6ce90","Spring Green","Cool Greens"],["CG01","CG020","#eeeeee","","Natural Greys"],["CG24","CG050","#bbbfbe","","Natural Greys"],["BGY00","BG050","#d7dddd","Cashmere Grey","Cool Greys"],["YGY02","RG030","#e5e0da","","Red Greys"],["YGY13","WG050","#dbd9cc","Oyster Grey","Warm Greys"],["WG01","RG110","#dfd6db","","Red Greys"],["WG04","RG120","#d8d2d4","","Red Greys"],["GG24","GG020","#d1d3ce","","Green Greys"],["Y09","Y050","#e2ce6f","","Yellows"],["Y39","Y260","#e1c282","","Dusty Yellow Browns"],["Y311","Y270","#d4af6b","","Dusty Yellow Browns"],["Y46","YR250","#ecb87f","","Yellow Coppers"],["Y410","YR260","#e4af6b","","Golden Browns"],["Y412","E490","#dfaa80","","Yellow Coppers"],["Y413","E240","#d2a377","","Yellow Coppers"],["YR19","YR170","#ebac5c","Marigold Orange","Oranges"],["YR312","E110","#c98e6e","","Tan Browns"],["YR513","YR190","#e17956","","Corals"],["E19","YG080","#ccc2a7","","Yellow Greys"],["E211","E440","#d0b588","","Earth Browns"],["RV39","RV080","#d2709f","Bright Fuchsia","Bright Purple Pinks"],["RV57","V160","#d1a9cb","Dark Lilac","Dusty Pink Purples"],["V29","V060","#9185ad","Dull Violet","Dusty Purples"],["V46","V250","#b0a5cd","","Cool Purples"],["V412","V270","#9b8bbc","","Cool Purples"],["BV08","B350","#84a4cd","","Dusty Purple Blues"],["BV013","B380","#3f5a9f","French Ultramarine","Bright Purple Blues"],["BV28","V370","#6c7db5","Bluebonnet","Dusty Purple Blues"],["BV48","B260","#9db5cd","Distressed Denim","Dusty Green Blues"],["BV415","B290","#4580a0","Antwerp Blue","Dusty Green Blues"],["BV58","B140","#8bc0e0","","Pure Blues"],["B09","B070","#61b2cd","","Ice Green Blues"],["E311","E300","#b99f84","","Earth Browns"],["E413","E310","#997e69","Dark Brown","Golden Browns"],["E58","E170","#c29a81","","Tan Browns"],["E610","E060","#b87364","","Bright Coppers"],["E97","E400","#bfa29c","","Red Browns"],["R23","RV270","#f8d9df","Sakura","Dusty Pinks"],["R48","R200","#d16e80","Cherry Rose","Pink Reds"],["R410","R160","#ce6472","","Reds"],["R57","R280","#c0859b","Rose Dust","Dusty Red Purples"],["RV09","RV070","#e17eaa","Disco Pink","Bright Pinks"],["RV28","RV200","#cb85a9","Hibiscus Pink","Pale Pinks"],["RV29","RV320","#c7759b","Plum Pink","Bright Pinks"],["B311","MG060","#94b5c4","Stone Blue","Blue Greys"],["BG211","G360","#7bbda2","Spearmint","Jade Greens"],["G44","G440","#bcdab8","Sea Glass Green","Cool Greens"],["YG111","G060","#dfd78c","Celery","Green Yellows"],["YG112","G070","#ded56e","Lemon Lime","Green Yellows"],["YG36","G240","#bbc7a3","","Dusty Yellow Greens"],["YG610","G170","#99c25a","Bright Lime","Greens"],["YG611","G190","#8bb85b","","Greens"],["CG28","CG070","#7e8386","Web Grey","Natural Greys"],["BGY13","GG060","#9fa7aa","","Green Greys"],["WG06","RG150","#b2a8b0","Star Dust","Red Greys"],["GG12","BG070","#acbabd","Pastel Icy Grey","Cool Greys"],["Y00","Y010","#fdfaf1","","Dusty Yellow Browns"],["Y03","G030","#f2f1c3","Pastel Yellow","Green Yellows"],["Y06","Y040","#eee290","","Yellows"],["Y17","Y080","#ebde6b","","Yellows"],["Y19","Y070","#e9cd3d","","Yellows"],["Y215","Y180","#cc8543","","Yellow Coppers"],["Y34","Y121","#f9f1de","Eggnog yellow","Dusty Yellow Browns"],["Y42","Y110","#f5e4ca","","Golden Browns"],["Y49","Y140","#e3b168","","Golden Browns"],["Y416","Y210","#ab784b","Golden Brown","Golden Browns"],["Y59","Y130","#e1b97b","","Golden Browns"],["Y515","E370","#b48567","","Golden Browns"],["YR00","E010","#fdeddd","","Fair Skin"],["YR03","YR220","#f9e7d9","","Fair Skin"],["YR015","YR172","#d47e4b","","Oranges"],["YR213","YR180","#d88e47","","Bright Coppers"],["YR215","E080","#b35d4e","","Bright Coppers"],["YR314","E260","#a76e53","","Tan Browns"],["YR45","E030","#f3cbbf","","Fair Skin"],["YR47","R29","#efc7bb","Dusty Peach","Fair Skin"],["YR57","BR208","#f2b7a5","Tropical Peach","Corals"],["YR58","R050","#f3c2b4","Pink Sand","Corals"],["YR511","YR090","#ea9d7f","Pale Coral","Corals"],["E06","E432","#dad5bf","","Yellow Green Greys"],["E011","E434","#aba994","","Yellow Green Greys"],["E17","Y250","#d5cba7","","Dusty Green Yellow Browns"],["E313","E450","#8d795e","","Earth Browns"],["E314","E460","#786757","","Earth Browns"],["E44","E160","#f3d6b6","","Tan Browns"],["E69","E120","#d4ab8f","Russet Brown","Tan Browns"],["E614","E130","#8c6057","","Tan Browns"],["E713","R284","#955d5e","","Bright Coppers"],["E914","E430","#80635f","","Red Browns"],["R012","R070","#d75e55","","Corals"],["R016","R180","#a73e3a","","Reds"],["R112","R150","#da696d","","Reds"],["R25","RV300","#ecabbf","","Pink Reds"],["R26","R190","#e39fb4","","Dusty Pinks"],["R211","R230","#ad4e66","","Pink Reds"],["R212","R170","#b44d6b","","Reds"],["R310","RV330","#c46d8f","Purplish Pink","Dusty Pinks"],["R312","RV350","#b6536f","","Dusty Pinks"],["R50","R242","#f8e7ed","Orchid Wisp","Dusty Red Purples"],["R56","R270","#d3afb9","","Dusty Red Purples"],["R59","R240","#9a5568","Wine Berry","Dusty Pinks"],["R513","R290","#90545e","Deep Wine","Reds"],["R69","R282","#9d7478","","Dusty Red Purples"],["R612","R340","#805c66","Raisin","Dusty Red Purples"],["R615","R350","#6b5a64","","Red Greys"],["RV01","RV010","#fdf4f9","","Pale Pinks"],["RV23","RV130","#f4dce9","Pink Wisp","Pale Pinks"],["RV35","V150","#e3c3da","Bright Lilac","Purples"],["RV310","RV100","#c55d92","","Bright Purple Pinks"],["RV514","RV240","#925d79","Violet Merlot","Dusty Pink Purples"],["RV515","RV250","#845172","Ripe Mulberry","Dusty Pink Purples"],["V08","V050","#a888b9","","Dusty Purples"],["V013","V210","#85598e","Violet","Purples"],["V015","V080","#846f8e","Deep Violet","Dusty Purples"],["V112","V070","#a06ba3","","Purples"],["V32","V322","#e3e9f5","Icy Periwinkle","Purple Greys"],["V34","V330","#dbd9ee","","Cool Purples"],["V414","V320","#695f9b","","Cool Purples"],["BV015","B440","#47549a","","Bright Purple Blues"],["BV15","V340","#c0c5d8","","Purple Greys"],["BV115","V450","#707190","","Purple Greys"],["BV210","V390","#525d9d","Blueberry","Blue Purples"],["BV311","B180","#2063a7","Royal Blue","Pure Blues"],["BV312","B190","#1f62a6","Deep Royal Blue","Pure Blues"],["BV414","B270","#6d91b1","Denim Blue","Dusty Green Blues"],["B06","B110","#90cddf","","Ice Blues"],["B015","B090","#06769c","","Ice Green Blues"],["B112","B080","#138eba","Process Blue","Ice Blues"],["B27","MG030","#c4d6e0","Fog Blue","Blue Greys"],["B412","MG100","#627f8d","","Blue Greys"],["BG04","G322","#badbe0","","Ice Blue Greens"],["BG09","G326","#89c7c6","","Ice Blue Greens"],["BG011","G500","#21a6ab","","Ice Blue Greens"],["BG19","G324","#8ecaca","","Ice Blue Greens"],["BG21","G320","#e7f1e9","","Bright Blue Greens"],["G012","G330","#9dbfb1","","Dusty Blue Greens"],["G24","G410","#c4d2c1","Celadon","Dusty Blue Greens"],["G210","G490","#7db294","Sea Green","Cool Greens"],["G313","G390","#2a7f5e","","Cool Greens"],["G41","G110","#d9e9cf","Peppermint","Greens"],["YG07","G050","#d9dc8f","Honeydew Melon","Yellow Greens"],["YG113","G080","#cfc651","","Green Yellows"],["YG29","G260","#b6c079","Apple Green","Yellow Greens"],["YG215","G300","#8c8568","Thatch Green","Green Yellows"],["YG312","G270","#abb880","","Yellow Greens"],["YG413","G470","#7b9b6c","","Greens"],["YG66","G130","#cfe0ac","Fresh Green","Greens"],["CG02","CG030","#e7e7e9","","Natural Greys"],["YGY05","RG050","#bfb4b2","","Red Greys"],["YGY17","WG070","#bfb7ac","","Warm Greys"],["YGY18","WG090","#948b84","","Warm Greys"],["WG08","RG080","#92858c","Heathered Grape","Red Greys"],["WG38","WG130","#545557","","Warm Greys"],["GG07","GG110","#88898b","","Natural Greys"],["GG11","BG060","#bdbec2","Fog Grey","Cool Greys"],["GG25","GG040","#b8c3bd","","Green Greys"],["FY00","FY010","#e1de59","Fluorescent Yellow","Fluorescent Yellows"],["FY01","FY020","#e78d3f","Fluorescent Orange","Fluorescent Oranges"],["FY02","FY030","#dc6964","Fluorescent Red","Fluorescent Oranges"],["FY04","FY050","#797cb3","Fluorescent Violet","Blue Purples"]],"oahu":[["Y08","Y397","#e6d27d","Pineapple"],["Y28","Y495","#e0af52","Corn Yellow"],["Y29","Y691","#e2a03c","Melon Yellow"],["Y611","E280","#cba880","Dark Sand"],["YR04","E494","#f8e5d6","Pastel Peach"],["YR112","YR792","#e5833d","Orange"],["YR515","E679","#c4755b","Burnt Silenna"],["E613","E769","#965f54","Reddish Brown"],["R215","R865","#934b54","Morello Cherry"],["R38","RV390","#da89a7","Rose Pink"],["R510","R457","#8b505d","Wine Red"],["RV08","RV210","#e295b8","Pastel Pink"],["RV17","R295","#eba7ba","Pink"],["RV111","RV610","#d6558f","Hot Pink"],["RV314","RV968","#944170","Grape Juice"],["RV316","V651","#7a4279","Grape Jelly"],["V010","V369","#9277ab","Faded Violet"],["V18","V284","#d5b1d0","Bright Lavender"],["BV26","B281","#b3b7d7","Pale Blue Violet"],["BV38","B290","#8fb4d8","Sky Blue"],["BV514","B463","#516c93","Vintage Navy"],["B08","B289","#85c5d5","Cotton Candy Blue"],["B111","B883","#2097c8","Pool Blue"],["B115","B956","#115e94","Classic Blue"],["B415","MG170","#4c5b66","Stormy Night"],["BG05","G191","#a7d5d8","Light Sea Blue"],["BG010","G482","#41afb0","Peacock Blue"],["BG312","G471","#40a49a","Deep Turquoise"],["BG315","G850","#338079","Castleton Green"],["G310","G472","#6aa974","Shamrock Green"],["G49","G284","#adc98f","Sour Apple"],["YG012","G289","#c8ca74","Yellow Green"],["YG015","G554","#8b8851","Dark Olive"],["BGY05","BG082","#888f96","Shark Grey"],["YGY11","WG150","#d6cfc1","Collingwood Grey"],["WG27","WG170","#aaa3a0","Antique Silver"],["GG10","BG042","#d4d7d7","Soft Cool Grey"],["FY00","FY010","#e1df58","Fluorescent Yellow"],["FY01","FY020","#e68b3e","Fluorescent Orange"],["120","120","#292c2c","Black"],["YR02","WG140","#fce9db","Peach Silk"],["YR07","YR295","#f2bd9b","Salmon Orange"],["YR114","YR892","#e16e4d","Deep Sunset Orange"],["E312","E463","#b09772","Fennel Seed"],["E513","E340","#816f65","Taupe Brown"],["R015","R586","#aa464c","Crimson"],["R412","R584","#c35066","Cerise"],["RV311","V567","#b9478b","Pansy"],["V38","V189","#b0aed2","Deep Periwinkle"],["BV310","B575","#5281b6","Brilliant Blue"],["BV314","B659","#496e9e","Lapis Lazuli"],["B010","B389","#67b8cd","Blue Lagoon"],["B114","B860","#197595","Cerulean Blue"],["B411","MG069","#7694a4","Rich Slate Blue"],["BG212","G473","#3daa8d","Bright Pine Green"],["G410","G483","#68a974","Grass Green"],["YG414","G345","#6d8968","Dark Fern Green"],["WG10","BG038","#f4f5f1","Porcelain"],["WG36","WG200","#655c5e","Deep Slate Grey"],["GG05","GG030","#9aaaa7","Evergreen Fog"],["Y111","Y696","#e4af34","Mustard"],["Y26","Y295","#e7c46f","Light Gold"],["Y27","Y494","#e4bb5e","Sunflower"],["Y210","Y593","#df9948","Pumpkin Yellow"],["Y213","Y792","#d98f44","Dark Marigold"],["Y216","Y583","#c38d48","Caramel"],["Y315","Y764","#bb8f4b","Olive Yellow"],["Y415","Y585","#c5925c","Sand Storm"],["E511","E357","#966d61","Chocolate Mocha"],["E615","E644","#7c5348","Cherry Cola"],["R16","R193","#f4c7c7","Light Salmon"],["R213","RV783","#b34c63","Pomegranate"],["R413","RV687","#b8536b","Amaranth"],["RV212","RV789","#ce337d","Rich Raspberry"],["RV313","RV777","#ad3883","Dark Pansy"],["BG311","G477","#51b2a1","Turquoise"],["G312","G750","#26916f","Emerald Green"],["G315","G950","#207a69","Dark Emerald"],["BGY08","MG109","#58707b","Gentleman Grey"],["WG28","WG180","#8e8988","Jet Grey"],["Y211","Y697","#d9963f","Deep Yellow"],["YR33","R196","#f7ded1","Rose Cream"],["YR34","E194","#f3ccbd","Peach Cream"],["YR39","E287","#dea283","Cinnamon"],["YR316","E645","#8c5e4b","Hazelnut Cocoa"],["R014","R687","#c1534d","Deep Vermillion"],["R111","R588","#c971a9","Hot PInk Carnation"],["R28","R293","#e396b1","Pink Carnation"],["R210","R393","#d38093","Deep Blush"],["R214","R872","#a9475a","Cranberry"],["RV19","RV398","#e38bb1","Dahlia Pink"],["V214","V660","#745196","Purple"],["BV315","B953","#366791","Cobalt Blue"],["B315","B459","#4f7c90","Deep Cerulean"],["BG314","G862","#058a82","Peacock Green"],["G213","G458","#3ba084","Rainforest Green"],["G215","G448","#168b77","Dark Green"],["G316","G840","#346f62","Deep Jade Green"],["FY02","FY030","#e06864","Fluorescent Red"],["FY03","FY040","#d76b9b","Fluorescent Pink"],["Y66","Y286","#e4c49d","Almond Cream"],["YR313","E763","#b57956","Potato Brown"],["E315","E4440","#7c6a5c","Vandyke Brown"],["E415","E557","#8e6a57","Cedar Brown"],["E514","E342","#7a655e","Dark Chocolate"],["E515","Y533","#615451","Black Brown"],["R414","R585","#b65f71","LIght Maroon"],["R514","RV757","#8b5062","Prune Juice"],["RV18","RV211","#e696b2","Bubblegum"],["BV31","MG011","#e3e8ec","Cloud Blue"],["B310","MG031","#adc5cd","Blue Dusk"],["CG17","BG081","#a0a6ab","Cool Grey"],["BGY15","GG080","#909da0","Blue Steel Grey"],["BGY17","GG090","#707e81","Cyberspace"],["BGY24","BG083","#748087","Storm Grey"],["WG12","BG041","#e5e5e3","Smoke White"],["WG23","WG160","#d5d3d0","Dorian Grey"],["WG35","WG190","#7f7572","Peppercorn Grey"],["GG03","GG010","#d4ddda","Silver Cloud"],["GG11","BG043","#bbbec0","Fog Grey"],["Y34","Y195","#faf1db","Eggnog yellow"],["Y310","Y488","#dab466","Gold Satin"],["Y43","E191","#f3e0c4","Warm Beige"],["Y48","Y396","#e6b479","Light Apricot"],["Y516","E761","#996c4d","Walnut"],["Y68","E187","#e2cba9","Light Milk Tea"],["Y613","E371","#bfa176","Twine Beige"],["YR36","E399","#edb89a","Orange Pie"],["YR37","E477","#e9b389","Roasted Cashew"],["YR310","E384","#cd9579","Light Toffee"],["YR47","R195","#efc8bc","Dusty Peach"],["E215","YG130","#786a57","Dark Khaki Green"],["E47","E288","#dcb38f","Camel"],["E411","E475","#c2926b","Tumbleweed"],["E64","E180","#cdb0a2","Light Taupe"],["E66","E189","#c8a48f","Light Fawn"],["E75","E190","#e0b6aa","Light Rose Taupe"],["E710","E363","#c18e84","Copper Brown"],["E711","E364","#a77c73","Old Mahogany"],["E712","E355","#a6716f","Sweet Rosy Brown"],["R68","R275","#a6808a","Deep Mauve"],["RV210","RV477","#c26e95","Red Velvet"],["RV45","R186","#d4b8c8","Plum Blossom"],["RV53","V789","#dfcae0","Lilac"],["RV58","V280","#c392b5","Deep Lilac"],["V07","V276","#a590bd","Smoky Lavender"],["V12","V890","#e3d6e9","Dusty Orchid"],["V25","V289","#c7b1d1","Violet Rose"],["BV19","B271","#a1a4c3","Blue Iris"],["CG03","CG020","#e4e8e9","Beacon Grey"],["CG13","CG023","#e1e1e2","Thundercloud Grey"],["CG25","CG041","#aaa8a9","Deep Grey"],["CG26","CG051","#9d9fa0","Anchor Grey"],["CG27","CG071","#878a8f","Dark Grey"],["BGY38","CG140","#525559","Charcoal Grey"],["WG24","RG040","#cac0bf","Pavestone Grey"],["GG15","CG090","#5f636a","Dark Neutral Grey"],["GG16","CG080","#676c70","Dark Anchor Grey"],["GG18","GG130","#5a5f65","Eclipse Grey"],["GG20","CG021","#e3e5e1","Pale Grey"],["Y411","YR394","#eab47f","Eggshell Brown"],["Y57","E293","#f4d0a2","Unbleached Titanium"],["Y610","E182","#dac09e","Sand"],["Y615","Y468","#a38059","Olive Wood"],["YR09","YR596","#e9a16f","Sandstone"],["YR25","YR196","#efb296","Powder Orange"],["YR29","YR495","#e6946e","Grapefruit"],["YR38","YR492","#dfa57f","Burnt Ochre"],["YR44","R194","#f0d1c4","Pale Complexion"],["YR57","YR296","#f0b7a4","Tropical Peach"],["YR510","YR493","#eca28d","Spicy Salmon"],["E13","E195","#dbd3bc","Limestone"],["E30","E989","#e0d4c2","French Grey"],["E36","E289","#dbc6a3","Old Salen Grey"],["E49","E294","#d5aa8f","Honey Brown"],["E59","E367","#a97762","Chestnut"],["E612","E558","#a37668","Brick Brown"],["E714","R446","#875454","Madder Brown"],["E81","R192","#f4dad7","Spanish Pink"],["E814","R258","#816763","Caput Mortuum"],["E912","E262","#a7857b","Hearthstone"],["R613","R341","#7a5f61","Burgundy Bark"],["RV24","RV194","#ecbed5","Dull Pink"],["V13","V891","#ddd4e6","Greyed Lavender"],["V23","V188","#d5cde3","Pale Lavender"],["V24","V287","#c4b7d6","Evening Petunia"],["V33","B990","#e0e4f0","Lavender Mist"],["BG115","G460","#4f8ea0","Dark Teal"],["G112","G177","#93b7a8","Pale Cobalt Green"],["YG013","G487","#c4bb50","Chartreuse"],["YG212","G468","#9c934f","Guacamole"],["YG510","G479","#abbf60","Bud Green"],["YGY03","E685","#e5dad1","Worldly Grey"],["YGY21","YG010","#ebeae5","Pearl"],["YGY22","YG020","#dedbd8","Grey Tint"],["YGY24","YG030","#cdcbc4","Horizon Grey"],["YGY25","YG040","#cfd0c8","Sea Salt"],["YGY26","YG051","#b0ad9f","Cement Grey"],["YGY27","YG150","#9e9b8c","Deep Horizon Grey"],["GG28","YG140","#6e746c","Rock Bottom Grey"],["Y02","Y196","#f4ecbd","Lemon Chiffon"],["Y03","G193","#f4f0c4","Pastel Yellow"],["Y14","G195","#edeb9f","Pale Lemon Yellow"],["Y214","YR593","#d3853e","Sweet Potato"],["Y37","Y291","#e9cb9d","Light Wheat"],["Y416","Y569","#aa784b","Golden Brown"],["YR014","YR687","#d28456","Tuscan Orange"],["YR11","YR297","#fadfd0","Peachy Blush"],["YR19","YR696","#ecac5d","Marigold Orange"],["YR110","YR695","#e08c50","Light Orange"],["YR27","YR496","#e7a07e","Peach Cobbler"],["YR214","E686","#d5836d","Terracotta"],["YR52","YR198","#f6e5dd","Cameo Rose"],["YR54","R198","#f6d9cf","Pink Forest"],["YR58","R294","#f3c2b5","Pink Sand"],["E69","E373","#b07964","Russet Brown"],["E85","E183","#e3c3bf","Cherry Taupe"],["E93","E188","#d9c6bd","Rosy Grey"],["E913","E356","#8b7069","Walnut Brown"],["E915","E530","#625450","Dark Bark Brown"],["R15","R197","#f1c2be","Lychee Juice"],["R19","R394","#d5767a","Amsterdam Rose"],["R23","RV193","#f9d9df","Sakura"],["R27","R296","#db90a6","Pink Satin"],["R310","RV591","#c56d8d","Purplish Pink"],["YR511","YR494","#ea9b7e","Pale Coral"],["E03","G391","#eceedf","Pale Sage"],["E111","YG100","#bbaa93","Pewter Green"],["E26","Y190","#e7d3ae","Pale Celery"],["E413","E460","#9a7b68","Dark Brown"],["R48","R490","#d36f7e","Cherry Rose"],["R50","R495","#f7eaed","Orchid Wisp"],["R54","R189","#e1c7d1","Lavender Fog"],["R57","R278","#bf869a","Rose Dust"],["R58","R480","#b26a7b","Garnet Rose"],["R59","R468","#985568","Wine Berry"],["R513","R455","#8f535d","Deep Wine"],["R612","R247","#7f5d66","Raisin"],["RV04","RV910","#eec3d8","Light Orchid"],["RV05","RV198","#efbcd3","Pink Pearl"],["RV09","RV394","#e080a9","Disco Pink"],["RV23","RV192","#f5dbe9","Pink Wisp"],["RV25","RV295","#e6b7d0","Rosy Lilac"],["RV27","RV380","#d28cb2","Orchid Pink"],["RV28","RV288","#cb87a6","Hibiscus Pink"],["RV29","RV490","#c77599","Plum Pink"],["RV211","RV593","#c64883","Dragonfruit Pink"],["RV31","RV195","#f4e3ee","Lilac Mist"],["RV32","V192","#f7e2ed","Lilac Blush"],["RV35","V191","#e2c4db","Bright Lilac"],["RV39","RV497","#d2709f","Bright Fuchsia"],["RV57","V185","#d1abca","Dark Lilac"],["RV514","RV457","#925e7a","Violet Merlot"],["RV515","RV649","#845173","Ripe Mulberry"],["V09","V268","#9f78ac","Vintage Purple"],["V013","V460","#856f8f","Violet"],["V015","V463","#856f8f","Deep Violet"],["V016","V449","#71597f","Eggplant"],["V29","V380","#9184ae","Dull Violet"],["V32","V889","#e0e7f3","Icy Periwinkle"],["V35","V187","#c2bedc","Lavender Silk"],["V411","V366","#968ebb","Lavender Indigo"],["V413","V558","#746aa3","Blue Violet"],["BV03","B991","#e1e6f3","Powder Blue"],["BV04","B188","#c5d6ea","Light Cornflower"],["BV05","B287","#a4c2e2","Cornflower"],["BV09","B369","#6986bc","Deep Cornflower"],["BV013","B572","#405a9e","French Ultramarine"],["BV014","B768","#2b519a","Ultramarine"],["BV18","V281","#a9a9cb","Hydrangea Blue"],["BV27","B377","#919ac6","Blue Bell"],["BV28","V381","#6c7db5","Bluebonnet"],["BV210","V473","#535c9e","Blueberry"],["BV34","B194","#cfdfea","Ice Blue"],["BV35","B193","#b7d6e5","Arctic Blue"],["BV37","B294","#80add2","Glacier Blue"],["BV311","B672","#2363a8","Royal Blue"],["BV312","B878","#1f63a6","Deep Royal Blue"],["BV48","B291","#9eb5ce","Distressed Denim"],["BV414","B383","#6f92b2","Denim Blue"],["BV415","B563","#4580a1","Antwerp Blue"],["BV59","B384","#80a2d0","Summer Sky"],["B03","B996","#c6dde4","Frost"],["B07","B292","#99cee1","Light Blue"],["B112","B683","#138dba","Process Blue"],["B27","MG030","#c5d5e0","Fog Blue"],["B28","B190","#accadc","Smoke Blue"],["B311","MG060","#93b8c3","Stone Blue"],["BG22","G693","#d3e8da","Mint Mist"],["BG24","G786","#c3dfcb","Sea Glass Glue"],["BG211","G382","#7abda4","Spearmint"],["BG310","G190","#aed6ce","Seafoam Green"],["G24","G493","#c4d2bf","Celadon"],["G29","G271","#8db197","Faded Green"],["G210","G370","#80b396","Sea Green"],["G34","G794","#cee4c8","Pale Green"],["G41","G796","#d9e9cf","Peppermint"],["G44","G185","#bcdbb7","Sea Glass Green"],["G47","G189","#a7cd91","Spring Green"],["YG07","G291","#d9da8c","Honeydew Melon"],["YG014","G369","#9fa14d","Matcha"],["YG111","G292","#dfd78a","Celery"],["YG112","G495","#dfd46f","Lemon Lime"],["YG114","G578","#b9a54e","Olive Green"],["YG29","G287","#b8c07a","Apple Green"],["YG215","G536","#8b8568","Thatch Green"],["YG313","G364","#96a372","Camo Green"],["YG66","G299","#cfe0a9","Fresh Green"],["YG610","G494","#9ac25b","Bright Lime"],["CG14","CG040","#d7d8d8","Pewter Grey"],["CG28","CG070","#808287","Web Grey"],["BGY00","BG050","#d7dddc","Cashmere Grey"],["BGY36","BG120","#5d6a74","Navy Grey"],["YGY01","RG020","#eee9e5","Cornforth White"],["YGY13","WG050","#dbd9cc","Oyster Grey"],["WG05","RG140","#d9d2d6","Lavender Grey"],["WG06","RG160","#b2a9af","Star Dust"],["WG08","RG080","#90858b","Heathered Grape"],["GG12","BG080","#aababf","Pastel Icy Grey"],["FY04","FY050","#797bb4","Fluorescent Violet"]]};
+const INK = '#2f2734', CREAM = '#fffbf3';
+
+/* ---------------- color math ---------------- */
+const hexToRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rgbToHex = rgb => '#' + rgb.map(v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
+function rgbToLab(rgb) {
+  const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const [r, g, b] = rgb.map(lin);
+  const X = (0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047;
+  const Y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * b;
+  const Z = (0.0193339 * r + 0.1191920 * g + 0.9503041 * b) / 1.08883;
+  const f = t => t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116;
+  return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))];
+}
+function de00([L1, a1, b1], [L2, a2, b2]) {
+  const rad = Math.PI / 180, deg = 180 / Math.PI;
+  const C1 = Math.hypot(a1, b1), C2 = Math.hypot(a2, b2), Cb = (C1 + C2) / 2;
+  const G = 0.5 * (1 - Math.sqrt(Cb ** 7 / (Cb ** 7 + 25 ** 7)));
+  const a1p = (1 + G) * a1, a2p = (1 + G) * a2;
+  const C1p = Math.hypot(a1p, b1), C2p = Math.hypot(a2p, b2);
+  const h1p = C1p ? (Math.atan2(b1, a1p) * deg + 360) % 360 : 0;
+  const h2p = C2p ? (Math.atan2(b2, a2p) * deg + 360) % 360 : 0;
+  const dL = L2 - L1, dC = C2p - C1p;
+  let dh = 0;
+  if (C1p * C2p) { dh = h2p - h1p; if (dh > 180) dh -= 360; else if (dh < -180) dh += 360; }
+  const dH = 2 * Math.sqrt(C1p * C2p) * Math.sin(dh * rad / 2);
+  const Lb = (L1 + L2) / 2, Cbp = (C1p + C2p) / 2;
+  let hb = h1p + h2p;
+  if (C1p * C2p) { hb = (h1p + h2p) / 2; if (Math.abs(h1p - h2p) > 180) hb += hb < 180 ? 180 : -180; }
+  const T = 1 - 0.17 * Math.cos((hb - 30) * rad) + 0.24 * Math.cos(2 * hb * rad) + 0.32 * Math.cos((3 * hb + 6) * rad) - 0.20 * Math.cos((4 * hb - 63) * rad);
+  const SL = 1 + 0.015 * (Lb - 50) ** 2 / Math.sqrt(20 + (Lb - 50) ** 2), SC = 1 + 0.045 * Cbp, SH = 1 + 0.015 * Cbp * T;
+  const RT = -2 * Math.sin(2 * 30 * Math.exp(-(((hb - 275) / 25) ** 2)) * rad) * Math.sqrt(Cbp ** 7 / (Cbp ** 7 + 25 ** 7));
+  return Math.sqrt((dL / SL) ** 2 + (dC / SC) ** 2 + (dH / SH) ** 2 + RT * (dC / SC) * (dH / SH));
+}
+function rgbToCmyk(rgb) {
+  const [r, g, b] = rgb.map(v => v / 255), k = 1 - Math.max(r, g, b);
+  if (k >= 1) return [0, 0, 0, 100];
+  return [(1 - r - k) / (1 - k), (1 - g - k) / (1 - k), (1 - b - k) / (1 - k), k].map(v => Math.round(v * 100));
+}
+const cmykToRgb = ([c, m, y, k]) => [c, m, y].map(v => 255 * (1 - v / 100) * (1 - k / 100));
+
+/* ---------------- marker sets ---------------- */
+const SETS = {
+  honolulu: { key: 'honolulu', name: 'Honolulu B 320', short: 'Honolulu B', other: 'oahu' },
+  oahu: { key: 'oahu', name: 'Oahu 320', short: 'Oahu', other: 'honolulu' }
+};
+for (const key of Object.keys(SETS)) {
+  const s = SETS[key];
+  s.items = DATA[key].map(([code, old, hex, name, fam]) => {
+    const rgb = hexToRgb(hex);
+    return { code, old, hex, name: name || '', fam: fam || '', set: key, rgb, lab: rgbToLab(rgb) };
+  });
+  s.byCode = new Map(s.items.map(m => [m.code, m]));
+  s.byOld = new Map();
+  for (const m of s.items) { if (!s.byOld.has(m.old)) s.byOld.set(m.old, []); s.byOld.get(m.old).push(m); }
+}
+const shared = code => SETS.honolulu.byCode.has(code) && SETS.oahu.byCode.has(code);
+const nearest = (setKey, lab, n, exclude) => SETS[setKey].items
+  .filter(m => m.code !== exclude)
+  .map(m => ({ m, de: de00(lab, m.lab) }))
+  .sort((a, b) => a.de - b.de).slice(0, n);
+const LEVELS = [[2.5, 'twin', 'Twin'], [5, 'vclose', 'Very close'], [8, 'close', 'Close'], [12, 'near', 'Near'], [Infinity, 'far', 'Closest we have']];
+const level = de => LEVELS.find(l => Math.round(de * 10) / 10 < l[0]); /* same rounding as the ΔE shown */
+const subtitle = m => m.name || (m.fam ? m.fam + ' (chromatic card)' : '');
+
+/* ---------------- flowers ---------------- */
+const FR = 46;
+let FLOWER_NOTCH = 38;
+(function buildFlower() {
+  const petals = 5, half = Math.PI / petals, d = FR * 0.47, pr = FR - d;
+  const t = d * Math.cos(half) + Math.sqrt(pr * pr - (d * Math.sin(half)) ** 2);
+  let p = '';
+  for (let k = 0; k < petals; k++) {
+    const a0 = -Math.PI / 2 + k * 2 * half;
+    const A = [t * Math.cos(a0 - half), t * Math.sin(a0 - half)], B = [t * Math.cos(a0 + half), t * Math.sin(a0 + half)];
+    if (!k) p += `M${A[0].toFixed(2)} ${A[1].toFixed(2)}`;
+    p += `A${pr.toFixed(2)} ${pr.toFixed(2)} 0 0 1 ${B[0].toFixed(2)} ${B[1].toFixed(2)}`;
+  }
+  document.getElementById('fp').setAttribute('d', p + 'Z');
+  FLOWER_NOTCH = t;
+})();
+const tiltFor = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return (Math.abs(h) % 25) - 12; };
+function faceSvg(fill) {
+  const dark = rgbToLab(hexToRgb(fill))[0] < 52, c = dark ? CREAM : INK;
+  return `<g><ellipse cx="-11" cy="-2" rx="3.3" ry="4" style="fill:${c}"/><ellipse cx="11" cy="-2" rx="3.3" ry="4" style="fill:${c}"/>` +
+    `<path d="M-4.5 5 Q0 9.5 4.5 5" style="fill:none;stroke:${c};stroke-width:2.6;stroke-linecap:round"/>` +
+    `<ellipse cx="-19" cy="6" rx="5" ry="3" style="fill:#ff7f9f;opacity:.5"/><ellipse cx="19" cy="6" rx="5" ry="3" style="fill:#ff7f9f;opacity:.5"/></g>`;
+}
+function flower(fill, o = {}) {
+  let g = `<use href="#fp" fill="${fill}"/>`;
+  if (o.split) g += `<use href="#fp" fill="${o.split}" clip-path="url(#rh)"/><path class="split-line" d="M0 ${-FR + 3}V${(FLOWER_NOTCH - 2).toFixed(1)}"/>`;
+  g += `<use href="#fp" class="fl-line"/>`;
+  if (o.face) g += faceSvg(fill);
+  const rot = o.tilt ? ` transform="rotate(${o.tilt})"` : '';
+  return `<svg class="flw" viewBox="-52 -52 104 104" aria-hidden="true" focusable="false"><g${rot}>${g}</g></svg>`;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------------- parsing ---------------- */
+const COLOR_MODES = ['hex', 'rgb', 'cmyk'];
+const colorEntry = (rgb, label) => { const hex = rgbToHex(rgb); rgb = hexToRgb(hex); return { kind: 'color', hex, rgb, lab: rgbToLab(rgb), label: label || hex }; };
+function lookupCode(setKey, code) {
+  const s = SETS[setKey], o = SETS[s.other], res = [];
+  if (s.byCode.has(code)) res.push({ m: s.byCode.get(code), via: 'new' });
+  for (const m of s.byOld.get(code) || []) if (!res.some(r => r.m === m)) res.push({ m, via: 'old' });
+  if (res.length) return res;
+  if (o.byCode.has(code)) return [{ m: o.byCode.get(code), via: 'new', other: true }];
+  return (o.byOld.get(code) || []).map(m => ({ m, via: 'old', other: true }));
+}
+function parse(mode, text) {
+  const entries = [], bad = [];
+  if (mode === 'hex') {
+    let toks = text.match(/#[0-9a-f]{6}\b/gi);
+    if (!toks) toks = text.match(/\b[0-9a-f]{6}\b/gi) || [];
+    for (const t of toks) entries.push(colorEntry(hexToRgb('#' + t.replace('#', '').toLowerCase())));
+  } else if (mode === 'rgb' || mode === 'cmyk') {
+    const per = mode === 'rgb' ? 3 : 4, max = mode === 'rgb' ? 255 : 100;
+    for (const raw of text.split(/\n+/)) {
+      const line = raw.trim(); if (!line) continue;
+      let nums = (line.match(/\d*\.?\d+/g) || []).map(Number);
+      if (!nums.length || nums.length % per) { bad.push(line); continue; }
+      for (let i = 0; i < nums.length; i += per) {
+        let g = nums.slice(i, i + per);
+        if (g.every(v => v <= 1) && g.some(v => v % 1)) g = g.map(v => v * max);
+        if (g.some(v => v > max)) { bad.push(line); continue; }
+        entries.push(colorEntry(mode === 'rgb' ? g : cmykToRgb(g)));
+      }
+    }
+  } else {
+    const toks = text.toUpperCase().split(/[\s,;/]+/).map(t => t.replace(/[^A-Z0-9]/g, '')).filter(Boolean);
+    for (const t of toks) {
+      const hits = lookupCode(mode, t);
+      if (!hits.length) { bad.push(t); continue; }
+      const [first, ...alts] = hits, m = first.m;
+      entries.push({ kind: 'marker', marker: m, hex: m.hex, rgb: m.rgb, lab: m.lab, label: m.code, input: t, via: first.via, other: !!first.other, alts: alts.map(a => a.m), asked: mode });
+    }
+  }
+  return { entries, bad };
+}
+
+/* ---------------- matching ---------------- */
+function matchesFor(setKey, e) {
+  const s = SETS[setKey];
+  if (e.kind === 'marker') {
+    const code = e.marker.code;
+    if (e.marker.set === setKey) return [{ m: e.marker, de: 0, tag: 'This marker' }, ...nearest(setKey, e.lab, 2, code)];
+    if (s.byCode.has(code)) { const m = s.byCode.get(code); return [{ m, de: de00(e.lab, m.lab), tag: 'Same marker' }, ...nearest(setKey, e.lab, 2, code)]; }
+  }
+  return nearest(setKey, e.lab, 3);
+}
+
+/* ---------------- feedback (shared db: collection "feedback", one doc per rating) ---------------- */
+const VERDICT = { twin: 'Twin', close: 'Close', far: 'Not close' };
+const HOW = [['darker', 'Darker'], ['lighter', 'Lighter'], ['duller', 'Duller'], ['brighter', 'Brighter'], ['hue', 'Different hue']];
+const FB = {
+  db: null, user: null, me: null, canWrite: null, status: 'loading',
+  docs: [], byKey: new Map(), open: null, draft: {}, err: '', sending: false, filter: 'all', armed: null,
+  canRate() { return !!this.db && this.canWrite !== false && this.status !== 'error'; }
+};
+const rowIndex = new Map();
+const rowKey = (e, setKey, m) => [e.hex, setKey, m.code].join('|');
+
+/* ---------------- state ---------------- */
+const EXAMPLE_PALETTE = '#d3d3ff\n#bc8fff\n#b0c571\n#c0efff\n#d2d2cf\n#ff97b4\n#ffe2aa\n#ff7782\n#f7c9a4\n#8ee3e0\n#e3b865';
+const state = { mode: 'hex', texts: { hex: EXAMPLE_PALETTE, rgb: '', cmyk: '', honolulu: '', oahu: '' }, sel: 0, example: true, lib: { set: 'honolulu', filter: 'all', q: '' } };
+const STORE = 'ohuhu-marker-match-v1';
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+  if (saved && saved.texts) { Object.assign(state.texts, saved.texts); state.mode = saved.mode || 'hex'; state.example = !!saved.example; if (saved.lib) Object.assign(state.lib, saved.lib); }
+} catch (err) { /* storage unavailable: start from the example */ }
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ mode: state.mode, texts: state.texts, example: state.example, lib: state.lib })); } catch (err) {} };
+
+const $ = id => document.getElementById(id);
+const q = $('q'), hint = $('hint'), palette = $('palette'), detail = $('detail');
+const HELP = {
+  hex: 'Paste one hex code or a whole palette. Spaces, commas or new lines all work.',
+  rgb: 'Three numbers from 0 to 255 for each color, one color per line. Example: 188, 143, 255',
+  cmyk: 'Four percentages for each color, one color per line. Example: 26, 44, 0, 0',
+  honolulu: 'The code on the cap, new (like RV08) or old (like R10). You can list several codes.',
+  oahu: 'The code on the cap, new (like RV18) or old Oahu (like RV211). You can list several codes.'
+};
+const PLACEHOLDER = { hex: '#bc8fff', rgb: '188, 143, 255', cmyk: '26, 44, 0, 0', honolulu: 'RV08', oahu: 'BG010' };
+
+function formatColor(mode, e) {
+  if (mode === 'hex') return e.hex;
+  if (mode === 'rgb') return e.rgb.join(', ');
+  return rgbToCmyk(e.rgb).join(', ');
+}
+function setMode(mode, opts = {}) {
+  const prev = state.mode;
+  if (prev !== mode && COLOR_MODES.includes(mode) && !opts.keepText) {
+    const { entries } = parse(prev, state.texts[prev] || '');
+    if (entries.length) state.texts[mode] = entries.map(e => formatColor(mode, e)).join('\n');
+  }
+  state.mode = mode;
+  for (const b of document.querySelectorAll('.modes .mode')) b.setAttribute('aria-checked', String(b.dataset.mode === mode));
+  q.value = state.texts[mode] || '';
+  q.placeholder = PLACEHOLDER[mode];
+  $('pickerWrap').hidden = mode !== 'hex';
+}
+
+/* ---------------- rendering ---------------- */
+let current = { entries: [], bad: [] };
+function run() {
+  const next = parse(state.mode, q.value);
+  if (!next.entries.length && q.value.trim() && current.entries.length) {
+    /* half-typed: keep the last results on screen */
+    current = { entries: current.entries, bad: next.bad, partial: true };
+    renderHint(); save(); return;
+  }
+  current = next;
+  FB.open = null;
+  if (state.sel >= current.entries.length) state.sel = 0;
+  renderHint(); renderPalette(); renderDetail(); save();
+}
+function renderHint() {
+  let h = HELP[state.mode];
+  if (state.example && state.mode === 'hex' && q.value === EXAMPLE_PALETTE) h = '<b>Example loaded:</b> the 11-color Lavender palette from a Coco Wyo palette post. Clear it and paste your own. ' + h;
+  if (current.partial && !current.bad.length) h += state.mode === 'hex'
+    ? ' <span class="warn">No full hex code yet. Hex codes have 6 characters, like #bc8fff.</span>'
+    : ' <span class="warn">Keep typing: that isn\'t a full color yet.</span>';
+  if (current.bad.length) {
+    const what = COLOR_MODES.includes(state.mode) ? 'Couldn\'t read' : 'Not in either set';
+    h += ` <span class="warn">${what}: ${current.bad.slice(0, 6).map(esc).join(', ')}${current.bad.length > 6 ? '…' : ''}</span>`;
+  }
+  hint.innerHTML = h;
+}
+function bestFor(setKey, e) { return matchesFor(setKey, e)[0]; }
+function renderPalette() {
+  const es = current.entries;
+  if (es.length < 2) { palette.hidden = true; return; }
+  palette.hidden = false;
+  const isEx = state.example && state.mode === 'hex' && q.value === EXAMPLE_PALETTE;
+  $('palTitle').textContent = isEx ? 'Lavender palette' : 'Your palette';
+  $('palSub').textContent = `${es.length} colors${isEx ? ' (example)' : ''}. Tap a flower to see all its matches.`;
+  $('palGrid').innerHTML = es.map((e, i) => {
+    const rows = ['honolulu', 'oahu'].map(k => {
+      const b = bestFor(k, e);
+      return `<span class="pc"><i style="background:${b.m.hex}"></i><span>${SETS[k].short}</span> <b>${b.m.code}</b></span>`;
+    }).join('');
+    return `<button class="pal-item" type="button" data-i="${i}" aria-pressed="${i === state.sel}" aria-label="${esc(e.label)}">` +
+      flower(e.hex, { tilt: tiltFor(e.label + i) }) + `<span class="pal-label">${esc(e.label)}</span><span class="pal-codes">${rows}</span></button>`;
+  }).join('');
+  $('copyBox').hidden = true;
+}
+function copyText() {
+  return current.entries.map(e => {
+    const parts = ['honolulu', 'oahu'].map(k => { const b = bestFor(k, e); return `${SETS[k].short} ${b.m.code} (old ${b.m.old})`; });
+    return `${e.label.padEnd(8)}  ${parts.join('  |  ')}`;
+  }).join('\n');
+}
+function matchRow(setKey, r, e) {
+  const m = r.m, lv = level(r.de), key = rowKey(e, setKey, m);
+  rowIndex.set(key, { e, setKey, m, de: r.de, shown: r.tag || lv[2] });
+  const pill = r.tag ? `<span class="pill same">${r.tag}</span>` : `<span class="pill ${lv[1]}">${lv[2]}</span>`;
+  const de = r.tag === 'This marker' ? '' : `<span class="de">ΔE ${r.de.toFixed(1)}</span>`;
+  const warn = r.tag === 'Same marker' && r.de >= 4
+    ? `<p class="m-warn">Ohuhu's ${SETS[setKey].short} chart shows ${m.code} a bit differently from the ${SETS[e.marker.set].short} chart. Swatch both to check.</p>` : '';
+  const rated = FB.byKey.get(key);
+  const ratedHtml = rated ? `<span class="rated v-${rated.last.verdict}">Rated ${VERDICT[rated.last.verdict]}${rated.n > 1 ? ' +' + (rated.n - 1) : ''}</span>` : '';
+  const rateBtn = r.tag !== 'This marker' && FB.canRate()
+    ? `<button class="rate-btn" type="button" data-rate="${esc(key)}" aria-expanded="${FB.open === key}">Rate</button>` : '';
+  return `<li class="match">${flower(e.hex, { split: m.hex })}<div><div class="m-code">${m.code}<span class="m-old">old ${m.old}</span></div>` +
+    `<div class="m-name">${esc(subtitle(m))}</div></div><div class="m-score">${pill}${de}${ratedHtml}${rateBtn}</div>${warn}` +
+    `${FB.open === key ? ratePanel(key) : ''}</li>`;
+}
+function ratePanel(key) {
+  const { e, setKey, m } = rowIndex.get(key), d = FB.draft;
+  const tgt = e.kind === 'marker' ? `${SETS[e.marker.set].short} ${e.marker.code}` : e.hex;
+  const choices = Object.entries(VERDICT).map(([v, t]) =>
+    `<button class="rp-choice" type="button" data-verdict="${v}" aria-pressed="${d.verdict === v}">${t}</button>`).join('');
+  const hows = HOW.map(([k, t]) =>
+    `<button class="filter" type="button" data-how="${k}" aria-pressed="${(d.how || []).includes(k)}">${t}</button>`).join('');
+  return `<div class="rate-panel" role="group" aria-label="Rate this match">` +
+    `<p class="rp-q">On paper, how close does <b>${SETS[setKey].short} ${m.code}</b> look to <b>${esc(tgt)}</b>?</p>` +
+    `<div class="rp-row">${choices}</div>` +
+    `<p class="rp-q">The marker looks… <span class="sub">(optional, pick any)</span></p><div class="rp-row">${hows}</div>` +
+    `<div class="rp-fields"><label>A closer ${SETS[setKey].short} marker<input id="rpBetter" value="${esc(d.better || '')}" placeholder="Optional, like V22" autocomplete="off" spellcheck="false"></label>` +
+    `<label>Note<textarea id="rpNote" placeholder="Optional">${esc(d.note || '')}</textarea></label></div>` +
+    (FB.err ? `<p class="rp-err">${esc(FB.err)}</p>` : '') +
+    `<div class="rp-actions"><button class="btn primary" type="button" data-send ${d.verdict && !FB.sending ? '' : 'disabled'}>${FB.sending ? 'Saving…' : 'Send feedback'}</button>` +
+    `<button class="btn small" type="button" data-cancel>Cancel</button></div></div>`;
+}
+function renderDetail() {
+  rowIndex.clear();
+  const e = current.entries[state.sel];
+  if (!e) {
+    detail.innerHTML = `<div class="empty">${flower('#ebe4ff', { face: true, tilt: -8 })}<h2>Nothing to match yet</h2>` +
+      `<p>Type a color or a marker code above, or pick one from the library below.</p></div>`;
+    return;
+  }
+  let eyebrow = 'Your color', title = e.hex, tname = '', notes = [];
+  if (e.kind === 'marker') {
+    const m = e.marker, s = SETS[m.set];
+    eyebrow = `${s.name} marker`; title = m.code;
+    tname = [m.name, `old code ${m.old}`, m.fam ? `chromatic card: ${m.fam}` : ''].filter(Boolean).join(' · ');
+    if (e.other) notes.push(`<span>${esc(e.input)} isn't in the ${SETS[e.asked].name} set. It's a ${s.name} marker, so its matches in ${SETS[e.asked].short} are below.</span>`);
+    else if (e.via === 'old') notes.push(`<span>${esc(e.input)} is the old ${s.short} code for <b>${m.code}</b>.</span>`);
+    for (const a of e.alts) notes.push(`<span>${esc(e.input)} is also the old code for <b>${a.code}</b>.</span><button class="btn small" type="button" data-alt="${a.code}" data-from="${esc(e.input)}">Show ${a.code}</button>`);
+  }
+  const cmyk = rgbToCmyk(e.rgb);
+  const conv = [['HEX', e.hex], ['RGB', e.rgb.join(', ')], ['CMYK', cmyk.join(', ')]]
+    .map(([k, v]) => `<button class="chip" type="button" data-copy="${v}" title="Copy ${k}"><span>${k}</span>${v}</button>`).join('');
+  const sets = ['honolulu', 'oahu'].map(k => {
+    const rows = matchesFor(k, e).map(r => matchRow(k, r, e)).join('');
+    return `<div class="set"><div class="set-head"><h3>${SETS[k].name}</h3><span class="sub">closest 3</span></div><ol class="matches">${rows}</ol></div>`;
+  }).join('');
+  detail.innerHTML =
+    `<div class="detail-head"><div class="target">${flower(e.hex, { face: true, tilt: tiltFor(e.label) })}</div>` +
+    `<div class="target-info"><p class="eyebrow">${eyebrow}</p><h2>${esc(title)}</h2>${tname ? `<p class="tname">${esc(tname)}</p>` : ''}` +
+    `<div class="conv">${conv}</div>${notes.map(n => `<p class="note">${n}</p>`).join('')}</div></div>` +
+    `<div class="sets">${sets}</div>` +
+    `<div class="legend"><span>Each flower: left half is ${e.kind === 'marker' ? e.marker.code : 'your color'}, right half is the marker.</span>` +
+    LEVELS.map(l => `<span class="pill ${l[1]}">${l[2]}</span>`).join('') +
+    (FB.db ? `<button class="link-btn" type="button" data-goto-feedback>See all feedback${FB.docs.length ? ` (${FB.docs.length})` : ''}</button>` : '') + `</div>`;
+}
+
+/* ---------------- library ---------------- */
+const FAMILIES = [
+  ['Y', 'Yellow'], ['YR', 'Yellow red'], ['R', 'Red'], ['RV', 'Red violet'], ['V', 'Violet'], ['BV', 'Blue violet'],
+  ['B', 'Blue'], ['BG', 'Blue green'], ['G', 'Green'], ['YG', 'Yellow green'], ['E', 'Earth'],
+  ['CG', 'Grey'], ['GG', 'Grey'], ['WG', 'Grey'], ['BGY', 'Grey'], ['YGY', 'Grey'], ['FY', 'Fluorescent'], ['', 'Black']
+];
+const letters = code => code.match(/^[A-Z]*/)[0];
+function renderLibrary() {
+  const L = state.lib, s = SETS[L.set], o = SETS[s.other];
+  for (const b of document.querySelectorAll('.lib-tabs .mode')) b.setAttribute('aria-selected', String(b.dataset.lib === L.set));
+  const nShared = s.items.filter(m => o.byCode.has(m.code)).length;
+  const F = [['all', `All ${s.items.length}`], ['shared', `Also in ${o.short} (${nShared})`], ['only', `Only in ${s.short} (${s.items.length - nShared})`]];
+  $('libFilters').innerHTML = F.map(([k, t]) => `<button class="filter" type="button" data-filter="${k}" aria-pressed="${L.filter === k}">${t}</button>`).join('');
+  const needle = L.q.trim().toLowerCase();
+  const items = s.items.filter(m => {
+    if (L.filter === 'shared' && !o.byCode.has(m.code)) return false;
+    if (L.filter === 'only' && o.byCode.has(m.code)) return false;
+    if (!needle) return true;
+    return m.code.toLowerCase().includes(needle) || m.old.toLowerCase().includes(needle) || m.name.toLowerCase().includes(needle) || m.fam.toLowerCase().includes(needle);
+  });
+  const html = FAMILIES.map(([lt, word]) => {
+    const group = items.filter(m => letters(m.code) === lt).sort((a, b) => b.lab[0] - a.lab[0]);
+    if (!group.length) return '';
+    const label = lt ? `${lt} <small>${word} · ${group.length}</small>` : `120 <small>${word}</small>`;
+    return `<div class="fam"><h3>${label}</h3><div class="lib-grid">` + group.map(m =>
+      `<button class="lib-item" type="button" data-code="${m.code}" data-set="${m.set}" title="${esc([m.code, m.name, 'old ' + m.old].filter(Boolean).join(' · '))}">` +
+      flower(m.hex, { tilt: tiltFor(m.code) }) + `<b>${m.code}</b><small>${m.old}</small></button>`).join('') + `</div></div>`;
+  }).join('');
+  $('libBody').innerHTML = html || `<p class="lib-empty">No markers match “${esc(L.q)}”.</p>`;
+}
+
+/* ---------------- events ---------------- */
+let timer;
+q.addEventListener('input', () => {
+  state.texts[state.mode] = q.value; state.example = false;
+  if (state.mode !== 'hex' && /#[0-9a-f]{3,6}\b/i.test(q.value) && !/[g-z]/i.test(q.value.replace(/#[0-9a-f]+/gi, ''))) {
+    state.texts.hex = q.value; setMode('hex', { keepText: true });
+  }
+  clearTimeout(timer); timer = setTimeout(run, 180);
+});
+document.querySelector('.modes').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-mode]'); if (!b) return;
+  setMode(b.dataset.mode); state.sel = 0; run();
+});
+$('picker').addEventListener('input', ev => {
+  state.texts.hex = ev.target.value; state.example = false; setMode('hex', { keepText: true }); state.sel = 0; run();
+});
+$('clear').addEventListener('click', () => { state.texts[state.mode] = ''; state.example = false; q.value = ''; run(); q.focus(); });
+document.querySelector('.examples').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-ex]'); if (!b) return;
+  const ex = b.dataset.ex;
+  if (ex === 'lavender') { state.texts.hex = EXAMPLE_PALETTE; state.example = true; setMode('hex', { keepText: true }); }
+  else if (ex === 'rgb') { state.texts.rgb = '255, 151, 180'; state.example = false; setMode('rgb', { keepText: true }); }
+  else { state.texts[ex] = ex === 'honolulu' ? 'RV08' : 'BG010'; state.example = false; setMode(ex); }
+  state.sel = 0; run();
+});
+$('palGrid').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-i]'); if (!b) return;
+  state.sel = +b.dataset.i;
+  FB.open = null;
+  for (const x of document.querySelectorAll('.pal-item')) x.setAttribute('aria-pressed', String(x === b));
+  renderDetail();
+  if (detail.getBoundingClientRect().top > innerHeight * 0.75) detail.scrollIntoView({ behavior: smooth(), block: 'start' });
+});
+detail.addEventListener('input', ev => {
+  if (ev.target.id === 'rpBetter') FB.draft.better = ev.target.value;
+  if (ev.target.id === 'rpNote') FB.draft.note = ev.target.value;
+});
+const refocus = sel => { const el = detail.querySelector(sel); if (el) el.focus(); };
+detail.addEventListener('click', ev => {
+  const c = ev.target.closest('[data-copy]'); if (c) { copy(c.dataset.copy, `Copied ${c.dataset.copy}`); return; }
+  const rb = ev.target.closest('[data-rate]');
+  if (rb) {
+    const k = rb.dataset.rate;
+    if (FB.open === k) FB.open = null; else { FB.open = k; FB.draft = { how: [] }; FB.err = ''; }
+    renderDetail();
+    refocus(FB.open ? '.rate-panel [data-verdict]' : `[data-rate="${CSS.escape(k)}"]`);
+    return;
+  }
+  const vb = ev.target.closest('[data-verdict]');
+  if (vb) { FB.draft.verdict = vb.dataset.verdict; FB.err = ''; renderDetail(); refocus(`[data-verdict="${vb.dataset.verdict}"]`); return; }
+  const hb = ev.target.closest('[data-how]');
+  if (hb) {
+    const h = hb.dataset.how, list = FB.draft.how || (FB.draft.how = []);
+    const i = list.indexOf(h); if (i >= 0) list.splice(i, 1); else list.push(h);
+    renderDetail(); refocus(`[data-how="${h}"]`); return;
+  }
+  if (ev.target.closest('[data-send]')) { sendFeedback(); return; }
+  if (ev.target.closest('[data-cancel]')) { const k = FB.open; FB.open = null; FB.draft = {}; renderDetail(); refocus(`[data-rate="${CSS.escape(k)}"]`); return; }
+  if (ev.target.closest('[data-goto-feedback]')) { $('feedback').scrollIntoView({ behavior: smooth(), block: 'start' }); return; }
+  const a = ev.target.closest('[data-alt]');
+  if (a) {
+    const from = a.dataset.from, to = a.dataset.alt;
+    const re = new RegExp(`(^|[\\s,;/])${from}(?=$|[\\s,;/])`, 'i');
+    q.value = q.value.replace(re, `$1${to}`); state.texts[state.mode] = q.value; run();
+  }
+});
+$('copyPal').addEventListener('click', () => copy(copyText(), 'Marker codes copied', true));
+document.querySelector('.lib-tabs').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-lib]'); if (!b) return;
+  state.lib.set = b.dataset.lib; renderLibrary(); save();
+});
+$('libFilters').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-filter]'); if (!b) return;
+  state.lib.filter = b.dataset.filter; renderLibrary(); save();
+});
+$('libSearch').addEventListener('input', ev => { state.lib.q = ev.target.value; renderLibrary(); });
+$('libBody').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-code]'); if (!b) return;
+  const set = b.dataset.set;
+  state.texts[set] = b.dataset.code; state.example = false; setMode(set); state.sel = 0; run();
+  detail.scrollIntoView({ behavior: smooth(), block: 'start' });
+});
+const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 1600); }
+function copy(text, msg, showBox) {
+  const fallback = () => {
+    if (showBox) { const box = $('copyBox'); box.value = text; box.hidden = false; box.focus(); box.select(); toast('Select all and copy'); }
+    else toast(text);
+  };
+  try { navigator.clipboard.writeText(text).then(() => toast(msg), fallback); } catch (err) { fallback(); }
+}
+
+/* ---------------- feedback: save, list, live updates ---------------- */
+async function sendFeedback() {
+  const info = rowIndex.get(FB.open), d = FB.draft;
+  if (!info || !d.verdict || FB.sending || !FB.db) return;
+  let better = (d.better || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (better) {
+    const hit = lookupCode(info.setKey, better).find(h => !h.other);
+    if (!hit) { FB.err = `${better} isn't a ${SETS[info.setKey].name} code. Fix it or leave that box empty.`; renderDetail(); refocus('#rpBetter'); return; }
+    better = hit.m.code;
+  }
+  const { e, setKey, m } = info;
+  const doc = {
+    v: 2, target: e.hex,
+    targetSet: e.kind === 'marker' ? e.marker.set : '', targetCode: e.kind === 'marker' ? e.marker.code : '',
+    set: setKey, marker: m.code, markerHex: m.hex, de: Math.round(info.de * 10) / 10, shown: info.shown,
+    verdict: d.verdict, how: (d.how || []).slice(), better, note: (d.note || '').trim().slice(0, 1000),
+    by: FB.me || '', at: new Date().toISOString(), status: 'new', reply: ''
+  };
+  FB.sending = true; FB.err = ''; renderDetail();
+  const ref = FB.db.collection('feedback').doc();
+  let ok = false;
+  try { await ref.set(doc); ok = true; }
+  catch (err) {
+    const code = err && err.code;
+    if (code === 'unavailable') {
+      await new Promise(r => setTimeout(r, 600 + Math.random() * 900));
+      try { await ref.set(doc); ok = true; } catch (err2) { FB.err = 'Couldn\'t save just now. Try again in a moment.'; }
+    } else if (code === 'invalid_argument') { FB.canWrite = false; FB.err = 'This account can read feedback but can\'t add to it. Ask the app\'s owner for edit access.'; }
+    else if (code === 'quota_exceeded') FB.err = 'The feedback box is full. Ask Claude to tidy up the handled feedback.';
+    else FB.err = 'Couldn\'t save just now. Try again in a moment.';
+  }
+  FB.sending = false;
+  if (ok) { const k = FB.open; FB.open = null; FB.draft = {}; toast('Thanks! Feedback saved'); renderDetail(); refocus(`[data-rate="${CSS.escape(k)}"]`); }
+  else { renderDetail(); renderFeedback(); }
+}
+function indexFeedback() {
+  FB.byKey = new Map();
+  for (const d of FB.docs) { /* newest first */
+    if (typeof d.target !== 'string' || typeof d.set !== 'string' || typeof d.marker !== 'string' || !VERDICT[d.verdict]) continue;
+    const k = [d.target, d.set, d.marker].join('|'), cur = FB.byKey.get(k);
+    if (cur) cur.n++; else FB.byKey.set(k, { last: d, n: 1 });
+  }
+}
+const str = v => typeof v === 'string' ? v : '';
+const hexOr = (h, f) => /^#[0-9a-f]{6}$/i.test(h) ? h : f;
+function fbItem(d, ps) {
+  const set = SETS[d.set] ? d.set : null, verdict = VERDICT[d.verdict] ? d.verdict : null;
+  const how = Array.isArray(d.how) ? d.how.map(h => (HOW.find(x => x[0] === h) || [])[1]).filter(Boolean) : [];
+  const p = d.by ? ps[d.by] : null;
+  const who = p ? (p.isMe ? 'You' : (p.name || 'Someone')) : 'Someone';
+  const t = Date.parse(d.at), when = t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+  const done = d.status === 'done', mine = FB.me && d.by === FB.me;
+  const tgt = str(d.targetCode) && SETS[d.targetSet] ? `${SETS[d.targetSet].short} ${d.targetCode}` : str(d.target);
+  const meta = [
+    `App said: ${esc(str(d.shown))}${typeof d.de === 'number' ? ` (ΔE ${d.de.toFixed(1)})` : ''}`,
+    verdict ? `<b>${esc(who)} said: ${VERDICT[verdict]}</b>` : '',
+    how.length ? `marker looks ${how.join(', ').toLowerCase()}` : '',
+    str(d.better) ? `closer: <b>${esc(d.better)}</b>` : ''
+  ].filter(Boolean).join(' · ');
+  return `<li class="fb">${flower(hexOr(str(d.target), '#ffffff'), { split: hexOr(str(d.markerHex), '#ffffff') })}<div>` +
+    `<p class="fb-title">${esc(tgt)} → ${esc(str(d.marker))} <span>${set ? SETS[set].name : ''}</span></p>` +
+    `<p class="fb-meta">${meta}</p>` +
+    (str(d.note) ? `<p class="fb-note">“${esc(d.note)}”</p>` : '') +
+    (str(d.reply) ? `<p class="fb-reply"><b>Claude:</b> ${esc(d.reply)}</p>` : '') +
+    `<p class="fb-by">${esc(who)}${when ? ' · ' + esc(when) : ''}</p></div>` +
+    `<div class="fb-side"><span class="pill ${done ? 'twin' : 'same'}">${done ? 'Handled' : 'New'}</span>` +
+    `<button class="btn small" type="button" data-show="${esc(d.id)}">Show</button>` +
+    (mine && !done ? `<button class="link-btn" type="button" data-del="${esc(d.id)}">${FB.armed === d.id ? 'Tap again to remove' : 'Remove'}</button>` : '') +
+    `</div></li>`;
+}
+let fbToken = 0;
+async function renderFeedback() {
+  const msg = $('fbMsg'), list = $('fbList');
+  const M = {
+    local: 'Feedback works in the shared-link version of this app. This offline copy can only match colors.',
+    off: 'Sign in to Claude to see and send feedback. Matching works without it.',
+    error: 'Feedback can\'t be loaded right now. Matching still works; try reopening the app later.',
+    slow: 'Feedback can\'t be reached right now, so this list may be out of date.',
+    loading: 'Loading feedback…'
+  };
+  let m = M[FB.status] || '';
+  if (!m && FB.canWrite === false) m = 'You can read this feedback, but this account can\'t add to it. Ask the app\'s owner for edit access.';
+  msg.textContent = m; msg.hidden = !m;
+  const nNew = FB.docs.filter(d => d.status !== 'done').length, nDone = FB.docs.length - nNew;
+  $('fbFilters').innerHTML = FB.docs.length ? [['all', `All ${FB.docs.length}`], ['new', `New ${nNew}`], ['done', `Handled ${nDone}`]]
+    .map(([k, t]) => `<button class="filter" type="button" data-fbfilter="${k}" aria-pressed="${FB.filter === k}">${t}</button>`).join('') : '';
+  if (!FB.db) { list.innerHTML = ''; return; }
+  const docs = FB.docs.filter(d => FB.filter === 'all' || (FB.filter === 'done' ? d.status === 'done' : d.status !== 'done'));
+  if (!docs.length) {
+    list.innerHTML = FB.status === 'loading' ? '' :
+      `<li class="lib-empty">${FB.docs.length ? 'Nothing in this list.' : 'No feedback yet. Tap Rate on any match above.'}</li>`;
+    return;
+  }
+  const token = ++fbToken;
+  const ids = [...new Set(docs.map(d => d.by).filter(x => typeof x === 'string' && x))];
+  let ps = {};
+  try { if (FB.user && ids.length) ps = await FB.user.profiles(ids); } catch (err) { ps = {}; }
+  if (token !== fbToken) return;
+  list.innerHTML = docs.map(d => fbItem(d, ps)).join('');
+}
+$('fbFilters').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-fbfilter]'); if (!b) return;
+  FB.filter = b.dataset.fbfilter; renderFeedback();
+});
+$('fbList').addEventListener('click', async ev => {
+  const s = ev.target.closest('[data-show]');
+  if (s) {
+    const d = FB.docs.find(x => x.id === s.dataset.show); if (!d) return;
+    if (str(d.targetCode) && SETS[d.targetSet]) { state.texts[d.targetSet] = d.targetCode; setMode(d.targetSet); }
+    else { state.texts.hex = hexOr(str(d.target), ''); setMode('hex', { keepText: true }); }
+    state.example = false; state.sel = 0; run();
+    detail.scrollIntoView({ behavior: smooth(), block: 'start' });
+    return;
+  }
+  const del = ev.target.closest('[data-del]');
+  if (del) {
+    const id = del.dataset.del;
+    if (FB.armed !== id) { FB.armed = id; renderFeedback(); return; }
+    FB.armed = null;
+    try { await FB.db.collection('feedback').doc(id).delete(); toast('Feedback removed'); }
+    catch (err) { toast('Couldn\'t remove it. Try again.'); renderFeedback(); }
+  }
+});
+async function initFeedback() {
+  const api = window.claude;
+  if (!api || typeof api.use !== 'function') { FB.status = 'local'; renderFeedback(); return; }
+  try {
+    const [db, user] = await Promise.all([api.use('db'), api.use('user')]);
+    FB.user = user;
+    if (!db) { FB.status = 'off'; renderFeedback(); return; }
+    FB.db = db;
+    if (user) { FB.me = await user.id(); FB.canWrite = await user.can('data.write'); }
+  } catch (err) { FB.status = 'off'; FB.db = null; renderFeedback(); return; }
+  if (!FB.open) renderDetail();
+  renderFeedback();
+  const slow = setTimeout(() => { if (FB.status === 'loading') { FB.status = 'slow'; renderFeedback(); } }, 10000);
+  FB.db.collection('feedback').orderBy('at', 'desc').limit(500).onSnapshot(snap => {
+    FB.docs = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+    indexFeedback();
+    if (!snap.metadata.fromCache) { clearTimeout(slow); FB.status = 'ready'; }
+    if (!FB.open) renderDetail();
+    renderFeedback();
+  }, err => {
+    clearTimeout(slow);
+    FB.status = err && err.code === 'revoked' ? 'off' : 'error';
+    if (FB.status === 'off') FB.db = null;
+    if (!FB.open) renderDetail();
+    renderFeedback();
+  });
+}
+
+/* ---------------- start ---------------- */
+$('heroFlowers').innerHTML = EXAMPLE_PALETTE.split('\n').map((h, i) => flower(h, { tilt: tiltFor(h + i) })).join('');
+$('libSearch').value = state.lib.q;
+setMode(state.mode, { keepText: true });
+run();
+renderLibrary();
+renderFeedback();
+initFeedback();
+})();
+</script>
+
+</body></html>
