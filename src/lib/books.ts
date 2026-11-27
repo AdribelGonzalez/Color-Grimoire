@@ -1,0 +1,136 @@
+'use client';
+import { compressImage } from './image';
+import { currentUserId, supabase, uploadAt } from './supabase';
+
+export type BookFormat = 'physical' | 'scanned' | 'digital';
+export const FORMATS: [BookFormat, string][] = [['physical', 'Physical'], ['scanned', 'Scanned'], ['digital', 'Digital']];
+
+export interface Book {
+  id: string; title: string; artist: string | null; series: string | null; year: number | null; isbn: string | null;
+  page_count: number | null; paper_notes: string | null; cover_path: string | null;
+}
+export interface MyBook { id: string; book_id: string; status: 'owned' | 'wishlist' | 'finished'; format: BookFormat; drive_url: string | null; notes: string | null }
+export interface BookPage { id: string; book_id: string | null; page_number: number | null; title: string | null; image_path: string; source: 'pdf' | 'photo'; created_at: string }
+
+export const BOOK_COLS = 'id, title, artist, series, year, isbn, page_count, paper_notes, cover_path';
+
+export async function loadBookPages(bookId: string): Promise<BookPage[]> {
+  const { data, error } = await supabase()
+    .from('book_pages')
+    .select('id, book_id, page_number, title, image_path, source, created_at')
+    .eq('book_id', bookId)
+    .order('page_number', { nullsFirst: false })
+    .order('created_at');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as BookPage[];
+}
+
+const PAGE_WIDTH = 2000; // ~235 dpi across a letter page: crisp line art when printed
+
+async function canvasToBlob(canvas: HTMLCanvasElement, quality = 0.86): Promise<Blob> {
+  const get = (t: string) => new Promise<Blob | null>((r) => canvas.toBlob(r, t, quality));
+  let b = await get('image/webp');
+  if (!b || b.type !== 'image/webp') b = await get('image/jpeg');
+  if (!b) throw new Error('Could not encode page');
+  return b;
+}
+
+async function storePage(bookId: string, blob: Blob, page: number | null, source: 'pdf' | 'photo', title?: string | null) {
+  const uid = await currentUserId();
+  const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+  const path = `${uid}/books/${bookId}/${page != null ? `p${String(page).padStart(3, '0')}` : 'photo'}-${Date.now()}.${ext}`;
+  await uploadAt(path, blob);
+  const { data, error } = await supabase()
+    .from('book_pages')
+    .insert({ user_id: uid, book_id: bookId, page_number: page, image_path: path, source, title: title ?? null })
+    .select('id')
+    .single();
+  if (error) throw new Error(error.message);
+  return data.id as string;
+}
+
+/* ---------------- PDF (rendered on this device with PDF.js) ---------------- */
+type PdfDoc = { numPages: number; getPage: (n: number) => Promise<PdfPage>; destroy: () => Promise<void> };
+type PdfPage = {
+  getViewport: (o: { scale: number }) => { width: number; height: number };
+  render: (o: { canvasContext: CanvasRenderingContext2D; viewport: unknown }) => { promise: Promise<void> };
+  cleanup: () => void;
+};
+
+export async function openPdf(file: File): Promise<PdfDoc> {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+  const data = new Uint8Array(await file.arrayBuffer());
+  return (await pdfjs.getDocument({ data }).promise) as unknown as PdfDoc;
+}
+
+export async function renderPdfPage(doc: PdfDoc, n: number, width: number): Promise<HTMLCanvasElement> {
+  const page = await doc.getPage(n);
+  const base = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: width / base.width });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(viewport.width);
+  canvas.height = Math.round(viewport.height);
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvasContext: ctx, viewport }).promise;
+  page.cleanup();
+  return canvas;
+}
+
+/** "1-5, 8, 10-12" → [1,2,3,4,5,8,10,11,12] (clamped to the PDF) */
+export function parseRange(text: string, max: number): number[] {
+  const out = new Set<number>();
+  for (const part of text.split(/[,\s]+/).filter(Boolean)) {
+    const m = part.match(/^(\d+)(?:-(\d+))?$/);
+    if (!m) continue;
+    const a = +m[1], b = m[2] ? +m[2] : a;
+    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (i >= 1 && i <= max) out.add(i);
+  }
+  return [...out].sort((x, y) => x - y);
+}
+
+export async function importPdfPages(
+  doc: PdfDoc, bookId: string, pages: number[], onProgress: (done: number) => void, cancelled: () => boolean,
+) {
+  let done = 0;
+  for (const n of pages) {
+    if (cancelled()) break;
+    const canvas = await renderPdfPage(doc, n, PAGE_WIDTH);
+    await storePage(bookId, await canvasToBlob(canvas), n, 'pdf');
+    canvas.width = canvas.height = 0; // free memory on iPad
+    onProgress(++done);
+  }
+  return done;
+}
+
+export async function setCoverFromCanvas(bookId: string, canvas: HTMLCanvasElement) {
+  const small = document.createElement('canvas');
+  const scale = 360 / canvas.width;
+  small.width = 360;
+  small.height = Math.round(canvas.height * scale);
+  small.getContext('2d')!.drawImage(canvas, 0, 0, small.width, small.height);
+  await setCoverBlob(bookId, await canvasToBlob(small, 0.82));
+}
+
+export async function setCoverBlob(bookId: string, blob: Blob) {
+  const path = `covers/${bookId}-${Date.now()}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`;
+  await uploadAt(path, blob);
+  const { error } = await supabase().from('books').update({ cover_path: path }).eq('id', bookId);
+  if (error) throw new Error(error.message);
+}
+
+export async function setCoverFromFile(bookId: string, file: File) {
+  await setCoverBlob(bookId, await compressImage(file, 360, 0.82));
+}
+
+/* ---------------- photos / images ---------------- */
+export async function importPhotoPages(bookId: string, files: File[], startAt: number | null, onProgress: (done: number) => void) {
+  let done = 0;
+  for (const f of files) {
+    const blob = await compressImage(f, PAGE_WIDTH, 0.86);
+    await storePage(bookId, blob, startAt != null ? startAt + done : null, 'photo');
+    onProgress(++done);
+  }
+}

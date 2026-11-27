@@ -15,7 +15,7 @@ export default function PalettesPage() {
     <>
       <PageHead eyebrow="Palettes" title="Color spells" lede="Save color schemes, pull them out of screenshots, and see which of your markers match.">
         <Link href="/palettes/new" className="btn primary"><ImagePlus size={18} /> From screenshot</Link>
-        <Link href="/palettes/new?mode=manual" className="btn"><Plus size={18} /> Blank</Link>
+        <Link href="/palettes/new?mode=stash" className="btn"><Plus size={18} /> From my supplies</Link>
       </PageHead>
       <main className="wrap">
         {loading && !data && <Loading what="your palettes" />}

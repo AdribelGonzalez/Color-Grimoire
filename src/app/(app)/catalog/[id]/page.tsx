@@ -40,8 +40,7 @@ export default function LinePage() {
 
   return (
     <>
-      <PageHead eyebrow={line.brands?.name ?? ''} title={line.name} lede={`${colors.length} colors${line.set_size ? ` of ${line.set_size}` : ''}${missing ? ` · ${missing} need a swatch` : ''}`}>
-        <Link href="/catalog" className="btn small"><ArrowLeft size={16} /> Sets</Link>
+      <PageHead back={{ href: '/catalog', label: 'Sets' }} eyebrow={line.brands?.name ?? ''} title={line.name} lede={`${colors.length} colors${line.set_size ? ` of ${line.set_size}` : ''}${missing ? ` · ${missing} need a swatch` : ''}`}>
         <PencilButton label="Edit set" onClick={() => setEditLine(true)} />
       </PageHead>
       <main className="wrap">

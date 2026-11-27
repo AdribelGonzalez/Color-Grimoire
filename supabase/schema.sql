@@ -1,6 +1,7 @@
 -- =====================================================================
 -- Color Grimoire — Supabase schema
--- Run once in Supabase Dashboard → SQL Editor (safe to re-run).
+-- Run once in Supabase Dashboard → SQL Editor (safe to re-run),
+-- then run every file in supabase/migrations/ in order.
 --
 -- Two kinds of data:
 --   CATALOG (shared): brands, product lines, every color in a line, papers,

@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { FAMILIES, familyLabel, isHex, normalizeHex } from '@/lib/color';
 import { loadStash, MEDIA, sortEntries, type StashEntry } from '@/lib/data';
@@ -9,6 +9,7 @@ import { Flower } from '@/components/Flower';
 import { Legend, MatchesByMedium } from '@/components/Matches';
 import { SwatchSheet } from '@/components/SwatchSheet';
 import { AddSupplySheet } from '@/components/AddSupplySheet';
+import { MediumIcon } from '@/components/MediumIcon';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
 
 export default function StashPage() {
@@ -22,6 +23,13 @@ export default function StashPage() {
   const [open, setOpen] = useState<StashEntry | null>(null);
   const [adding, setAdding] = useState(false);
   const [target, setTarget] = useState('');
+  // swatch book display options (remembered on this device)
+  const [view, setView] = useState<{ icon: boolean; set: boolean; group: 'family' | 'set' }>({ icon: true, set: false, group: 'family' });
+  useEffect(() => {
+    try { const v = localStorage.getItem('cg-swatch-view'); if (v) setView((d) => ({ ...d, ...JSON.parse(v) })); } catch {}
+  }, []);
+  const setViewOpt = (patch: Partial<typeof view>) =>
+    setView((v) => { const n = { ...v, ...patch }; try { localStorage.setItem('cg-swatch-view', JSON.stringify(n)); } catch {} return n; });
 
   const entries = useMemo(() => (data?.entries ?? []).slice().sort(sortEntries), [data]);
   const index = useMemo(() => indexEntries(entries), [entries]);
@@ -44,14 +52,16 @@ export default function StashPage() {
 
   const grouped = useMemo(() => {
     const g = new Map<string, StashEntry[]>();
+    const keyOf = (e: StashEntry) => (view.group === 'set' ? `${e.brand} ${e.line}`.trim() || 'Other' : isHex(e.hex) ? e.family ?? 'unsorted' : 'needs');
     for (const e of shown) {
-      const k = isHex(e.hex) ? e.family ?? 'unsorted' : 'needs';
+      const k = keyOf(e);
       if (!g.has(k)) g.set(k, []);
       g.get(k)!.push(e);
     }
+    if (view.group === 'set') return [...g.entries()].sort((a, b) => a[0].localeCompare(b[0]));
     const order = [...FAMILIES.map((f) => f[0] as string), 'unsorted', 'needs'];
     return [...g.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
-  }, [shown]);
+  }, [shown, view.group]);
 
   const targetHex = normalizeHex(target);
   const needCount = entries.filter((e) => !isHex(e.hex)).length;
@@ -116,7 +126,7 @@ export default function StashPage() {
               {media.length > 1 && (
                 <div className="scroll-x">
                   <button className="filter" aria-pressed={!medium} onClick={() => setMedium(null)}>All media</button>
-                  {media.map(([m, l]) => <button key={m} className="filter" aria-pressed={medium === m} onClick={() => setMedium(medium === m ? null : m)}>{l}</button>)}
+                  {media.map(([m, l]) => <button key={m} className="filter inline-flex items-center gap-1" aria-pressed={medium === m} onClick={() => setMedium(medium === m ? null : m)}><MediumIcon medium={m} size={16} title={false} />{l}</button>)}
                 </div>
               )}
               {lines.length > 1 && (
@@ -125,6 +135,14 @@ export default function StashPage() {
                   {lines.map((l) => <button key={l} className="filter" aria-pressed={lineKey === l} onClick={() => setLineKey(lineKey === l ? null : l)}>{l}</button>)}
                 </div>
               )}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="sub text-xs">Show:</span>
+                <button className="filter" aria-pressed={view.icon} onClick={() => setViewOpt({ icon: !view.icon })}>Medium icon</button>
+                <button className="filter" aria-pressed={view.set} onClick={() => setViewOpt({ set: !view.set })}>Set name</button>
+                <span className="sub ml-2 text-xs">Group by:</span>
+                <button className="filter" aria-pressed={view.group === 'family'} onClick={() => setViewOpt({ group: 'family' })}>Color</button>
+                <button className="filter" aria-pressed={view.group === 'set'} onClick={() => setViewOpt({ group: 'set' })}>Set</button>
+              </div>
               {(allTags.length > 0 || needCount > 0) && (
                 <div className="scroll-x">
                   {needCount > 0 && <button className="filter" aria-pressed={needs} onClick={() => setNeeds(!needs)}>Needs a swatch ({needCount})</button>}
@@ -136,14 +154,18 @@ export default function StashPage() {
             {grouped.map(([k, list]) => (
               <div key={k} className="mt-5">
                 <h3 className="text-[1.45rem]">
-                  {k === 'needs' ? 'Needs a swatch' : familyLabel(k)} <small className="sub font-[family-name:var(--font-body)] text-xs">{list.length}</small>
+                  {view.group === 'set' ? k : k === 'needs' ? 'Needs a swatch' : familyLabel(k)} <small className="sub font-[family-name:var(--font-body)] text-xs">{list.length}</small>
                 </h3>
                 <div className="swatch-grid mt-2">
                   {list.map((e) => (
-                    <button key={e.key} className="swatch-btn" onClick={() => setOpen(e)} title={`${e.code} ${e.name}`}>
-                      <Flower hex={e.hex} size={46} stroke={2.5} tilt={e.key} />
+                    <button key={e.key} className="swatch-btn" onClick={() => setOpen(e)} title={`${e.label}${e.name ? ' · ' + e.name : ''}`}>
+                      <span className="relative">
+                        <Flower hex={e.hex} size={46} stroke={2.5} tilt={e.key} />
+                        {view.icon && <span className="absolute -right-1.5 -bottom-1"><MediumIcon medium={e.medium} size={19} /></span>}
+                      </span>
                       <b>{e.code || '—'}</b>
-                      <small>{e.name || e.brandFamily || e.line}</small>
+                      {view.set && view.group !== 'set' && <small style={{ fontWeight: 600 }}>{e.line || e.brand}</small>}
+                      <small>{e.name || e.brandFamily || (view.set ? '' : e.line)}</small>
                     </button>
                   ))}
                 </div>

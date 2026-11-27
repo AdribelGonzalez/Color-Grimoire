@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { X, Pencil } from 'lucide-react';
+import { X, Pencil, ArrowLeft } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 /* ---------- toast ---------- */
 const ToastCtx = createContext<(msg: string) => void>(() => {});
@@ -82,10 +83,30 @@ export function PencilButton({ onClick, label = 'Edit' }: { onClick: () => void;
   );
 }
 
-export function PageHead({ eyebrow, title, lede, children }: { eyebrow?: string; title: string; lede?: ReactNode; children?: ReactNode }) {
+/** Back to the previous view; falls back to the parent section when opened from a link. */
+export function BackButton({ fallback, label = 'Back' }: { fallback: string; label?: string }) {
+  const router = useRouter();
+  return (
+    <button
+      type="button"
+      className="btn small"
+      onClick={() => {
+        let depth = 0;
+        try { depth = +(sessionStorage.getItem('cg-depth') || 0); } catch {}
+        if (depth > 1) router.back();
+        else router.push(fallback);
+      }}
+    >
+      <ArrowLeft size={16} /> {label}
+    </button>
+  );
+}
+
+export function PageHead({ eyebrow, title, lede, children, back }: { eyebrow?: string; title: string; lede?: ReactNode; children?: ReactNode; back?: { href: string; label?: string } }) {
   return (
     <header className="hero">
       <div className="mx-auto max-w-[1080px] px-4">
+        {back && <div className="mb-2"><BackButton fallback={back.href} label={back.label} /></div>}
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="text-[clamp(2.3rem,7vw,3.6rem)] uppercase tracking-wide">{title}</h1>

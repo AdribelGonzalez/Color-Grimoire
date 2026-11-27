@@ -61,3 +61,18 @@ export async function removeImage(path: string | null | undefined) {
   urlCache.delete(path);
   await supabase().storage.from(BUCKET).remove([path]);
 }
+
+/** Upload to an exact path (e.g. shared covers/…). */
+export async function uploadAt(path: string, blob: Blob): Promise<string> {
+  const { error } = await supabase().storage.from(BUCKET).upload(path, blob, { contentType: blob.type, upsert: true });
+  if (error) throw new Error(error.message);
+  urlCache.delete(path);
+  return path;
+}
+
+/** Download a stored image (e.g. to copy a friend's shared page into my own folder). */
+export async function downloadImage(path: string): Promise<Blob> {
+  const { data, error } = await supabase().storage.from(BUCKET).download(path);
+  if (error || !data) throw new Error(error?.message ?? 'Download failed');
+  return data;
+}

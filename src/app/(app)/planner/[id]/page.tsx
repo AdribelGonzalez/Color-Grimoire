@@ -1,17 +1,17 @@
 'use client';
-import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, ImagePlus, Trash2 } from 'lucide-react';
+import { Copy, Eye, EyeOff, ImagePlus, Printer, Send, Trash2, Users } from 'lucide-react';
 import { isDark, isHex } from '@/lib/color';
 import { loadStash, sortEntries, type StashEntry } from '@/lib/data';
 import { compressImage } from '@/lib/image';
 import { loadPalette } from '@/lib/palettes';
 import { indexEntries, nearest } from '@/lib/match';
-import { STATUS, useProjectOptions, type Project } from '@/lib/projects';
-import { currentUserId, removeImage, signedUrl, supabase, uploadImage } from '@/lib/supabase';
+import { createProject, PROJECT_COLS, STATUS, useProjectOptions, type Project } from '@/lib/projects';
+import { currentUserId, downloadImage, removeImage, signedUrl, supabase, uploadImage } from '@/lib/supabase';
+import { ProjectFields } from '@/components/ProjectFields';
 import { Flower } from '@/components/Flower';
-import { ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
+import { BackButton, ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
 
 interface Pin { id: string; stash_item_id: string | null; hex: string; label: string; x: number; y: number; note: string | null }
 interface Brush { hex: string; label: string; sub?: string }
@@ -20,18 +20,19 @@ async function load(id: string) {
   const sb = supabase();
   const { data: project, error } = await sb
     .from('projects')
-    .select('id, title, book_id, book_name, palette_id, paper_id, status, image_path, finished_image_path, notes, books(title, artist)')
+    .select(PROJECT_COLS)
     .eq('id', id)
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!project) return null;
   const p = project as unknown as Project;
-  const [{ data: pins }, stash, palette, img, done] = await Promise.all([
+  const [{ data: pins }, stash, palette, img, done, me] = await Promise.all([
     sb.from('project_pins').select('id, stash_item_id, hex, label, x, y, note').eq('project_id', id).order('created_at'),
     loadStash(),
     p.palette_id ? loadPalette(p.palette_id) : Promise.resolve(null),
     signedUrl(p.image_path),
     signedUrl(p.finished_image_path),
+    currentUserId(),
   ]);
   return {
     project: p,
@@ -40,6 +41,7 @@ async function load(id: string) {
     palette,
     img,
     done,
+    mine: p.user_id === me,
   };
 }
 
@@ -81,7 +83,7 @@ export default function PlannerPage() {
   if (loading && !data) return <main className="wrap"><Loading what="this page" /></main>;
   if (error) return <main className="wrap"><ErrorNote error={error} /></main>;
   if (!data) return <main className="wrap"><p className="empty">Page not found.</p></main>;
-  const { project } = data;
+  const { project, mine } = data;
 
   const pos = (e: React.PointerEvent) => {
     const r = stageRef.current!.getBoundingClientRect();
@@ -115,16 +117,46 @@ export default function PlannerPage() {
 
   return (
     <>
-      <PageHead eyebrow={project.books ? `${project.books.artist ?? ''} · ${project.books.title}` : 'Page planner'} title={project.title}>
-        <Link href="/planner" className="btn small"><ArrowLeft size={16} /> Pages</Link>
-        <PencilButton label="Edit page" onClick={() => setEditing(true)} />
+      <PageHead
+        back={{ href: '/planner', label: 'Pages' }}
+        eyebrow={`${project.books ? `${project.books.artist ?? ''} · ${project.books.title}` : 'Page planner'}${project.page_number ? ` · p.${project.page_number}` : ''}`}
+        title={project.title}
+      >
+        <a className="btn small" href={`/print/project/${project.id}`}><Printer size={16} /> Print</a>
+        {mine && <PencilButton label="Edit page" onClick={() => setEditing(true)} />}
       </PageHead>
       <main className="wrap">
-        <div className="flex flex-wrap gap-1.5">
-          {STATUS.map(([s, l]) => (
-            <button key={s} className="filter" aria-pressed={project.status === s} onClick={async () => { await supabase().from('projects').update({ status: s }).eq('id', project.id); reload(); }}>{l}</button>
-          ))}
-        </div>
+        {mine ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {STATUS.map(([s, l]) => (
+              <button key={s} className="filter" aria-pressed={project.status === s} onClick={async () => { await supabase().from('projects').update({ status: s }).eq('id', project.id); reload(); }}>{l}</button>
+            ))}
+            <span className="mx-1" />
+            <button
+              className="filter"
+              aria-pressed={project.shared}
+              onClick={async () => {
+                await supabase().from('projects').update({ shared: !project.shared }).eq('id', project.id);
+                toast(project.shared ? 'No longer shared' : 'Shared: your friend can now see this page');
+                reload();
+              }}
+            ><Users size={13} className="mr-1 inline" />{project.shared ? 'Shared with friends' : 'Share with friends'}</button>
+            {project.shared && (
+              <button className="filter" onClick={() => shareLink(project.title, toast)}><Send size={13} className="mr-1 inline" />Send link</button>
+            )}
+          </div>
+        ) : (
+          <div className="note flex flex-wrap items-center gap-2">
+            <span><Users size={14} className="mr-1 inline" />Shared with you, view only.</span>
+            <button className="btn small" onClick={async () => {
+              try {
+                toast('Copying…');
+                const newId = await copyToMine(project, pins);
+                router.push(`/planner/${newId}`);
+              } catch (e) { toast(e instanceof Error ? e.message : 'Could not copy'); }
+            }}><Copy size={14} /> Plan this page too</button>
+          </div>
+        )}
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <section className="card grid gap-3 !p-3">
@@ -150,7 +182,7 @@ export default function PlannerPage() {
                   ref={stageRef}
                   className="stage"
                   onPointerDown={(e) => {
-                    if (showDone) return;
+                    if (showDone || !mine) return;
                     const target = (e.target as HTMLElement).closest('[data-pin]') as HTMLElement | null;
                     e.currentTarget.setPointerCapture(e.pointerId);
                     drag.current = { id: target?.dataset.pin ?? null, x0: e.clientX, y0: e.clientY, moved: false, pointer: e.pointerId };
@@ -196,7 +228,7 @@ export default function PlannerPage() {
                     </span>
                   ))}
                 </div>
-                {sel && (
+                {sel && mine && (
                   <div className="flex flex-wrap items-center gap-2 rounded-2xl p-2" style={{ border: '2.5px solid var(--ink)', background: 'var(--lav-soft)' }}>
                     <Flower hex={sel.hex} size={32} stroke={2} />
                     <b className="font-[family-name:var(--font-display)] text-lg">{sel.label}</b>
@@ -209,7 +241,7 @@ export default function PlannerPage() {
           </section>
 
           <aside className="grid content-start gap-4">
-            <section className="card grid gap-2 !p-3">
+            {mine && <section className="card grid gap-2 !p-3">
               <h3 className="text-[1.4rem]">Color to drop</h3>
               {paletteBrushes.length > 0 && (
                 <div className="flex gap-2">
@@ -239,7 +271,7 @@ export default function PlannerPage() {
                   </div>
                 </>
               )}
-            </section>
+            </section>}
             <section className="card grid gap-2 !p-3">
               <h3 className="text-[1.4rem]">Legend</h3>
               {legend.length === 0 ? <p className="sub">Pins you drop are listed here.</p> : (
@@ -286,27 +318,29 @@ function UploadButton({ label, onFile }: { label: string; onFile: (f: File) => P
 }
 
 function EditProject({ project, onClose, onSaved, onDeleted }: { project: Project; onClose: () => void; onSaved: () => void; onDeleted: () => void }) {
-  const { data: opts } = useProjectOptions();
+  const { data: opts, setData: setOpts } = useProjectOptions();
   const [title, setTitle] = useState(project.title);
-  const [bookId, setBookId] = useState(project.book_id ?? '');
-  const [paletteId, setPaletteId] = useState(project.palette_id ?? '');
-  const [paperId, setPaperId] = useState(project.paper_id ?? '');
+  const [links, setLinks] = useState({ bookId: project.book_id ?? '', paletteId: project.palette_id ?? '', paperId: project.paper_id ?? '' });
   const [notes, setNotes] = useState(project.notes ?? '');
   const toast = useToast();
+  // a page that came from a book keeps using the book page's image, so never delete that file here
+  const ownsImage = !project.book_page_id;
   async function save() {
-    const { error } = await supabase().from('projects').update({ title: title.trim() || project.title, book_id: bookId || null, palette_id: paletteId || null, paper_id: paperId || null, notes: notes.trim() || null }).eq('id', project.id);
+    const { error } = await supabase().from('projects').update({
+      title: title.trim() || project.title, book_id: links.bookId || null, palette_id: links.paletteId || null, paper_id: links.paperId || null, notes: notes.trim() || null,
+    }).eq('id', project.id);
     if (error) toast(error.message); else onSaved();
   }
   async function replace(kind: 'image_path' | 'finished_image_path', f: File) {
-    const path = await uploadImage(await compressImage(f), 'projects', kind === 'image_path' ? 'page' : 'finished');
-    await removeImage(project[kind]);
-    await supabase().from('projects').update({ [kind]: path }).eq('id', project.id);
+    const path = await uploadImage(await compressImage(f, 2000, 0.86), 'projects', kind === 'image_path' ? 'page' : 'finished');
+    if (kind === 'finished_image_path' || ownsImage) await removeImage(project[kind]);
+    await supabase().from('projects').update({ [kind]: path, ...(kind === 'image_path' ? { book_page_id: null } : {}) }).eq('id', project.id);
     toast('Photo saved');
     onSaved();
   }
   async function remove() {
     if (!confirm(`Delete “${project.title}” and its pins?`)) return;
-    await removeImage(project.image_path);
+    if (ownsImage) await removeImage(project.image_path);
     await removeImage(project.finished_image_path);
     await supabase().from('projects').delete().eq('id', project.id);
     onDeleted();
@@ -315,27 +349,10 @@ function EditProject({ project, onClose, onSaved, onDeleted }: { project: Projec
     <Sheet title="Edit page" onClose={onClose}>
       <div className="grid gap-3">
         <label className="label"><span>Title</span><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-        <label className="label"><span>Book</span>
-          <select className="select" value={bookId} onChange={(e) => setBookId(e.target.value)}>
-            <option value="">None</option>
-            {opts?.books.map((b) => <option key={b.id} value={b.id}>{b.artist ? `${b.artist}: ` : ''}{b.title}</option>)}
-          </select>
-        </label>
-        <label className="label"><span>Palette</span>
-          <select className="select" value={paletteId} onChange={(e) => setPaletteId(e.target.value)}>
-            <option value="">None</option>
-            {opts?.palettes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </label>
-        <label className="label"><span>Paper</span>
-          <select className="select" value={paperId} onChange={(e) => setPaperId(e.target.value)}>
-            <option value="">None</option>
-            {opts?.papers.map((p) => <option key={p.id} value={p.id}>{p.brand ? `${p.brand} ` : ''}{p.name}</option>)}
-          </select>
-        </label>
+        <ProjectFields opts={opts} value={links} onChange={setLinks} onOptions={(o) => setOpts(o)} />
         <label className="label"><span>Notes</span><textarea className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         <div className="flex flex-wrap gap-2">
-          <UploadButton label="Replace page photo" onFile={(f) => replace('image_path', f)} />
+          <UploadButton label="Replace page image" onFile={(f) => replace('image_path', f)} />
           <UploadButton label="Add finished photo" onFile={(f) => replace('finished_image_path', f)} />
         </div>
         <div className="flex flex-wrap gap-2">
@@ -345,4 +362,28 @@ function EditProject({ project, onClose, onSaved, onDeleted }: { project: Projec
       </div>
     </Sheet>
   );
+}
+
+async function shareLink(title: string, toast: (m: string) => void) {
+  const url = window.location.href;
+  try {
+    if (navigator.share) await navigator.share({ title: `Color Grimoire: ${title}`, text: `My plan for “${title}”`, url });
+    else { await navigator.clipboard.writeText(url); toast('Link copied'); }
+  } catch { /* share sheet closed */ }
+}
+
+/** Copy a friend's shared page (image + pins) into my own pages. */
+async function copyToMine(project: Project, pins: Pin[]): Promise<string> {
+  let image_path: string | null = null;
+  if (project.image_path) image_path = await uploadImage(await downloadImage(project.image_path), 'projects', 'page');
+  const id = await createProject({
+    title: project.title, book_id: project.book_id, book_name: project.book_name, image_path, page_number: project.page_number,
+    notes: project.owner_name ? `Copied from ${project.owner_name}` : null,
+  });
+  const user_id = await currentUserId();
+  if (pins.length) {
+    const { error } = await supabase().from('project_pins').insert(pins.map((p) => ({ user_id, project_id: id, hex: p.hex, label: p.label, x: p.x, y: p.y, note: p.note })));
+    if (error) throw new Error(error.message);
+  }
+  return id;
 }

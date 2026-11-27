@@ -38,6 +38,8 @@ export interface CatalogColor {
   color_family: string | null;
   lightfastness: string | null;
   sort_order: number | null;
+  paper_hex: string | null; // shared "how it looks on paper"
+  tags: string[]; // shared tags
 }
 export interface OwnedLine {
   id: string;
@@ -85,6 +87,7 @@ export interface StashEntry {
   status: string;
   quantity: number;
   lineStatus: string | null;
+  label: string; // "Ohuhu Honolulu 344 R014", used for notes and exports
 }
 
 export const lineLabel = (l: Pick<Line, 'name' | 'brands'>) => `${l.brands?.name ?? ''} ${l.name}`.trim();
@@ -104,12 +107,14 @@ export async function loadOwnedLines(): Promise<OwnedLine[]> {
   return (data ?? []) as OwnedLine[];
 }
 
+const COLOR_COLS = 'id, line_id, code, alt_code, name, hex, family, color_family, lightfastness, sort_order, paper_hex, tags';
+
 export async function loadLineColors(lineIds: string[]): Promise<CatalogColor[]> {
   if (!lineIds.length) return [];
   return fetchAll<CatalogColor>((from, to) =>
     supabase()
       .from('catalog_colors')
-      .select('id, line_id, code, alt_code, name, hex, family, color_family, lightfastness, sort_order')
+      .select(COLOR_COLS)
       .in('line_id', lineIds)
       .order('line_id')
       .order('sort_order', { nullsFirst: false })
@@ -144,7 +149,7 @@ export async function loadStash(): Promise<{ entries: StashEntry[]; lines: Line[
   if (needCatalog.length) {
     const { data } = await supabase()
       .from('catalog_colors')
-      .select('id, line_id, code, alt_code, name, hex, family, color_family, lightfastness, sort_order')
+      .select(COLOR_COLS)
       .in('id', needCatalog);
     extra = (data ?? []) as CatalogColor[];
   }
@@ -159,7 +164,9 @@ export async function loadStash(): Promise<{ entries: StashEntry[]; lines: Line[
 
 function merge(c: CatalogColor | undefined, l: Line | undefined, it: StashItem | undefined, lineStatus: string | null): StashEntry {
   const officialHex = c?.hex ?? it?.hex ?? null;
-  const paperHex = it?.paper_hex ?? null;
+  // catalog colors: paper color + tags are shared; custom supplies keep their own
+  const paperHex = c ? c.paper_hex ?? it?.paper_hex ?? null : it?.paper_hex ?? null;
+  const tags = c ? [...new Set([...(c.tags ?? []), ...(it?.tags ?? [])])] : it?.tags ?? [];
   const hex = isHex(paperHex) ? paperHex : officialHex;
   return {
     key: c ? 'c:' + c.id : 's:' + it!.id,
@@ -177,12 +184,24 @@ function merge(c: CatalogColor | undefined, l: Line | undefined, it: StashItem |
     paperHex,
     hex,
     family: it?.color_family || c?.color_family || familyOf(hex),
-    tags: it?.tags ?? [],
+    tags,
     notes: it?.notes ?? null,
     status: it?.status ?? (lineStatus === 'incoming' ? 'incoming' : 'owned'),
     quantity: it?.quantity ?? 1,
     lineStatus,
+    label: [l?.brands?.name ?? it?.brand, l?.name ?? it?.line, c?.code ?? it?.code ?? it?.name].filter(Boolean).join(' '),
   };
+}
+
+/** Paper color + tags: shared on catalog colors (everyone sees them), private on custom supplies. */
+export async function saveShared(e: StashEntry, patch: { paper_hex?: string | null; tags?: string[] }) {
+  if (e.catalogColorId) {
+    await updateCatalogColor(e.catalogColorId, patch);
+    // clear any older private copy so it can't shadow the shared value
+    if (e.stashItemId) await supabase().from('stash_items').update({ paper_hex: null, tags: [] }).eq('id', e.stashItemId);
+    return;
+  }
+  await savePersonal(e, patch);
 }
 
 /** Save my personal layer (paper hex, tags, notes, status) for a stash entry. */

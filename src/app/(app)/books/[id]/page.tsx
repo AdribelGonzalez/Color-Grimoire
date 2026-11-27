@@ -1,0 +1,244 @@
+'use client';
+import { useParams, useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
+import { Camera, ExternalLink, FileText, MapPin, Printer, X } from 'lucide-react';
+import {
+  BOOK_COLS, importPdfPages, importPhotoPages, loadBookPages, openPdf, parseRange, renderPdfPage, setCoverFromCanvas,
+  type Book, type BookPage, type MyBook,
+} from '@/lib/books';
+import { createProject } from '@/lib/projects';
+import { removeImage, supabase } from '@/lib/supabase';
+import { BookSheet, Cover, FormatBadge } from '@/components/BookBits';
+import { Thumb } from '@/components/Thumb';
+import { ErrorNote, Loading, PageHead, PencilButton, useAsync, useToast } from '@/components/ui';
+
+async function load(id: string) {
+  const sb = supabase();
+  const [{ data: book, error }, { data: mine }, pages] = await Promise.all([
+    sb.from('books').select(BOOK_COLS).eq('id', id).maybeSingle(),
+    sb.from('my_books').select('id, book_id, status, format, drive_url, notes').eq('book_id', id).maybeSingle(),
+    loadBookPages(id),
+  ]);
+  if (error) throw new Error(error.message);
+  return { book: book as Book | null, mine: (mine as MyBook | null) ?? null, pages };
+}
+
+export default function BookPage() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const toast = useToast();
+  const { data, error, loading, reload } = useAsync(() => load(id), [id]);
+  const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState<null | 'pdf' | 'photo'>(null);
+
+  if (loading && !data) return <main className="wrap"><Loading what="this book" /></main>;
+  if (error) return <main className="wrap"><ErrorNote error={error} /></main>;
+  if (!data?.book) return <main className="wrap"><p className="empty">Book not found.</p></main>;
+  const { book, mine, pages } = data;
+
+  async function plan(p: BookPage) {
+    try {
+      const pid = await createProject({ title: `${book!.title}${p.page_number ? ` p.${p.page_number}` : ''}`, book_id: book!.id, image_path: p.image_path, book_page_id: p.id, page_number: p.page_number });
+      router.push(`/planner/${pid}`);
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not create'); }
+  }
+  async function removePage(p: BookPage) {
+    const { count } = await supabase().from('projects').select('id', { count: 'exact', head: true }).eq('book_page_id', p.id);
+    if (!confirm(count ? `Delete this page? ${count} planned page(s) use it and will keep their pins but lose the image.` : 'Delete this page?')) return;
+    await removeImage(p.image_path);
+    await supabase().from('book_pages').delete().eq('id', p.id);
+    reload();
+  }
+
+  return (
+    <>
+      <PageHead back={{ href: '/books', label: 'Books' }} eyebrow={[book.artist, book.series].filter(Boolean).join(' · ') || 'Coloring book'} title={book.title}>
+        <PencilButton label="Edit book" onClick={() => setEditing(true)} />
+      </PageHead>
+      <main className="wrap">
+        <section className="card flex flex-wrap items-start gap-4">
+          <Cover book={book} width={96} />
+          <div className="grid min-w-0 flex-1 gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {mine ? <FormatBadge format={mine.format} /> : <span className="sub">Not on your shelf</span>}
+              {mine?.status === 'finished' && <span className="filter" aria-pressed>Finished ✓</span>}
+              <span className="sub text-sm">{pages.length} page{pages.length === 1 ? '' : 's'} added</span>
+            </div>
+            {book.paper_notes && <p className="text-sm" style={{ color: 'var(--warn)' }}>{book.paper_notes}</p>}
+            {mine?.notes && <p className="text-sm">{mine.notes}</p>}
+            <div className="flex flex-wrap gap-2">
+              {mine?.drive_url && <a className="btn small" href={mine.drive_url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Open PDF in Drive</a>}
+              <button className="btn small primary" aria-pressed={adding === 'pdf'} onClick={() => setAdding(adding === 'pdf' ? null : 'pdf')}><FileText size={14} /> Import pages from PDF</button>
+              <button className="btn small" aria-pressed={adding === 'photo'} onClick={() => setAdding(adding === 'photo' ? null : 'photo')}><Camera size={14} /> Add pages from photos</button>
+            </div>
+          </div>
+        </section>
+
+        {adding === 'pdf' && <PdfImporter book={book} existing={pages} onDone={() => { setAdding(null); reload(); }} />}
+        {adding === 'photo' && <PhotoImporter bookId={book.id} nextPage={Math.max(0, ...pages.map((p) => p.page_number ?? 0)) + 1} onDone={() => { setAdding(null); reload(); }} />}
+
+        <section className="card">
+          <h2 className="mb-3">Pages</h2>
+          {pages.length === 0 ? (
+            <p className="empty">No pages yet. Import them from the book&apos;s PDF{mine?.drive_url ? ' (download it from Drive first, or pick it from the Google Drive app in the file picker)' : ''}, or add photos of the pages.</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {pages.map((p) => (
+                <div key={p.id} className="grid content-start gap-1">
+                  <div className="relative">
+                    <Thumb path={p.image_path} ratio="aspect-[3/4]" />
+                    <button className="btn small icon absolute top-1.5 right-1.5" aria-label="Delete page" onClick={() => removePage(p)}><X size={13} /></button>
+                  </div>
+                  <span className="text-sm font-semibold">{p.page_number ? `Page ${p.page_number}` : 'Photo'}{p.source === 'photo' && p.page_number ? ' · photo' : ''}</span>
+                  <div className="flex flex-wrap gap-1">
+                    <button className="btn small" onClick={() => plan(p)}><MapPin size={13} /> Plan</button>
+                    <a className="btn small" href={`/print/page/${p.id}`}><Printer size={13} /> Print</a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </main>
+      {editing && <BookSheet book={book} mine={mine} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); }} />}
+    </>
+  );
+}
+
+type Pdf = Awaited<ReturnType<typeof openPdf>>;
+
+function PdfImporter({ book, existing, onDone }: { book: Book; existing: BookPage[]; onDone: () => void }) {
+  const toast = useToast();
+  const [pdf, setPdf] = useState<Pdf | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [thumbs, setThumbs] = useState<Record<number, string>>({});
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [range, setRange] = useState('');
+  const [cover, setCover] = useState(!book.cover_path);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const cancel = useRef(false);
+  const have = new Set(existing.filter((p) => p.source === 'pdf').map((p) => p.page_number));
+
+  async function open(file: File) {
+    setOpening(true);
+    try {
+      const doc = await openPdf(file);
+      setPdf(doc);
+      const all = Array.from({ length: doc.numPages }, (_, i) => i + 1);
+      const fresh = all.filter((n) => !have.has(n));
+      setPicked(new Set(fresh));
+      setRange(fresh.length === all.length ? `1-${doc.numPages}` : '');
+      // small previews, one at a time so the iPad stays responsive
+      for (const n of all) {
+        const c = await renderPdfPage(doc, n, 150);
+        const url = c.toDataURL('image/jpeg', 0.7);
+        setThumbs((t) => ({ ...t, [n]: url }));
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not open that PDF');
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  async function run() {
+    if (!pdf) return;
+    const pages = [...picked].sort((a, b) => a - b);
+    if (!pages.length) return toast('Pick some pages');
+    cancel.current = false;
+    setProgress({ done: 0, total: pages.length });
+    try {
+      if (cover) setCoverFromCanvas(book.id, await renderPdfPage(pdf, 1, 360)).catch(() => {});
+      const done = await importPdfPages(pdf, book.id, pages, (d) => setProgress({ done: d, total: pages.length }), () => cancel.current);
+      toast(`Added ${done} page${done === 1 ? '' : 's'}`);
+      onDone();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Import stopped');
+      setProgress(null);
+    }
+  }
+
+  const toggle = (n: number) => setPicked((s) => { const x = new Set(s); if (x.has(n)) x.delete(n); else x.add(n); return x; });
+
+  return (
+    <section className="card grid gap-3">
+      <h2>Import from PDF</h2>
+      <p className="sub">Pages are turned into print-quality images on this device and saved privately to your account. Big books can take a few minutes; keep the app open.</p>
+      {!pdf && (
+        <label className="btn primary justify-self-start">
+          <FileText size={18} /> {opening ? 'Opening…' : 'Choose the PDF'}
+          <input type="file" accept="application/pdf" hidden disabled={opening} onChange={(e) => { const f = e.target.files?.[0]; if (f) open(f); }} />
+        </label>
+      )}
+      {pdf && (
+        <>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="label max-w-[260px] flex-1"><span>Pages ({pdf.numPages} in the PDF)</span>
+              <input className="input" value={range} placeholder="e.g. 3-40, 45" onChange={(e) => { setRange(e.target.value); setPicked(new Set(parseRange(e.target.value, pdf.numPages))); }} />
+            </label>
+            <button className="btn small" onClick={() => { setPicked(new Set(Array.from({ length: pdf.numPages }, (_, i) => i + 1))); setRange(`1-${pdf.numPages}`); }}>All</button>
+            <button className="btn small" onClick={() => { setPicked(new Set()); setRange(''); }}>None</button>
+          </div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={cover} onChange={(e) => setCover(e.target.checked)} /> Use page 1 as the book cover</label>
+          {have.size > 0 && <p className="sub text-xs">Pages already imported are marked ✓ and unselected.</p>}
+          <div className="grid max-h-[55dvh] grid-cols-3 gap-2 overflow-auto sm:grid-cols-5 lg:grid-cols-8">
+            {Array.from({ length: pdf.numPages }, (_, i) => i + 1).map((n) => (
+              <button key={n} type="button" onClick={() => toggle(n)} className="grid gap-0.5 rounded-xl p-1 text-xs"
+                style={{ border: picked.has(n) ? '3px solid var(--lav-deep)' : '3px solid transparent', opacity: picked.has(n) ? 1 : 0.55 }}>
+                <span className="grid aspect-[3/4] place-items-center overflow-hidden rounded-lg bg-white" style={{ border: '1.5px solid var(--ink)' }}>
+                  {thumbs[n] ? <img src={thumbs[n]} alt="" className="h-full w-full object-contain" /> : <span className="sub">…</span>}
+                </span>
+                <span>{n}{have.has(n) ? ' ✓' : ''}</span>
+              </button>
+            ))}
+          </div>
+          {progress ? (
+            <div className="grid gap-2">
+              <div className="h-4 overflow-hidden rounded-full" style={{ border: '2px solid var(--ink)', background: 'var(--field)' }}>
+                <div className="h-full" style={{ width: `${(progress.done / progress.total) * 100}%`, background: 'var(--accent)' }} />
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="sub text-sm">{progress.done} of {progress.total} pages saved</span>
+                <button className="btn small ghost" onClick={() => (cancel.current = true)}>Stop</button>
+              </div>
+            </div>
+          ) : (
+            <button className="btn primary justify-self-start" disabled={!picked.size} onClick={run}>Import {picked.size} page{picked.size === 1 ? '' : 's'}</button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage: number; onDone: () => void }) {
+  const toast = useToast();
+  const [files, setFiles] = useState<File[]>([]);
+  const [start, setStart] = useState(String(nextPage));
+  const [progress, setProgress] = useState<number | null>(null);
+  async function run() {
+    setProgress(0);
+    try {
+      await importPhotoPages(bookId, files, start ? +start : null, setProgress);
+      toast(`Added ${files.length} page${files.length === 1 ? '' : 's'}`);
+      onDone();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Upload failed');
+      setProgress(null);
+    }
+  }
+  return (
+    <section className="card grid gap-3">
+      <h2>Add pages from photos</h2>
+      <p className="sub">Snap the pages flat and straight-on in good light, or pick screenshots and images. You can choose several at once.</p>
+      <label className="btn primary justify-self-start">
+        <Camera size={18} /> {files.length ? `${files.length} image${files.length > 1 ? 's' : ''} chosen` : 'Choose photos'}
+        <input type="file" accept="image/*" multiple hidden onChange={(e) => setFiles([...(e.target.files ?? [])])} />
+      </label>
+      <label className="label max-w-[200px]"><span>Number them from page</span><input className="input" type="number" min={1} value={start} onChange={(e) => setStart(e.target.value)} placeholder="leave empty for no number" /></label>
+      {progress != null ? <p className="sub">{progress} of {files.length} saved…</p> : (
+        <button className="btn primary justify-self-start" disabled={!files.length} onClick={run}>Add {files.length || ''} page{files.length === 1 ? '' : 's'}</button>
+      )}
+    </section>
+  );
+}

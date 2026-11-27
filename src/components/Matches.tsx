@@ -3,8 +3,10 @@ import { level } from '@/lib/color';
 import { mediumLabel, type StashEntry } from '@/lib/data';
 import { nearestByMedium, type Indexed } from '@/lib/match';
 import { Flower } from './Flower';
+import { MediumIcon } from './MediumIcon';
+import type { ReactNode } from 'react';
 
-export function MatchRow({ target, e, de, onOpen }: { target: string; e: StashEntry; de: number; onOpen?: (e: StashEntry) => void }) {
+export function MatchRow({ target, e, de, onOpen, children }: { target: string; e: StashEntry; de: number; onOpen?: (e: StashEntry) => void; children?: ReactNode }) {
   const [, cls, label] = level(de);
   return (
     <li
@@ -13,13 +15,14 @@ export function MatchRow({ target, e, de, onOpen }: { target: string; e: StashEn
     >
       <Flower hex={e.hex} split={target} size={52} />
       <button type="button" className="min-w-0 text-left" onClick={() => onOpen?.(e)}>
-        <span className="block font-[family-name:var(--font-display)] text-[1.5rem] leading-none font-bold">{e.code || e.name}</span>
+        <span className="flex items-center gap-1.5 font-[family-name:var(--font-display)] text-[1.5rem] leading-none font-bold">{e.code || e.name} <MediumIcon medium={e.medium} size={20} /></span>
         <span className="sub block truncate">{[e.name, `${e.brand} ${e.line}`.trim()].filter(Boolean).join(' · ')}</span>
       </button>
       <span className="grid justify-items-end gap-0.5">
         <span className={`pill ${cls}`}>{label}</span>
         <span className="sub text-xs tabular-nums">ΔE {de.toFixed(1)}</span>
       </span>
+      {children}
     </li>
   );
 }

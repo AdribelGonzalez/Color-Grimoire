@@ -1,0 +1,226 @@
+'use client';
+// Palette editor: left = ways to add colors (screenshot, my stash, color picker);
+// right = name, tags, the palette itself, reference image and source. Two columns in landscape.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, ArrowRight, Check, ImagePlus, Link2, Search, Trash2, Wand2, X } from 'lucide-react';
+import { FAMILIES, isHex } from '@/lib/color';
+import { loadStash, sortEntries, type StashEntry } from '@/lib/data';
+import { compressImage, dominantColors } from '@/lib/image';
+import { savePalette, type DraftColor, type Palette } from '@/lib/palettes';
+import { removeImage, signedUrl, uploadImage } from '@/lib/supabase';
+import { ColorEditor } from './ColorEditor';
+import { Flower } from './Flower';
+import { ImageSampler } from './ImageSampler';
+import { MediumIcon } from './MediumIcon';
+import { TagInput, useAsync, useToast } from './ui';
+
+const PALETTE_TAGS = ['cozy', 'autumn', 'spooky', 'spring', 'pastel', 'kitchen', 'cafe', 'botanical', 'winter', 'retro'];
+type Mode = 'shot' | 'stash' | 'pick';
+
+export function PaletteEditor({ initial, startMode = 'shot' }: { initial?: Palette | null; startMode?: Mode }) {
+  const router = useRouter();
+  const toast = useToast();
+  const stash = useAsync(loadStash);
+  const [mode, setMode] = useState<Mode>(startMode);
+  const [name, setName] = useState(initial?.name ?? '');
+  const [tags, setTags] = useState<string[]>(initial?.tags ?? []);
+  const [notes, setNotes] = useState(initial?.notes ?? '');
+  const [sourceUrl, setSourceUrl] = useState(initial?.source_url ?? '');
+  const [colors, setColors] = useState<DraftColor[]>(
+    initial?.palette_colors.map((c) => ({ hex: c.hex, label: c.label, source_key: c.source_key })) ?? [],
+  );
+  // reference image: keep existing path, or a new file, or removed
+  const [refPath, setRefPath] = useState<string | null>(initial?.source_image_path ?? null);
+  const [refFile, setRefFile] = useState<File | null>(null);
+  const [refPreview, setRefPreview] = useState<string | null>(null);
+  // screenshot being sampled (not uploaded unless used as reference)
+  const [shotFile, setShotFile] = useState<File | null>(null);
+  const [shotSrc, setShotSrc] = useState<string | null>(null);
+  const [pickHex, setPickHex] = useState<string | null>('#cdbcff');
+  const [busy, setBusy] = useState(false);
+  const pixels = useRef<ImageData | null>(null);
+
+  useEffect(() => {
+    if (refFile) { const u = URL.createObjectURL(refFile); setRefPreview(u); return () => URL.revokeObjectURL(u); }
+    if (refPath) { signedUrl(refPath).then(setRefPreview); return; }
+    setRefPreview(null);
+  }, [refFile, refPath]);
+
+  const has = (c: DraftColor) => colors.some((x) => (c.source_key ? x.source_key === c.source_key : !x.source_key && x.hex === c.hex));
+  const add = (c: DraftColor) => setColors((cs) => (has(c) ? cs : [...cs, c]));
+  const toggleSupply = (e: StashEntry) => {
+    const c: DraftColor = { hex: e.hex!, label: e.code || e.name, source_key: e.key };
+    setColors((cs) => (cs.some((x) => x.source_key === e.key) ? cs.filter((x) => x.source_key !== e.key) : [...cs, c]));
+  };
+  const move = (i: number, d: number) => setColors((cs) => {
+    const j = i + d;
+    if (j < 0 || j >= cs.length) return cs;
+    const n = [...cs];
+    [n[i], n[j]] = [n[j], n[i]];
+    return n;
+  });
+
+  async function save() {
+    if (!name.trim()) return toast('Give your palette a name');
+    if (!colors.length) return toast('Add at least one color');
+    setBusy(true);
+    try {
+      let path = refPath;
+      if (refFile) path = await uploadImage(await compressImage(refFile), 'palettes', 'reference');
+      const id = await savePalette(initial?.id ?? null, {
+        name: name.trim(), tags, notes: notes.trim() || null, source_url: sourceUrl.trim() || null, source_image_path: path,
+      }, colors);
+      if (initial?.source_image_path && initial.source_image_path !== path) await removeImage(initial.source_image_path);
+      toast('Palette saved');
+      router.push(`/palettes/${id}`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not save');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="editor-cols">
+      {/* ---------- left: add colors ---------- */}
+      <section className="card grid min-w-0 gap-3">
+        <div className="flex flex-wrap gap-2">
+          <button className="mode" aria-pressed={mode === 'shot'} onClick={() => setMode('shot')}>Screenshot</button>
+          <button className="mode" aria-pressed={mode === 'stash'} onClick={() => setMode('stash')}>My supplies</button>
+          <button className="mode" aria-pressed={mode === 'pick'} onClick={() => setMode('pick')}>Color picker</button>
+        </div>
+
+        {mode === 'shot' && (
+          <>
+            <p className="sub">Tap colors on a screenshot, or auto-find the 5 main ones. The screenshot isn&apos;t saved unless you use it as the reference image.</p>
+            <div className="flex flex-wrap gap-2">
+              <label className="btn primary">
+                <ImagePlus size={18} /> {shotSrc ? 'Different screenshot' : 'Choose screenshot'}
+                <input type="file" accept="image/*" hidden onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  setShotFile(f);
+                  setShotSrc(URL.createObjectURL(f));
+                }} />
+              </label>
+              {shotSrc && (
+                <button className="btn" onClick={() => {
+                  if (!pixels.current) return toast('Image still loading');
+                  dominantColors(pixels.current.data, 5).forEach((hex) => add({ hex, label: null, source_key: null }));
+                }}><Wand2 size={18} /> Auto-extract 5</button>
+              )}
+              {shotFile && shotFile !== refFile && (
+                <button className="btn small" onClick={() => { setRefFile(shotFile); toast('Set as reference image'); }}>Use as reference image</button>
+              )}
+            </div>
+            {shotSrc && <ImageSampler src={shotSrc} maxHeight="60dvh" onSample={(hex) => add({ hex, label: null, source_key: null })} onReady={(d) => (pixels.current = d)} />}
+          </>
+        )}
+
+        {mode === 'stash' && (
+          <SupplyPicker entries={stash.data?.entries ?? null} selected={new Set(colors.map((c) => c.source_key).filter(Boolean) as string[])} onToggle={toggleSupply} />
+        )}
+
+        {mode === 'pick' && (
+          <>
+            <ColorEditor value={pickHex} onChange={setPickHex} />
+            <button className="btn justify-self-start" onClick={() => isHex(pickHex) && add({ hex: pickHex, label: null, source_key: null })}>Add this color</button>
+          </>
+        )}
+      </section>
+
+      {/* ---------- right: the palette ---------- */}
+      <aside className="card editor-side grid min-w-0 content-start gap-3">
+        <label className="label"><span>Name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Matcha & Strawberry" /></label>
+        <div className="label"><span>Tags</span><TagInput value={tags} onChange={setTags} suggestions={PALETTE_TAGS} /></div>
+
+        <div className="grid gap-1.5">
+          <span className="label"><span>Colors ({colors.length})</span></span>
+          {colors.length === 0 ? <p className="sub text-sm">Colors you add show up here.</p> : (
+            <ul className="m-0 grid list-none gap-1.5 p-0">
+              {colors.map((c, i) => (
+                <li key={(c.source_key ?? c.hex) + i} className="flex items-center gap-2 rounded-2xl px-2 py-1" style={{ border: '2px solid var(--ink)', background: 'var(--field)' }}>
+                  <Flower hex={c.hex} size={34} stroke={2.5} tilt={c.hex} />
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    <b className="font-[family-name:var(--font-display)] text-[1.05rem]">{c.label ?? c.hex}</b>
+                    {c.label && <span className="sub"> {c.hex}</span>}
+                  </span>
+                  <button className="btn small icon" aria-label="Move left" disabled={i === 0} onClick={() => move(i, -1)}><ArrowLeft size={14} /></button>
+                  <button className="btn small icon" aria-label="Move right" disabled={i === colors.length - 1} onClick={() => move(i, 1)}><ArrowRight size={14} /></button>
+                  <button className="btn small icon" aria-label="Remove" onClick={() => setColors((cs) => cs.filter((_, j) => j !== i))}><X size={14} /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="grid gap-1.5">
+          <span className="label"><span>Reference image (where the palette came from)</span></span>
+          {refPreview ? (
+            <div className="relative">
+              <img src={refPreview} alt="Palette reference" className="max-h-56 w-full rounded-2xl object-contain" style={{ border: '2.5px solid var(--ink)', background: 'var(--lav-soft)' }} />
+              <button className="btn small icon absolute top-2 right-2" aria-label="Remove reference image" onClick={() => { setRefFile(null); setRefPath(null); }}><Trash2 size={14} /></button>
+            </div>
+          ) : null}
+          <label className="btn small justify-self-start">
+            <ImagePlus size={16} /> {refPreview ? 'Replace image' : 'Add image'}
+            <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setRefFile(f); }} />
+          </label>
+        </div>
+        <label className="label"><span><Link2 size={14} className="mr-1 inline" />Source link or credit</span>
+          <input className="input" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="tiktok.com/@… or “Pinterest, cozy cafe board”" />
+        </label>
+        <label className="label"><span>Notes</span><textarea className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+        <button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : initial ? 'Save changes' : 'Save palette'}</button>
+      </aside>
+    </div>
+  );
+}
+
+function SupplyPicker({ entries, selected, onToggle }: { entries: StashEntry[] | null; selected: Set<string>; onToggle: (e: StashEntry) => void }) {
+  const [q, setQ] = useState('');
+  const [line, setLine] = useState<string | null>(null);
+  const [fam, setFam] = useState<string | null>(null);
+  const usable = useMemo(() => (entries ?? []).filter((e) => isHex(e.hex)).sort(sortEntries), [entries]);
+  const lines = useMemo(() => [...new Set(usable.map((e) => `${e.brand} ${e.line}`.trim()))].sort(), [usable]);
+  const shown = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return usable.filter((e) =>
+      (!line || `${e.brand} ${e.line}`.trim() === line) && (!fam || e.family === fam) &&
+      (!s || [e.code, e.altCode, e.name, e.brandFamily, ...e.tags].some((v) => v?.toLowerCase().includes(s))));
+  }, [usable, q, line, fam]);
+  if (!entries) return <p className="sub">Opening your stash…</p>;
+  return (
+    <div className="grid gap-2">
+      <label className="relative block">
+        <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
+        <input type="search" className="input" style={{ paddingLeft: 36, borderRadius: 999 }} placeholder="Code, name or tag" value={q} onChange={(e) => setQ(e.target.value)} />
+      </label>
+      <div className="scroll-x">
+        <button className="filter" aria-pressed={!line} onClick={() => setLine(null)}>All sets</button>
+        {lines.map((l) => <button key={l} className="filter" aria-pressed={line === l} onClick={() => setLine(line === l ? null : l)}>{l}</button>)}
+      </div>
+      <div className="scroll-x">
+        <button className="filter" aria-pressed={!fam} onClick={() => setFam(null)}>All colors</button>
+        {FAMILIES.filter(([f]) => usable.some((e) => e.family === f)).map(([f, l]) => <button key={f} className="filter" aria-pressed={fam === f} onClick={() => setFam(fam === f ? null : f)}>{l}</button>)}
+      </div>
+      <p className="sub text-xs">Tap to add, tap again to remove. {shown.length > 300 ? `Showing 300 of ${shown.length}; search or filter to narrow down.` : ''}</p>
+      <div className="swatch-grid max-h-[62dvh] overflow-auto pr-1">
+        {shown.slice(0, 300).map((e) => {
+          const on = selected.has(e.key);
+          return (
+            <button key={e.key} className="swatch-btn" onClick={() => onToggle(e)} aria-pressed={on} style={on ? { borderColor: 'var(--ink)', background: 'var(--lav-soft)' } : undefined}>
+              <span className="relative">
+                <Flower hex={e.hex} size={42} stroke={2.5} tilt={e.key} />
+                <span className="absolute -right-1.5 -bottom-1"><MediumIcon medium={e.medium} size={17} /></span>
+                {on && <span className="absolute -top-1 -left-1 grid h-5 w-5 place-items-center rounded-full" style={{ background: 'var(--accent)', border: '2px solid #2f2734', color: '#2f2734' }}><Check size={12} strokeWidth={3} /></span>}
+              </span>
+              <b>{e.code || '—'}</b>
+              <small>{e.line}</small>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

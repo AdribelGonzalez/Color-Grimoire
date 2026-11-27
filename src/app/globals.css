@@ -229,3 +229,10 @@ a { color: var(--lav-deep); }
   .btn { transition: none; }
   .btn:hover, .btn:active { transform: none; }
 }
+
+/* two-column editor: side by side on laptops, and on tablets/phones held in landscape */
+.editor-cols { display: grid; gap: 20px; }
+@media (min-width: 1024px), (orientation: landscape) and (min-width: 700px) {
+  .editor-cols { grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr); align-items: start; }
+  .editor-side { position: sticky; top: 12px; max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
+}

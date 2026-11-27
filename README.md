@@ -16,6 +16,14 @@ Built with Next.js (App Router), React, Tailwind, Lucide and Supabase (Auth, Pos
 3. New query → paste [`supabase/seed-catalog.sql`](supabase/seed-catalog.sql) → **Run**.
    This loads the shared catalog: 25 sets (Ohuhu Honolulu 344 / Oahu 320 with all colors), 11 papers and 41 coloring books.
 
+### 1b. Updates
+When an update adds a file to [`supabase/migrations/`](supabase/migrations/), run it once in the SQL Editor
+(**before** the new version deploys). Fresh installs: run `schema.sql`, then every file in `migrations/` in order.
+
+| File | What it adds |
+|---|---|
+| `002_shared_paper_tags_pair_notes.sql` | Shared "on paper" colors and tags, pairing notes, palette reference images and source links |
+
 ### 2. Lock sign-in to invited people and create your logins
 1. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up". Keep **Email** enabled.
 2. **Authentication → Users → Add user → Create new user**: enter your email and a password, tick **Auto Confirm User**.

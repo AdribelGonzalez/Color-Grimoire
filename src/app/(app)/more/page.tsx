@@ -15,6 +15,7 @@ export default function MorePage() {
   const [theme, setTheme] = useState<ThemePref>('system');
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const history = useAsync(async () => {
     const { data } = await supabase().from('catalog_history').select('*').order('changed_at', { ascending: false }).limit(25);
@@ -23,7 +24,12 @@ export default function MorePage() {
 
   useEffect(() => {
     setTheme(currentPref());
-    supabase().auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ''));
+    supabase().auth.getUser().then(async ({ data }) => {
+      setEmail(data.user?.email ?? '');
+      if (!data.user) return;
+      const { data: prof } = await supabase().from('profiles').select('display_name').eq('id', data.user.id).maybeSingle();
+      setDisplayName(prof?.display_name ?? '');
+    });
   }, []);
 
   async function pickTheme(t: ThemePref) {
@@ -111,6 +117,21 @@ export default function MorePage() {
         <section className="card grid gap-3">
           <h2>Account</h2>
           <p className="sub">Signed in as {email}</p>
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const { data } = await supabase().auth.getUser();
+              if (!data.user) return;
+              const { error } = await supabase().from('profiles').upsert({ id: data.user.id, display_name: displayName.trim() || null });
+              toast(error ? error.message : 'Name saved');
+            }}
+          >
+            <label className="label max-w-[260px] flex-1"><span>Display name (shown on your notes)</span>
+              <input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Adri" />
+            </label>
+            <button className="btn">Save name</button>
+          </form>
           <form onSubmit={setPassword} className="flex flex-wrap gap-2">
             <input className="input max-w-[260px]" type="password" autoComplete="new-password" placeholder="New password" value={pw} onChange={(e) => setPw(e.target.value)} />
             <button className="btn">Set password</button>

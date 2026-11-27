@@ -17,6 +17,10 @@ const TABS = [
 
 export function AppNav() {
   const path = usePathname();
+  // count in-app page changes so Back buttons know whether there's a previous view
+  useEffect(() => {
+    try { sessionStorage.setItem('cg-depth', String(+(sessionStorage.getItem('cg-depth') || 0) + 1)); } catch {}
+  }, [path]);
   // Pull the theme saved on my account so it follows me across devices.
   useEffect(() => {
     supabase()
