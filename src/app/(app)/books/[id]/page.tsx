@@ -10,6 +10,7 @@ import { createProject } from '@/lib/projects';
 import { removeImage, supabase } from '@/lib/supabase';
 import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
 import { Thumb } from '@/components/Thumb';
+import { Lightbox } from '@/components/Lightbox';
 import { ErrorNote, Loading, PageHead, PencilButton, useAsync, useToast } from '@/components/ui';
 
 async function load(id: string) {
@@ -30,6 +31,7 @@ export default function BookPage() {
   const { data, error, loading, reload } = useAsync(() => load(id), [id]);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState<null | 'pdf' | 'photo'>(null);
+  const [lb, setLb] = useState<number | null>(null);
 
   if (loading && !data) return <main className="wrap"><Loading what="this book" /></main>;
   if (error) return <main className="wrap"><ErrorNote error={error} /></main>;
@@ -97,7 +99,9 @@ export default function BookPage() {
               {pages.map((p) => (
                 <div key={p.id} className="grid content-start gap-1">
                   <div className="relative">
-                    <Thumb path={p.image_path} ratio="aspect-[3/4]" />
+                    <button type="button" className="block w-full" onClick={() => setLb(pages.indexOf(p))} aria-label={`View page ${p.page_number ?? ''} bigger`}>
+                      <Thumb path={p.image_path} ratio="aspect-[3/4]" />
+                    </button>
                     <button className="btn small icon absolute top-1.5 right-1.5" aria-label="Delete page" onClick={() => removePage(p)}><X size={13} /></button>
                   </div>
                   <span className="text-sm font-semibold">{p.page_number ? `Page ${p.page_number}` : 'Photo'}{p.source === 'photo' && p.page_number ? ' · photo' : ''}</span>
@@ -111,6 +115,20 @@ export default function BookPage() {
           )}
         </section>
       </main>
+      {lb != null && pages[lb] && (
+        <Lightbox
+          items={pages.map((p) => ({ id: p.id, path: p.image_path, caption: p.page_number ? `Page ${p.page_number}` : 'Photo page' }))}
+          index={lb}
+          onIndex={setLb}
+          onClose={() => setLb(null)}
+          actions={(it) => (
+            <>
+              <button className="btn primary" onClick={() => { const pg = pages.find((x) => x.id === it.id); if (pg) plan(pg); }}><MapPin size={16} /> Plan this page</button>
+              <a className="btn" href={`/print/page/${it.id}`}><Printer size={16} /> Print</a>
+            </>
+          )}
+        />
+      )}
       {editing && <BookSheet book={book} mine={mine} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); }} />}
     </>
   );

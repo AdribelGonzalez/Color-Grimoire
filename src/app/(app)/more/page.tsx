@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Download, LogOut, Moon, Sun, SunMoon } from 'lucide-react';
 import { buildBackup, download, stashCsv } from '@/lib/backup';
-import { supabase } from '@/lib/supabase';
+import { storageUsage, supabase } from '@/lib/supabase';
 import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
 import { Flower } from '@/components/Flower';
 import { PageHead, useAsync, useToast } from '@/components/ui';
@@ -87,6 +87,8 @@ export default function MorePage() {
           <div className="flex gap-1">{['#ff97b4', '#ffe2aa', '#8ee3e0', '#b0c571', '#cdbcff'].map((c) => <Flower key={c} hex={c} size={34} face tilt={c} />)}</div>
         </section>
 
+        <StorageCard />
+
         <section className="card grid gap-3">
           <h2>Back up my data</h2>
           <p className="sub">Download everything you&apos;ve added: stash, colors you tweaked, palettes, pages and pins, papers, books. Photos stay in the cloud; the backup lists where they are.</p>
@@ -141,5 +143,33 @@ export default function MorePage() {
         </section>
       </main>
     </>
+  );
+}
+
+const FREE_TIER = 1024 * 1024 * 1024; // Supabase free plan: 1 GB of file storage
+const LABELS: Record<string, string> = { books: 'Book pages', projects: 'Planned pages', palettes: 'Palette images', 'paper-tests': 'Paper tests' };
+const mb = (b: number) => (b / 1024 / 1024).toFixed(b < 10 * 1024 * 1024 ? 1 : 0) + ' MB';
+
+function StorageCard() {
+  const usage = useAsync(storageUsage);
+  const u = usage.data;
+  const pct = u ? Math.min(100, (u.total / FREE_TIER) * 100) : 0;
+  return (
+    <section className="card grid gap-2">
+      <h2>Storage</h2>
+      <p className="sub">Your photos and book pages. PDFs are never uploaded: only the pages you import, as images.</p>
+      {usage.loading && !u && <p className="sub">Measuring…</p>}
+      {u && (
+        <>
+          <div className="h-5 overflow-hidden rounded-full" style={{ border: '2.5px solid var(--ink)', background: 'var(--field)' }}>
+            <div className="h-full" style={{ width: `${Math.max(1, pct)}%`, background: pct > 80 ? 'var(--warn)' : 'var(--leaf)' }} />
+          </div>
+          <p className="text-sm"><b>{mb(u.total)}</b> of 1 GB free plan · {u.files} files. Your friend’s files count toward the same 1 GB.</p>
+          <ul className="sub m-0 grid list-none gap-0.5 p-0 text-sm">
+            {Object.entries(u.byFolder).sort((a, b) => b[1] - a[1]).map(([k, v]) => <li key={k}>{LABELS[k] ?? k}: {mb(v)}</li>)}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }

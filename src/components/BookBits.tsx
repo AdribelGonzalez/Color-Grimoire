@@ -27,9 +27,10 @@ export function PublisherBadge({ book }: { book: Pick<Book, 'publisher'> }) {
   if (!book.publisher) return null;
   const prh = isPRH(book);
   return (
-    <span className="inline-flex items-center rounded-full px-2 text-xs font-semibold" title={book.publisher}
-      style={{ background: prh ? '#ff97b4' : 'var(--lav-soft)', border: '1.5px solid var(--ink)', color: prh ? '#2f2734' : 'var(--ink)', lineHeight: '20px' }}>
-      {prh ? 'Penguin Random House' : book.publisher}
+    <span className="inline-flex shrink-0 items-center rounded-full px-1.5 text-[11px] font-bold whitespace-nowrap" title={book.publisher}
+      aria-label={book.publisher}
+      style={{ background: prh ? '#f58220' : 'var(--lav-soft)', border: '1.5px solid var(--ink)', color: prh ? '#fff' : 'var(--ink)', lineHeight: '18px', letterSpacing: prh ? '.06em' : undefined }}>
+      {prh ? 'PRH' : book.publisher === 'Self-published' ? 'Indie' : book.publisher}
     </span>
   );
 }

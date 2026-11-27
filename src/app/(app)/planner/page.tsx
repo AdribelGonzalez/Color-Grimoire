@@ -2,12 +2,13 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BookOpen, ImagePlus, Plus, Users } from 'lucide-react';
+import { BookOpen, Check, ImagePlus, Maximize2, Plus, Users } from 'lucide-react';
 import { compressImage } from '@/lib/image';
 import { loadBookPages, type BookPage } from '@/lib/books';
 import { createProject, loadProjects, STATUS, useProjectOptions, type Project } from '@/lib/projects';
 import { uploadImage } from '@/lib/supabase';
 import { Thumb } from '@/components/Thumb';
+import { Lightbox } from '@/components/Lightbox';
 import { ProjectFields, type ProjectLinks } from '@/components/ProjectFields';
 import { ErrorNote, Loading, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
 
@@ -74,6 +75,7 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
   const [from, setFrom] = useState<'book' | 'photo'>('book');
   const [file, setFile] = useState<File | null>(null);
   const [page, setPage] = useState<BookPage | null>(null);
+  const [lb, setLb] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const pages = useAsync(() => (links.bookId ? loadBookPages(links.bookId) : Promise.resolve([] as BookPage[])), [links.bookId]);
 
@@ -111,11 +113,17 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
             <p className="note">No pages imported for this book yet. Import them from its PDF in <Link href={`/books/${links.bookId}`}>Books</Link>, or use a photo.</p>
           ) : (
             <div className="grid max-h-[46dvh] grid-cols-3 gap-2 overflow-auto sm:grid-cols-5">
-              {pages.data.map((p) => (
-                <button type="button" key={p.id} className="grid gap-0.5 rounded-2xl p-1" style={{ border: page?.id === p.id ? '3px solid var(--lav-deep)' : '3px solid transparent' }} onClick={() => setPage(p)}>
-                  <Thumb path={p.image_path} ratio="aspect-[3/4]" />
-                  <span className="text-xs">p.{p.page_number ?? '–'}</span>
-                </button>
+              {pages.data.map((p, i) => (
+                <div key={p.id} className="relative grid gap-0.5 rounded-2xl p-1" style={{ border: page?.id === p.id ? '3px solid var(--lav-deep)' : '3px solid transparent' }}>
+                  <button type="button" onClick={() => setLb(i)} aria-label={`View page ${p.page_number ?? ''} bigger`}>
+                    <Thumb path={p.image_path} ratio="aspect-[3/4]" />
+                  </button>
+                  <span className="flex items-center justify-between text-xs">
+                    p.{p.page_number ?? '–'}
+                    <button type="button" className="filter !px-1.5 !py-0" aria-pressed={page?.id === p.id} onClick={() => setPage(p)}>{page?.id === p.id ? <Check size={12} /> : 'Pick'}</button>
+                  </span>
+                  <Maximize2 size={14} className="pointer-events-none absolute top-2 right-2 opacity-70" />
+                </div>
               ))}
             </div>
           )
@@ -129,6 +137,19 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
         <label className="label"><span>Title</span><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={page ? 'Defaults to book + page number' : 'Rainy café window'} /></label>
         <button className="btn primary" disabled={busy}>{busy ? 'Creating…' : 'Start planning'}</button>
       </form>
+      {lb != null && pages.data?.[lb] && (
+        <Lightbox
+          items={pages.data.map((p) => ({ id: p.id, path: p.image_path, caption: p.page_number ? `Page ${p.page_number}` : 'Photo page' }))}
+          index={lb}
+          onIndex={setLb}
+          onClose={() => setLb(null)}
+          actions={(it) => (
+            <button type="button" className="btn primary" onClick={() => { const pg = pages.data?.find((x) => x.id === it.id); if (pg) setPage(pg); setLb(null); }}>
+              <Check size={16} /> Choose this page
+            </button>
+          )}
+        />
+      )}
     </Sheet>
   );
 }

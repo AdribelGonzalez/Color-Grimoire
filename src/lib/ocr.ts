@@ -1,71 +1,59 @@
 'use client';
-// Read marker codes off a palette screenshot (e.g. a TikTok "markers I used" card) with on-device OCR.
-import type { StashEntry } from './data';
+// On-device text reading (Tesseract) for a cropped, straightened part of a screenshot.
+// Works well on clean printed text; handwriting is better served by "Read with Claude" or the keypad.
 
-export interface CodeHit { entry: StashEntry; text: string }
+let workerPromise: Promise<import('tesseract.js').Worker> | null = null;
 
-// OCR often swaps O↔0, I↔1, S↔5 inside codes; try the raw word, then a "digits" version of the number part.
-function variants(word: string): string[] {
-  const w = word.toUpperCase().replace(/[^A-Z0-9.]/g, '').replace(/\.$/, '');
-  if (!w) return [];
-  const out = new Set([w]);
-  const m = w.match(/^([A-Z]+?)([0-9OIlSZB.]+)$/i);
-  if (m) out.add(m[1] + m[2].replace(/O/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/Z/g, '2').replace(/B/g, '8'));
-  // a letter prefix read with a stray O at the start of the digits, e.g. "RO14" → "R014"
-  const n = w.match(/^([A-Z]{1,3})O(\d+)$/);
-  if (n) out.add(`${n[1]}0${n[2]}`);
-  return [...out];
+async function getWorker() {
+  if (!workerPromise) {
+    workerPromise = (async () => {
+      const { createWorker } = await import('tesseract.js');
+      const base = `${window.location.origin}/tesseract`;
+      return createWorker('eng', 1, { workerPath: `${base}/worker.min.js`, corePath: base, langPath: base });
+    })();
+  }
+  return workerPromise;
 }
 
-/** OCR sometimes adds one stray character (BG05 → "BGO05"). Try dropping one digit-part character; accept only a unique match. */
-function oneOff(word: string, byCode: Map<string, StashEntry>): StashEntry | undefined {
-  const m = word.toUpperCase().replace(/[^A-Z0-9.]/g, '').match(/^([A-Z]{1,4}?)([0-9OIS.]{2,6})$/);
-  if (!m) return undefined;
-  const digits = m[2].replace(/O/g, '0').replace(/I/g, '1').replace(/S/g, '5');
-  const hits = new Set<StashEntry>();
-  for (let i = 0; i < digits.length; i++) {
-    const e = byCode.get(m[1] + digits.slice(0, i) + digits.slice(i + 1));
-    if (e) hits.add(e);
+/** Enlarge, grayscale and stretch contrast so small/stylized text reads better. */
+export function prepareForOcr(src: HTMLCanvasElement): HTMLCanvasElement {
+  const scale = Math.min(4, Math.max(1, 1600 / src.width));
+  const c = document.createElement('canvas');
+  c.width = Math.round(src.width * scale);
+  c.height = Math.round(src.height * scale);
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, 0, 0, c.width, c.height);
+  const img = ctx.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  let lo = 255, hi = 0;
+  const lum = new Float32Array(d.length / 4);
+  for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+    const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    lum[p] = l;
+    if (l < lo) lo = l;
+    if (l > hi) hi = l;
   }
-  return hits.size === 1 ? [...hits][0] : undefined;
+  const range = Math.max(1, hi - lo);
+  for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+    const v = Math.round(((lum[p] - lo) / range) * 255);
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
 }
 
-export async function readCodes(image: Blob | string, candidates: StashEntry[], onProgress?: (p: number) => void) {
-  const { createWorker } = await import('tesseract.js');
-  const base = `${window.location.origin}/tesseract`;
-  const worker = await createWorker('eng', 1, {
-    workerPath: `${base}/worker.min.js`,
-    corePath: base,
-    langPath: base,
-    logger: (m: { status: string; progress: number }) => { if (m.status === 'recognizing text') onProgress?.(m.progress); },
-  });
-  try {
-    const { data } = await worker.recognize(image);
-    const byCode = new Map<string, StashEntry>();
-    // earlier entries win (the caller orders candidates by preferred set)
-    for (const e of candidates) {
-      for (const k of [e.code, e.altCode]) {
-        const key = k?.toUpperCase();
-        if (key && !byCode.has(key)) byCode.set(key, e);
-      }
-    }
-    const hits: CodeHit[] = [];
-    const seen = new Set<string>();
-    const unknown: string[] = [];
-    const words = (data.words ?? []) as { text: string; confidence: number }[];
-    for (const w of words) {
-      const text = w.text.trim();
-      let found: StashEntry | undefined;
-      for (const v of variants(text)) { found = byCode.get(v); if (found) break; }
-      if (!found) found = oneOff(text, byCode);
-      if (found) {
-        if (!seen.has(found.key)) { seen.add(found.key); hits.push({ entry: found, text }); }
-      } else if (/^[A-Z]{1,4}\d{1,4}$/i.test(text.replace(/[^A-Za-z0-9]/g, ''))) {
-        unknown.push(text);
-      }
-    }
-    return { hits, unknown: [...new Set(unknown)] };
-  } finally {
-    await worker.terminate();
+export async function readText(canvas: HTMLCanvasElement): Promise<string> {
+  const worker = await getWorker();
+  const prepared = prepareForOcr(canvas);
+  let best = '';
+  // a block of text, then sparse text: keep whichever finds more code-like words
+  for (const psm of ['6', '11']) {
+    await worker.setParameters({ tessedit_pageseg_mode: psm as never, tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789./,- ' });
+    const { data } = await worker.recognize(prepared);
+    const score = (t: string) => (t.match(/[A-Za-z]{1,4}\s?\d/g) ?? []).length;
+    if (score(data.text) > score(best)) best = data.text;
   }
+  // common OCR slips inside codes: letter O for zero after letters, "Yo40" → "Y040"
+  return best.replace(/\b([A-Za-z]{1,4})[oO](\d)/g, (_, p, d) => `${p}0${d}`);
 }

@@ -65,11 +65,11 @@ Open the link in **Safari** → **Share** → **Add to Home Screen**. On a lapto
 |---|---|
 | **Stash** | Every color you own, grouped by color family. Filter by family, medium, set, tag or "needs a swatch". Type a hex to find your closest marker, pen and pencil. Tap a flower → ✏️ to set **how it looks on your paper** (private), fix the **shared chart color**, tags and notes. |
 | **More → My sets** | Mark sets as Own / Incoming / Wishlist. **Add a set**, paste its codes, then use **Swatch card** to photograph your swatched card and tap each square to fill in colors. |
-| **Palettes** | Read marker codes off a shared palette screenshot (on-device OCR), tap colors with a magnifier, auto-extract the 5 main ones, pick from your supplies, or use the color-theory **Generator** (harmony + vibe + locked colors). Colors snap to your chosen sets (Honolulu/Oahu by default). Add a reference image and source link. |
+| **Palettes** | **Type codes** on a keyboard-free keypad (prefix buttons + 0–9, live flower suggestions, new *or* old codes, `E44/E160` pairs), search by color name, paste a list, **read an area** of a screenshot (crop + straighten), or **Read with Claude** (optional, needs `ANTHROPIC_API_KEY` in Vercel). Also tap colors, auto-extract, pick supplies, or the color-theory Generator. Reference image + source link. |
 | **Planner** | Plan from a book page or a photo; quick-add a book, palette or paper. **Fill** taps paint the white area (bounded by the lines) with the marker color, or drop plain pins; drag to move, hide pins/colors to see the art. **Share** a page with your friend (they see it under *Shared with me* and can copy it), and **Print** it with optional pins + legend. |
 | **Paper** | Your papers and test notes, a paper simulator (white / cream / toothy + your own papers) with split compare, and real photo tests. |
-| **Books** | Covers, physical / scanned / digital, and each book's **pages**: import them from the PDF (rendered on your device) or from photos, then Plan or Print any page. Drive links and pages are private. |
-| **More** | Day/Night/Match-device theme (syncs across devices), **backup download** (full JSON + stash CSV), shared edit history with **Undo**, password, sign out. |
+| **Books** | Covers, physical / scanned / digital, and each book's **pages**: import them from the PDF (rendered on your device) or from photos, then Plan or Print any page. Drive links and pages are private. Tap a page to see it full screen (swipe between pages). PDFs are never uploaded: only the page images. |
+| **More** | Storage meter (of the 1 GB free plan), Day/Night/Match-device theme (syncs across devices), **backup download** (full JSON + stash CSV), shared edit history with **Undo**, password, sign out. |
 
 ### Sharing rules
 * **Shared by everyone:** sets, colors, papers, book titles. Anyone can add or edit; every edit is saved in history and can be undone from **More**.

@@ -3,14 +3,16 @@
 // right = name, tags, the palette itself, reference image and source. Two columns in landscape.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Check, Dices, ImagePlus, Link2, Lock, LockOpen, ScanText, Search, Trash2, Wand2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Crop, Dices, Hand, ImagePlus, Keyboard, Link2, Lock, LockOpen, Search, Sparkles, Trash2, Wand2, X } from 'lucide-react';
 import { FAMILIES, isHex } from '@/lib/color';
 import { loadStash, sortEntries, type StashEntry } from '@/lib/data';
 import { compressImage, dominantColors } from '@/lib/image';
 import { savePalette, type DraftColor, type Palette } from '@/lib/palettes';
 import { generatePalette, HARMONIES, VIBES, type Harmony, type Vibe } from '@/lib/harmony';
 import { indexEntries, nearest } from '@/lib/match';
-import { readCodes } from '@/lib/ocr';
+import { buildCodeIndex, resolveCode, resolveName, type CodeHit } from '@/lib/codes';
+import { CodePad } from './CodePad';
+import { CropReader } from './CropReader';
 import { SetChooser, setKey, useMatchSets } from './SetChooser';
 import { removeImage, signedUrl, uploadImage } from '@/lib/supabase';
 import { ColorEditor } from './ColorEditor';
@@ -20,7 +22,8 @@ import { MediumIcon } from './MediumIcon';
 import { TagInput, useAsync, useToast } from './ui';
 
 const PALETTE_TAGS = ['cozy', 'autumn', 'spooky', 'spring', 'pastel', 'kitchen', 'cafe', 'botanical', 'winter', 'retro'];
-type Mode = 'shot' | 'stash' | 'gen' | 'pick';
+type Mode = 'shot' | 'codes' | 'stash' | 'gen' | 'pick';
+type ShotTool = 'tap' | 'crop' | 'codes';
 
 export function PaletteEditor({ initial, startMode = 'shot' }: { initial?: Palette | null; startMode?: Mode }) {
   const router = useRouter();
@@ -46,8 +49,15 @@ export function PaletteEditor({ initial, startMode = 'shot' }: { initial?: Palet
   const pixels = useRef<ImageData | null>(null);
   const sets = useMatchSets(stash.data?.entries);
   const [snap, setSnap] = useState(true);
-  const [ocr, setOcr] = useState<{ busy: boolean; progress: number; unknown: string[] } | null>(null);
+  const [shotTool, setShotTool] = useState<ShotTool>('codes');
+  const [ai, setAi] = useState<{ busy: boolean; unknown: string[]; setup?: boolean; error?: string } | null>(null);
   const snapIndex = useMemo(() => indexEntries((stash.data?.entries ?? []).filter(sets.filter)), [stash.data, sets.filter]);
+  // codes resolve within the chosen sets, preferred set first (old codes differ between Honolulu and Oahu)
+  const codeIdx = useMemo(() => {
+    const order = (e: StashEntry) => { const i = sets.chosen.indexOf(setKey(e)); return i < 0 ? 999 : i; };
+    return buildCodeIndex((stash.data?.entries ?? []).filter(sets.filter).sort((a, b) => order(a) - order(b)));
+  }, [stash.data, sets.chosen, sets.filter]);
+  const addHit = (h: CodeHit) => add({ hex: h.entry.hex!, label: h.entry.code || h.entry.name, source_key: h.entry.key });
 
   /** A color from a screenshot or the generator: snapped to the closest marker in the chosen sets, or kept as hex. */
   const toDraft = (hex: string): DraftColor => {
@@ -59,21 +69,27 @@ export function PaletteEditor({ initial, startMode = 'shot' }: { initial?: Palet
   };
   const addSampled = (hex: string) => add(toDraft(hex));
 
-  async function readMarkerCodes() {
+  async function readWithClaude() {
     if (!shotFile) return;
-    const entries = stash.data?.entries ?? [];
-    // candidates: chosen sets first (so a shared code resolves to the set you picked), then everything else
-    const order = (e: StashEntry) => { const i = sets.chosen.indexOf(setKey(e)); return i < 0 ? 999 : i; };
-    const candidates = entries.filter((e) => isHex(e.hex)).sort((a, b) => order(a) - order(b));
-    setOcr({ busy: true, progress: 0, unknown: [] });
+    setAi({ busy: true, unknown: [] });
     try {
-      const { hits, unknown } = await readCodes(shotFile, candidates, (p) => setOcr((o) => (o ? { ...o, progress: p } : o)));
-      hits.forEach((h) => add({ hex: h.entry.hex!, label: h.entry.code || h.entry.name, source_key: h.entry.key }));
-      setOcr({ busy: false, progress: 1, unknown });
-      toast(hits.length ? `Found ${hits.length} marker code${hits.length > 1 ? 's' : ''}` : 'No marker codes found. Try tapping the colors instead');
+      const blob = await compressImage(shotFile, 1600, 0.85);
+      const image = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.onerror = rej; r.readAsDataURL(blob); });
+      const resp = await fetch('/api/read-codes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image }) });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.status === 501) return setAi({ busy: false, unknown: [], setup: true });
+      if (!resp.ok) return setAi({ busy: false, unknown: [], error: data.error ?? 'Could not read the image' });
+      const items = (data.items ?? []) as { code: string; paired_code: string | null; name: string | null }[];
+      const unknown: string[] = [];
+      let n = 0;
+      for (const it of items) {
+        const hit = (it.code && resolveCode(codeIdx, it.code)) || (it.paired_code && resolveCode(codeIdx, it.paired_code)) || (it.name && resolveName(codeIdx, it.name)) || null;
+        if (hit) { addHit(hit); n++; } else unknown.push([it.code, it.paired_code, it.name].filter(Boolean).join(' / '));
+      }
+      setAi({ busy: false, unknown });
+      toast(n ? `Claude found ${n} marker${n > 1 ? 's' : ''}` : 'Claude found no codes from the chosen sets');
     } catch (e) {
-      setOcr(null);
-      toast(e instanceof Error ? e.message : 'Could not read the image');
+      setAi({ busy: false, unknown: [], error: e instanceof Error ? e.message : 'Could not read the image' });
     }
   }
 
@@ -122,16 +138,20 @@ export function PaletteEditor({ initial, startMode = 'shot' }: { initial?: Palet
       <section className="card grid min-w-0 gap-3">
         <div className="flex flex-wrap gap-2">
           <button className="mode" aria-pressed={mode === 'shot'} onClick={() => setMode('shot')}>Screenshot</button>
+          <button className="mode" aria-pressed={mode === 'codes'} onClick={() => setMode('codes')}>Type codes</button>
           <button className="mode" aria-pressed={mode === 'stash'} onClick={() => setMode('stash')}>My supplies</button>
           <button className="mode" aria-pressed={mode === 'gen'} onClick={() => setMode('gen')}>Generator</button>
           <button className="mode" aria-pressed={mode === 'pick'} onClick={() => setMode('pick')}>Color picker</button>
         </div>
 
+        {(mode === 'shot' || mode === 'codes') && (
+          <SetChooser sets={sets.sets} chosen={sets.chosen} onChange={sets.setChosen} label="Codes come from" />
+        )}
+
+        {mode === 'codes' && <CodePad idx={codeIdx} onAdd={addHit} addedKeys={new Set(colors.map((c) => c.source_key).filter(Boolean) as string[])} />}
+
         {mode === 'shot' && (
           <>
-            <p className="sub">Read the marker codes printed on a shared palette, tap colors, or auto-find the 5 main ones. The screenshot isn&apos;t saved unless you use it as the reference image.</p>
-            <SetChooser sets={sets.sets} chosen={sets.chosen} onChange={sets.setChosen} label="Codes and colors come from" />
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} /> Turn tapped colors into the closest marker (off = keep exact hex)</label>
             <div className="flex flex-wrap gap-2">
               <label className="btn primary">
                 <ImagePlus size={18} /> {shotSrc ? 'Different screenshot' : 'Choose screenshot'}
@@ -140,25 +160,49 @@ export function PaletteEditor({ initial, startMode = 'shot' }: { initial?: Palet
                   if (!f) return;
                   setShotFile(f);
                   setShotSrc(URL.createObjectURL(f));
+                  setAi(null);
                 }} />
               </label>
               {shotSrc && (
-                <button className="btn" disabled={ocr?.busy} onClick={readMarkerCodes}><ScanText size={18} /> {ocr?.busy ? `Reading… ${Math.round(ocr.progress * 100)}%` : 'Read marker codes'}</button>
-              )}
-              {shotSrc && (
-                <button className="btn" onClick={() => {
-                  if (!pixels.current) return toast('Image still loading');
-                  dominantColors(pixels.current.data, 5).forEach(addSampled);
-                }}><Wand2 size={18} /> Auto-extract 5</button>
+                <button className="btn" disabled={ai?.busy} onClick={readWithClaude}><Sparkles size={18} /> {ai?.busy ? 'Claude is reading…' : 'Read with Claude'}</button>
               )}
               {shotFile && shotFile !== refFile && (
                 <button className="btn small" onClick={() => { setRefFile(shotFile); toast('Set as reference image'); }}>Use as reference image</button>
               )}
             </div>
-            {ocr && !ocr.busy && ocr.unknown.length > 0 && (
-              <p className="note text-sm">Text that looked like codes but isn&apos;t in the chosen sets: {ocr.unknown.slice(0, 12).join(', ')}. Pick another set above and read again, or add those by hand.</p>
+            {ai?.setup && (
+              <p className="note text-sm">“Read with Claude” needs an Anthropic API key. Add <code>ANTHROPIC_API_KEY</code> in Vercel → Settings → Environment Variables, then redeploy. Meanwhile, type the codes below.</p>
             )}
-            {shotSrc && <ImageSampler src={shotSrc} maxHeight="60dvh" onSample={addSampled} onReady={(d) => (pixels.current = d)} />}
+            {ai?.error && <p className="note text-sm" style={{ borderColor: 'var(--warn)' }}>{ai.error}</p>}
+            {ai && !ai.busy && ai.unknown.length > 0 && (
+              <p className="note text-sm">Read but not in the chosen sets: {ai.unknown.join(', ')}. Pick another set above, or type them below.</p>
+            )}
+            {shotSrc && (
+              <>
+                <div className="flex flex-wrap gap-1.5">
+                  <button className="filter" aria-pressed={shotTool === 'codes'} onClick={() => setShotTool('codes')}><Keyboard size={13} className="mr-1 inline" />Type what I see</button>
+                  <button className="filter" aria-pressed={shotTool === 'tap'} onClick={() => setShotTool('tap')}><Hand size={13} className="mr-1 inline" />Tap colors</button>
+                  <button className="filter" aria-pressed={shotTool === 'crop'} onClick={() => setShotTool('crop')}><Crop size={13} className="mr-1 inline" />Read an area</button>
+                </div>
+                {shotTool === 'crop' ? (
+                  <CropReader src={shotSrc} idx={codeIdx} mode="auto" onAdd={addHit} />
+                ) : (
+                  <>
+                    {shotTool === 'tap' && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} /> Use my closest marker (off = exact hex)</label>
+                        <button className="btn small" onClick={() => {
+                          if (!pixels.current) return toast('Image still loading');
+                          dominantColors(pixels.current.data, 5).forEach(addSampled);
+                        }}><Wand2 size={15} /> Auto-extract 5</button>
+                      </div>
+                    )}
+                    <ImageSampler src={shotSrc} maxHeight={shotTool === 'codes' ? '42dvh' : '60dvh'} onSample={shotTool === 'tap' ? addSampled : () => toast('Switch to “Tap colors” to sample')} onReady={(d) => (pixels.current = d)} />
+                    {shotTool === 'codes' && <CodePad idx={codeIdx} onAdd={addHit} addedKeys={new Set(colors.map((c) => c.source_key).filter(Boolean) as string[])} />}
+                  </>
+                )}
+              </>
+            )}
           </>
         )}
 

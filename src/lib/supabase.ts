@@ -76,3 +76,28 @@ export async function downloadImage(path: string): Promise<Blob> {
   if (error || !data) throw new Error(error?.message ?? 'Download failed');
   return data;
 }
+
+/** How much storage my files use (walks my folder up to 3 levels deep). */
+export async function storageUsage(): Promise<{ total: number; byFolder: Record<string, number>; files: number }> {
+  const uid = await currentUserId();
+  const byFolder: Record<string, number> = {};
+  let total = 0, files = 0;
+  async function walk(prefix: string, top: string, depth: number) {
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await supabase().storage.from(BUCKET).list(prefix, { limit: 1000, offset });
+      if (error || !data) return;
+      for (const o of data) {
+        const size = (o.metadata as { size?: number } | null)?.size;
+        if (o.id && typeof size === 'number') {
+          total += size; files++;
+          byFolder[top] = (byFolder[top] ?? 0) + size;
+        } else if (!o.id && depth < 3) {
+          await walk(`${prefix}/${o.name}`, top || o.name, depth + 1);
+        }
+      }
+      if (data.length < 1000) return;
+    }
+  }
+  await walk(uid, '', 0);
+  return { total, byFolder, files };
+}
