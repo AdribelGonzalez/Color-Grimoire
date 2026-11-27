@@ -4,358 +4,675 @@
 -- Updates existing Coco Wyo books (keeps covers and paper notes) and adds the rest.
 -- Sources: cocowyo.com and penguinrandomhouse.com, 2026-11-27.
 -- =====================================================================
-begin;
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217232628', isbn),
-      pub_date = coalesce('2026-09-01'::date, pub_date), year = coalesce(2026, year), page_count = coalesce(null, page_count),
-      description = 'Get ready for bounds of cozy coloring fun with four Coco Wyo coloring books now in a wonderful boxed set for the first time ever! This set makes a perfect...', editions = 'Penguin Random House boxed set, 2026-09-01, ISBN 9798217232628, 384 pp.', source_url = 'https://www.penguinrandomhouse.com/books/824749/coco-wyos-cozy-boxed-set-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Coco Wyo''s Cozy Boxed Set');
+with data as (
+  select * from jsonb_to_recordset($cw$[
+ {
+  "title": "Coco Wyo's Cozy Boxed Set",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217232628",
+  "pub_date": "2026-09-01",
+  "year": 2026,
+  "page_count": null,
+  "description": "Get ready for bounds of cozy coloring fun with four Coco Wyo coloring books now in a wonderful boxed set for the first time ever! This set makes a perfect...",
+  "editions": "Penguin Random House boxed set, 2026-09-01, ISBN 9798217232628, 384 pp.",
+  "source_url": "https://www.penguinrandomhouse.com/books/824749/coco-wyos-cozy-boxed-set-by-coco-wyo/"
+ },
+ {
+  "title": "Comfy Corner",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217229260",
+  "pub_date": "2026-04-07",
+  "year": 2026,
+  "page_count": null,
+  "description": "Welcome to Comfy Corner – quiet spaces of calm, creativity and comfort. Curl up with 45 peaceful scenes – a little messy but full of charm – where you can unwind and feel right at home. Colour your way to comfy, one mindful shade at a time.",
+  "editions": "Penguin Random House paperback, 2026-04-07, ISBN 9798217229260, 96 pp.",
+  "source_url": "https://www.penguinrandomhouse.com/books/818366/comfy-corner-by-coco-wyo/"
+ },
+ {
+  "title": "Comfy Days",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 40,
+  "description": "This book features super cute animal buddies enjoying their daily activities, sprinkled with cozy Winter, Christmas and Autumn vibes! Each page uncovers little stories just for you, making every coloring moment both relaxing and fun! Get cozy and grab your colors to create some amazing and fun masterpieces!",
+  "editions": "Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound, 8.5x8.5 in, 40 pages · 6-page digital sample (cocowyo.com)",
+  "source_url": "https://cocowyo.com/products/comfy-days-coloring-book"
+ },
+ {
+  "title": "Comfy Patterns",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 52,
+  "description": "The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 52 pages",
+  "source_url": "https://cocowyo.com/products/comfy-patterns-coloring-book"
+ },
+ {
+  "title": "Comfy Patterns (Mini)",
+  "series": "Mini books",
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 45,
+  "description": "Enjoy quiet, creative moments anywhere with the Coco Wyo Comfy Patterns Mini Coloring Book. This pocket-sized coloring book features cozy pattern-inspired pages in a compact format that is easy to bring on the go.",
+  "editions": "Mini book 3 × 3.5 in (TikTok Shop US)",
+  "source_url": "https://cocowyo.com/products/comfy-patterns-mini-coloring-book"
+ },
+ {
+  "title": "Cozy & Cute",
+  "series": "Bold & Easy",
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 52,
+  "description": "This collection of 52 bold and easy coloring pages captures the warmth and coziness of both autumn and the Christmas holiday, featuring elements perfect for the season. Each page is designed to help you relax and find joy in coloring, making it a truly delightful experience. The bold lines ensure a smooth coloring process without worrying about smudging, allowing you to fully embrace the calming and festive spirit.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 52 pages",
+  "source_url": "https://cocowyo.com/products/cozy-cute-coloring-book"
+ },
+ {
+  "title": "Cozy Cafe",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217229284",
+  "pub_date": "2026-10-06",
+  "year": 2026,
+  "page_count": null,
+  "description": "Welcome to your newest cozy spot! Settle in to a coloring experience filled with good vibes by the beloved coloring book sensation, Coco Wyo! Go ahead, order your favorite drink and grab your colors! These cozy cafe pages have so many soothing scenes to color. Step inside an adorable bunny cafe, a peaceful tree house, or a relaxing book nook. A brand new coloring experience awaits!",
+  "editions": "Penguin Random House paperback, 2026-10-06, ISBN 9798217229284, 96 pp.",
+  "source_url": "https://www.penguinrandomhouse.com/books/818368/cozy-cafe-by-coco-wyo/"
+ },
+ {
+  "title": "Cozy Capybara",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217229277",
+  "pub_date": "2026-08-11",
+  "year": 2026,
+  "page_count": null,
+  "description": "Cuddle up with your very own capybara friend in this brand new coloring book from the bestselling Coco Wyo! Imagine a world filled with capybaras! In this cozy coloring book, there is a capybara on every page just waiting for your creative spark. So grab your colors and get ready to soothe your soul and light your imagination with your new capybara friends!",
+  "editions": "Penguin Random House paperback, 2026-08-11, ISBN 9798217229277, 96 pp.",
+  "source_url": "https://www.penguinrandomhouse.com/books/818367/cozy-capybara-by-coco-wyo/"
+ },
+ {
+  "title": "Cozy Christmas",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217116843",
+  "pub_date": "2024-12-03",
+  "year": 2024,
+  "page_count": null,
+  "description": "Wrap yourself in the magic of Christmas with your colouring pens and cosiest blanket, as you explore the brand-new Cozy Christmas Colouring Book, a special collaboration between Coco Wyo and Penguin Random House. It’s the perfect gift for anyone looking to unwind and enjoy a little holiday cheer.",
+  "editions": "Penguin Random House paperback, 2024-12-03, ISBN 9798217116843, 96 pp.",
+  "source_url": "https://www.penguinrandomhouse.com/books/788443/cozy-christmas-by-coco-wyo/"
+ },
+ {
+  "title": "Cozy Corner",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217116867",
+  "pub_date": "2025-03-18",
+  "year": 2025,
+  "page_count": null,
+  "description": "Settle in to your very own cozy corner with these brand new coloring pages! This follow-up to Coco Wyo's beloved Little Corner promises a new colorful delight at every turn! A delightful reading alcove, a heartwarming bakery, a well-loved kitchen, and more awaits you in this brand new coloring book! Relaxation can be found in every nook and cranny for your next coloring session with these cute and simple pages!",
+  "editions": "Penguin Random House paperback, 2025-03-18, ISBN 9798217116867, 96 pp. · Spiral-bound, 45 pages",
+  "source_url": "https://www.penguinrandomhouse.com/books/788445/cozy-corner-by-coco-wyo/"
+ },
+ {
+  "title": "Cozy Corners Collection",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217233052",
+  "pub_date": "2026-07-28",
+  "year": 2026,
+  "page_count": null,
+  "description": "Double the cozy fun with two Coco Wyo coloring books in one! This collection makes a perfect gift for coloring lovers of all ages and fans of Coco Wyo's...",
+  "editions": "Penguin Random House paperback, 2026-07-28, ISBN 9798217233052, 192 pp.",
+  "source_url": "https://www.penguinrandomhouse.com/books/825645/cozy-corners-collection-by-coco-wyo/"
+ },
+ {
+  "title": "Cozy Countdown",
+  "series": null,
+  "publisher": null,
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": null,
+  "description": "An Advent Coloring Book Bundle 24 days of cozy Coco Wyo coloring fun awaits! This oversized advent calendar contains irresistible mini coloring books to make the coziest Christmas countdown ever. A gorgeous gift for coloring fans of all ages! Color a book a day with this giftable advent calendar from the beloved Coco Wyo! This beautifully packaged countdown calendar will fill every single day with joy and relaxation.",
+  "editions": "Advent calendar: 24 mini coloring books",
+  "source_url": "https://cocowyo.com/products/cozy-countdown-an-advent-coloring-book-bundle"
+ },
+ {
+  "title": "Cozy Cuties",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217116850",
+  "pub_date": "2025-02-04",
+  "year": 2025,
+  "page_count": null,
+  "description": "Snuggle up with a world of cozy cuties in these relaxing coloring pages! The sun is shining and flowers bloom as you grab your markers for your next soothing coloring session with these adorable cuties. Welcome in the season of color with a brand new coloring book filled with budding gardens, baby animals, and sunny sky!",
+  "editions": "Penguin Random House paperback, 2025-02-04, ISBN 9798217116850, 96 pp.",
+  "source_url": "https://www.penguinrandomhouse.com/books/788444/cozy-cuties-by-coco-wyo/"
+ },
+ {
+  "title": "Cozy Days",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217229253",
+  "pub_date": "2025-11-18",
+  "year": 2025,
+  "page_count": null,
+  "description": "Color your way through your very own cozy day in the wonderfully adorable pages of this brand new coloring book from the bestselling Coco Wyo! Come spend a fun day at the beach! Or have a relaxing movie night with friends! Maybe visit a charming bakery! All of these wonderful day trips and more are waiting for you in this new collection of soothing coloring pages from Coco Wyo.",
+  "editions": "Penguin Random House paperback, 2025-11-18, ISBN 9798217229253, 96 pp.",
+  "source_url": "https://www.penguinrandomhouse.com/books/818365/cozy-days-by-coco-wyo/"
+ },
+ {
+  "title": "Cozy Friends",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217232772",
+  "pub_date": "2026-01-13",
+  "year": 2026,
+  "page_count": 40,
+  "description": "Get creative and cozy with COCO WYO, the coloring books everyone is talking about! Join a cozy group of animal friends on their simple adventures in this joyful new edition of their beloved Cozy Friends! New friends are waiting on every page in this comforting and uplifting coloring book from Coco Wyo.",
+  "editions": "Penguin Random House paperback, 2026-01-13, ISBN 9798217232772, 96 pp. · Self-published paperback, 8.5x8.5 in, 40 pages · 6-page digital sample (cocowyo.com) · (also a self-published original edition)",
+  "source_url": "https://www.penguinrandomhouse.com/books/824610/cozy-friends-by-coco-wyo/"
+ },
+ {
+  "title": "Cozy Planner",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217449613",
+  "pub_date": "2026-11-03",
+  "year": 2026,
+  "page_count": null,
+  "description": "Plan your days and fill your life with color! This cozy coloring planner is filled with undated monthly and weekly spreads, including fun elements to color on every page! Be ready for every day with Coco Wyo at your side! This beautiful and thoughtful undated planner lets you plan out your months and weeks with a fun coloring twist!",
+  "editions": "Penguin Random House paperback, 2026-11-03, ISBN 9798217449613, 204 pp.",
+  "source_url": "https://www.penguinrandomhouse.com/books/843378/cozy-planner-by-coco-wyo/"
+ },
+ {
+  "title": "Cozy Season",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217229291",
+  "pub_date": "2026-09-08",
+  "year": 2026,
+  "page_count": null,
+  "description": "'Tis the season... for cozy coloring! Grab a comfy blanket, a mug of cocoa, and settle in for a season of color with Coco Wyo! Make your season a little more cozy with Coco Wyo! Every page in this new coloring book has a delightful scene to bring to life. A snuggly pup in front of a fire, ice fishing with a bundled-up bear, a warm cafe with a yummy treat...",
+  "editions": "Penguin Random House paperback, 2026-09-08, ISBN 9798217229291, 96 pp.",
+  "source_url": "https://www.penguinrandomhouse.com/books/818369/cozy-season-by-coco-wyo/"
+ },
+ {
+  "title": "Cozy Spaces",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 50,
+  "description": "Looking for a bit of peace in your day? Step into 50 designs featuring the calming embrace of familiar, cozy spots with chill-vibed cute animals Cozy Spaces Coloring Book. Pick up your coloring tools and relax in a comfy bedroom scene, or get creative in a warm cafe atmosphere. Let the soft aroma of a flower shop calm you, or add a splash of color to a cute kitchen nook.",
+  "editions": "Self-published paperback, 50 pages",
+  "source_url": "https://cocowyo.com/products/cozy-spaces-coloring-book"
+ },
+ {
+  "title": "Cozy Vibes",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217229246",
+  "pub_date": "2025-10-07",
+  "year": 2025,
+  "page_count": null,
+  "description": "Brighten your day with this brand new coloring book filled with motivational quotes and adorable animals from the bestselling Coco Wyo! This delightful coloring book is filled with inspirational and uplifting quotes to color.",
+  "editions": "Penguin Random House paperback, 2025-10-07, ISBN 9798217229246, 96 pp.",
+  "source_url": "https://www.penguinrandomhouse.com/books/818364/cozy-vibes-by-coco-wyo/"
+ },
+ {
+  "title": "Creepy Cutie",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 50,
+  "description": "Discover 50 unique illustrations in the Creepy Cutie Coloring Book, blending gothic creepiness with kawaii-inspired style. Each page showcases a different adorable yet spooky creature, a character's house, or a bizarre food item, inviting you to unleash your creativity and immerse yourself in a world where cute meets creepy.",
+  "editions": "Self-published paperback, 50 pages",
+  "source_url": "https://cocowyo.com/products/creepy-cutie-coloring-book"
+ },
+ {
+  "title": "Cute & Groovy",
+  "series": "Bold & Easy",
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 52,
+  "description": "These are 52 big, bold, and easy coloring pages offer tons of fun and include cute and vintage groovy things The picture is very bold, making the coloring process enjoyable without having to worry about smudging.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 52 pages",
+  "source_url": "https://cocowyo.com/products/cute-groovy-coloring-book"
+ },
+ {
+  "title": "Fairy Beauties",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 41,
+  "description": "These fantastic coloring pages feature beautiful fairies in their magical realm. Let's bring them to life with vibrant colors. The images are clear and moderately detailed, making the coloring process both enjoyable and relaxing.",
+  "editions": "Self-published paperback, 8.5x11 in, 41 pages",
+  "source_url": "https://cocowyo.com/products/fairy-beauties-coloring-book"
+ },
+ {
+  "title": "Fashion Vibes",
+  "series": "Bold & Easy",
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 52,
+  "description": "These 52 big, bold, and easy coloring pages include beautiful and cute clothing and accessories. Help yourself relax while coloring these trendy and groovy items. Add your own creativity to make it fashionable! The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)",
+  "source_url": "https://cocowyo.com/products/fashion-vibes-coloring-book"
+ },
+ {
+  "title": "Food & Drink (Mini)",
+  "series": "Mini books",
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 45,
+  "description": "Bring a little creativity with you anywhere. The Coco Wyo Food & Drink Mini Coloring Book is a compact, travel-friendly coloring book filled with fun food and drink themed pages that are easy to enjoy at home or on the go.",
+  "editions": "Mini book 3 × 3.5 in (TikTok Shop US)",
+  "source_url": "https://cocowyo.com/products/food-and-drink-mini-coloring-book"
+ },
+ {
+  "title": "Food Drink & Sweets",
+  "series": "Bold & Easy",
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 52,
+  "description": "These 52 big, bold, and easy coloring pages offer tons of fun and include a variety of delicious foods, snacks, drinks, and sweet treats like avocado toast, pizza, popcorn, milkshakes, fruits veggies, and more!",
+  "editions": "Self-published paperback, 8.5x8.5 in, 52 pages",
+  "source_url": "https://cocowyo.com/products/food-drink-sweets-coloring-book"
+ },
+ {
+  "title": "Girl Moments",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217232765",
+  "pub_date": "2026-01-13",
+  "year": 2026,
+  "page_count": 40,
+  "description": "Celebrate your favorite girl, and the gentle joys of life, in this new edition of Coco Wyo's beloved coloring book, Girl Moments! Perfect for Galentine's Day and everyday! Whether you are snuggling up with a cup of hot chocolate or settling into a cozy reading nook, this girl-powered coloring book from Coco Wyo invites you to take a moment and appreciate the simple beauties of every day.",
+  "editions": "Penguin Random House paperback, 2026-01-13, ISBN 9798217232765, 96 pp. · Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound, 45 pages · (also a self-published original edition)",
+  "source_url": "https://www.penguinrandomhouse.com/books/824609/girl-moments-by-coco-wyo/"
+ },
+ {
+  "title": "Girl Moments Vol. 2",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 40,
+  "description": "Girl Moments Vol. 2 is a gentle celebration of everyday life, the kind of moments that don’t need to be loud to be meaningful. From journaling in cozy corners, feeding bunnies, to sharing quiet time with a friend, this coloring book invites you to pause, breathe, and color your way through the little things that matter most.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound · 6-page digital sample (cocowyo.com)",
+  "source_url": "https://cocowyo.com/products/girl-moments-coloring-book-vol-2"
+ },
+ {
+  "title": "Girl Moments Vol. 3",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": null,
+  "description": "Step into a world of nostalgia with Girl Moments Vol. 3, where cozy memories, iconic Y2K items, and heartwarming hobbies come together in 40 new hand-drawn coloring pages. Relive the charm of simpler days as you color scenes filled with flip phones, favorite CDs, cozy bedrooms, and all the little moments that make life feel warm.",
+  "editions": "Self-published paperback · 6-page digital sample (cocowyo.com)",
+  "source_url": "https://cocowyo.com/products/girl-moments-coloring-book-vol-3"
+ },
+ {
+  "title": "Glow Cosmetics",
+  "series": "Bold & Easy",
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 52,
+  "description": "These 52 big, bold, and easy coloring pages include beautiful and interesting cosmetic items, skincare, and makeup products. Help yourself relax while coloring these trendy and fascinating items. Add your own creativity to make it glow! The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)",
+  "source_url": "https://cocowyo.com/products/glow-cosmetics-coloring-book"
+ },
+ {
+  "title": "How to Draw Patterns",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": null,
+  "description": "Easy and Fun Step-by-Step Guide for Unique Creations How comforting it can be to sit down with a coloring page and express yourself through color. That quiet time to create, explore, and just be is something we all need now and then. We hope How to Draw Patterns, a colorful step-by-step guide, becomes a fun and friendly companion on your creative journey.",
+  "editions": "Self-published paperback, 8.5x11 in",
+  "source_url": "https://cocowyo.com/products/how-to-draw-patterns"
+ },
+ {
+  "title": "Hygge Place",
+  "series": "Bold & Easy",
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 52,
+  "description": "These 52 bold and easy coloring pages feature cozy little corners, helping you easily color and express your unique creativity in a comfortable way. Allow yourself to relax and immerse in a warm and pleasant atmosphere, even on a busy day. The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)",
+  "source_url": "https://cocowyo.com/products/hygge-place-coloring-book"
+ },
+ {
+  "title": "Into Gardens",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 52,
+  "description": "Into Gardens Coloring Book, featuring 52 pages of adorable creatures nestled in a peaceful little garden. Perfect for relaxing! Immerse yourself in gentle, calming vibes and embrace the simple joys that brighten each day.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 52 pages",
+  "source_url": "https://cocowyo.com/products/into-gardens-coloring-book"
+ },
+ {
+  "title": "Lala Friends",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 40,
+  "description": "Lala Friends: A Dreamy Coloring Companion Welcome to the soft and whimsical world of Lala Friends, where gentle characters and calming scenes invite you to color, unwind, and enjoy a little pause that’s truly yours. Thoughtfully created for both teens and adults, this book offers a cozy, comforting way to reconnect with yourself.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 40 pages",
+  "source_url": "https://cocowyo.com/products/lala-friends-coloring-book"
+ },
+ {
+  "title": "Little Corner",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 40,
+  "description": "If you enjoy decorating your own cozy room, this Little Corner Coloring Book is for you.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound · 6-page digital sample (cocowyo.com)",
+  "source_url": "https://cocowyo.com/products/little-corner-coloring-book"
+ },
+ {
+  "title": "Little Cuddles",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 40,
+  "description": "Coloring Book for Adults and Teens Featuring Cute Animal Friends for Relaxation Meet a lovable group of animal friends who turn ordinary days into little adventures. From blowing bubbles out the window to splashing in the rain, making dinner, or building backyard rockets, each page invites you to slow down and enjoy the gentle joy in everyday life.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound, 8.5x8.5 in, 40 pages",
+  "source_url": "https://cocowyo.com/products/little-cuddles-coloring-book"
+ },
+ {
+  "title": "Little Spooky",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 40,
+  "description": "Discover 40 unique illustrations in the Little Spooky Coloring Book, the warm and cozy home of adorable Little Boos and beloved cameos. Their world is simple and peaceful, no matter how spooky they may seem. Isn’t that what we all need? A calm place, even when the world outside feels chaotic.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 40 pages",
+  "source_url": "https://cocowyo.com/products/little-spooky-coloring-book"
+ },
+ {
+  "title": "Ocean Scene",
+  "series": "Bold & Easy",
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 52,
+  "description": "These 52 bold and easy coloring pages feature beautiful scenes from the diverse world of the ocean. You can color them with your own unique creativity in a comfortable way. Allow yourself to relax and immerse in undersea life, even on a busy day. The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)",
+  "source_url": "https://cocowyo.com/products/ocean-scene-coloring-book"
+ },
+ {
+  "title": "Otterly Cute!",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217456246",
+  "pub_date": "2027-01-05",
+  "year": 2027,
+  "page_count": null,
+  "description": "Cute otter friends are welcoming you to this brand new coloring book from the bestselling Coco Wyo! Grab your markers and get ready for an otterly wonderful...",
+  "editions": "Penguin Random House paperback, 2027-01-05, ISBN 9798217456246, 96 pp.",
+  "source_url": "https://www.penguinrandomhouse.com/books/859726/otterly-cute-by-coco-wyo/"
+ },
+ {
+  "title": "Pocket World",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 40,
+  "description": "This Pocket World coloring book will evoke cherished memories and bring you into cute miniature worlds! Within these pages, discover adorable rooms adorned with micro furniture, charming fairy gardens featuring delicate flowers and mushrooms, and fantasy lands enclosed in mini boxes. Reconnect with the childlike wonder of tiny boxes and miniature worlds through these delightful coloring pages!",
+  "editions": "Self-published paperback, 40 pages",
+  "source_url": "https://cocowyo.com/products/pocket-world-coloring-book"
+ },
+ {
+  "title": "Relaxing Corner",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 40,
+  "description": "Are you looking for a little slice of tranquility in your day? Immerse yourself in the peace of familiar little spaces that evoke a sense of calm and relaxation with the Relaxing Corner Coloring Book. Grab your coloring pencils and unwind in a snug bedroom, or brew up some creativity in a cheerful café. Let the delicate fragrance of a flower shop soothe your senses, or bake up some color in a charming kitchen corner.",
+  "editions": "Self-published paperback, 40 pages",
+  "source_url": "https://cocowyo.com/products/relaxing-corner-coloring-book"
+ },
+ {
+  "title": "Self-Care",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 52,
+  "description": "Loving yourself doesn’t always mean big changes or long routines. Sometimes, it’s just giving yourself a few quiet minutes to slow down, color something cute, and remember that you matter. Self-care is a little coloring book designed for girls and women who want to recharge without pressure. Each page is filled with simple, cozy illustrations, easy to color, relaxing to look at, and comforting to spend time with.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)",
+  "source_url": "https://cocowyo.com/products/self-care-coloring-book"
+ },
+ {
+  "title": "Simple Art",
+  "series": "Bold & Easy",
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 52,
+  "description": "These 52 bold and easy coloring pages feature beautiful scenes in a simplicity art style, helping you easily color and express your unique creativity in a comfortable way. Allow yourself to relax and immerse in nature, even on a busy day. The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)",
+  "source_url": "https://cocowyo.com/products/simple-art-coloring-book"
+ },
+ {
+  "title": "Spooky Cutie",
+  "series": "Cozy Spaces Coloring",
+  "publisher": "Penguin Random House",
+  "imprint": "Random House Books for Young Readers",
+  "isbn": "9798217232789",
+  "pub_date": "2026-07-07",
+  "year": 2026,
+  "page_count": 40,
+  "description": "Perfect for Summerween, Halloween, and all year long! Spooky and cheerful creatures are waiting on every page in this new edition of Coco Wyo’s bestelling and beloved Spooky Cutie. Settle into one of the most beloved Coco Wyo worlds with cozy ghosts, adorable grim reapers, and the cutest zombie cats ever! These creatures are weird and lovable and ready for some relaxing coloring fun!",
+  "editions": "Penguin Random House paperback, 2026-07-07, ISBN 9798217232789, 96 pp. · Self-published paperback, 8.5x11 in, 40 pages · Self-published paperback, 8.5x8.5 in, 40 pages · 6-page digital sample (cocowyo.com) · (also a self-published original edition)",
+  "source_url": "https://www.penguinrandomhouse.com/books/824611/spooky-cutie-by-coco-wyo/"
+ },
+ {
+  "title": "Spooky Cutie Vol. 2",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 40,
+  "description": "Step into the cozy-odd world of Spooky Cutie Volume 2, where eerie meets adorable in the most delightful way.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound, 8.5x8.5 in, 40 pages",
+  "source_url": "https://cocowyo.com/products/spooky-cutie-coloring-book-vol-2"
+ },
+ {
+  "title": "Spooky Girl",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 40,
+  "description": "She thought she was a little strange until she found a world full of wonderfully odd friends. Welcome to the world of Spooky Girl Coloring Book! Follow Spooky Girl and her quirky friends through a world where strange feels familiar and everyone has a place to belong. Page by page, join them on little adventures, meet ghostly friends, explore unusual hangouts, and discover curious encounters during the hidden hours.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 40 pages · 6-page digital sample (cocowyo.com)",
+  "source_url": "https://cocowyo.com/products/spooky-girl-coloring-book"
+ },
+ {
+  "title": "Stress Relief",
+  "series": "Bold & Easy",
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 52,
+  "description": "These 52 big, bold, and easy coloring pages offer tons of fun and include animals, landscape, flowers, patterns, mushrooms and many more for relaxation. They provide a moment of stress relief with their simple yet interesting designs. The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)",
+  "source_url": "https://cocowyo.com/products/stress-relief-coloring-book"
+ },
+ {
+  "title": "Stress Relief (Mini)",
+  "series": "Mini books",
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 45,
+  "description": "Take a little calm with you wherever you go. The Coco Wyo Stress Relief Mini Coloring Book is designed for relaxing creative breaks, with a compact size that fits easily into your bag, desk, or travel kit.",
+  "editions": "Mini book 3 × 3.5 in (TikTok Shop US)",
+  "source_url": "https://cocowyo.com/products/stress-relief-mini-coloring-book"
+ },
+ {
+  "title": "The Cozy Mood Coloring Kit (Coco Wyo × Ohuhu)",
+  "series": null,
+  "publisher": "Coco Wyo × Ohuhu",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": null,
+  "description": "Emotion-Inspired Coloring for Everyday Feelings Transform your daily moods into art with the Coco Wyo × Ohuhu Cozy Mood Coloring Kit. This worldwide special edition is an all-in-one gift set designed to bring comfort and creativity to your routine.",
+  "editions": "Gift kit with 48 Ohuhu markers",
+  "source_url": "https://cocowyo.com/products/coco-wyo-ohuhu-the-cozy-mood-coloring-kit"
+ },
+ {
+  "title": "The Little Cat",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 40,
+  "description": "Discover the cozy, playful world of The Little Cat, a coloring book full of heartwarming moments from a kitten’s everyday life. Follow a curious little kitty everywhere, from climbing rooftops to chasing cute little mice in the garden. Each page is designed to spark joy, soothe your mind, and let your creativity roam free.",
+  "editions": "Self-published paperback, 8.5x8.5 in, 40 pages · 6-page digital sample (cocowyo.com)",
+  "source_url": "https://cocowyo.com/products/the-little-cat-coloring-book"
+ },
+ {
+  "title": "You're Awesome",
+  "series": null,
+  "publisher": "Self-published",
+  "imprint": null,
+  "isbn": null,
+  "pub_date": null,
+  "year": null,
+  "page_count": 40,
+  "description": "You’re Awesome Inspirational Quotes Coloring Book features 40 beautifully designed coloring pages that combine the therapeutic benefits of coloring with inspiring quotes to help uplift your mood and encourage positive thinking. It's an ideal present for yourself, your family members, and your color buddy.",
+  "editions": "Self-published paperback, 8.5x11 in, 40 pages",
+  "source_url": "https://cocowyo.com/products/youre-awesome-coloring-book"
+ }
+]$cw$::jsonb) as d(
+    title text, series text, publisher text, imprint text, isbn text, pub_date date,
+    year int, page_count int, description text, editions text, source_url text)
+),
+updated as (
+  update public.books b set
+    series = coalesce(d.series, b.series), publisher = d.publisher, imprint = d.imprint,
+    isbn = coalesce(d.isbn, b.isbn), pub_date = coalesce(d.pub_date, b.pub_date), year = coalesce(d.year, b.year),
+    page_count = coalesce(d.page_count, b.page_count), description = d.description, editions = d.editions, source_url = d.source_url
+  from data d
+  where b.artist = 'Coco Wyo' and lower(b.title) = lower(d.title)
+  returning b.id
+)
 insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Coco Wyo''s Cozy Boxed Set', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217232628', '2026-09-01'::date, 2026, null, 'Get ready for bounds of cozy coloring fun with four Coco Wyo coloring books now in a wonderful boxed set for the first time ever! This set makes a perfect...', 'Penguin Random House boxed set, 2026-09-01, ISBN 9798217232628, 384 pp.', 'https://www.penguinrandomhouse.com/books/824749/coco-wyos-cozy-boxed-set-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Coco Wyo''s Cozy Boxed Set'));
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217229260', isbn),
-      pub_date = coalesce('2026-04-07'::date, pub_date), year = coalesce(2026, year), page_count = coalesce(null, page_count),
-      description = 'Welcome to Comfy Corner – quiet spaces of calm, creativity and comfort. Curl up with 45 peaceful scenes – a little messy but full of charm – where you can unwind and feel right at home. Colour your way to comfy, one mindful shade at a time.', editions = 'Penguin Random House paperback, 2026-04-07, ISBN 9798217229260, 96 pp.', source_url = 'https://www.penguinrandomhouse.com/books/818366/comfy-corner-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Comfy Corner');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Comfy Corner', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217229260', '2026-04-07'::date, 2026, null, 'Welcome to Comfy Corner – quiet spaces of calm, creativity and comfort. Curl up with 45 peaceful scenes – a little messy but full of charm – where you can unwind and feel right at home. Colour your way to comfy, one mindful shade at a time.', 'Penguin Random House paperback, 2026-04-07, ISBN 9798217229260, 96 pp.', 'https://www.penguinrandomhouse.com/books/818366/comfy-corner-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Comfy Corner'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(40, page_count),
-      description = 'This book features super cute animal buddies enjoying their daily activities, sprinkled with cozy Winter, Christmas and Autumn vibes! Each page uncovers little stories just for you, making every coloring moment both relaxing and fun! Get cozy and grab your colors to create some amazing and fun masterpieces!', editions = 'Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound, 8.5x8.5 in, 40 pages · 6-page digital sample (cocowyo.com)', source_url = 'https://cocowyo.com/products/comfy-days-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Comfy Days');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Comfy Days', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 40, 'This book features super cute animal buddies enjoying their daily activities, sprinkled with cozy Winter, Christmas and Autumn vibes! Each page uncovers little stories just for you, making every coloring moment both relaxing and fun! Get cozy and grab your colors to create some amazing and fun masterpieces!', 'Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound, 8.5x8.5 in, 40 pages · 6-page digital sample (cocowyo.com)', 'https://cocowyo.com/products/comfy-days-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Comfy Days'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(52, page_count),
-      description = 'The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.', editions = 'Self-published paperback, 8.5x8.5 in, 52 pages', source_url = 'https://cocowyo.com/products/comfy-patterns-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Comfy Patterns');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Comfy Patterns', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 52, 'The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.', 'Self-published paperback, 8.5x8.5 in, 52 pages', 'https://cocowyo.com/products/comfy-patterns-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Comfy Patterns'));
-update public.books set series = coalesce('Mini books', series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(45, page_count),
-      description = 'Enjoy quiet, creative moments anywhere with the Coco Wyo Comfy Patterns Mini Coloring Book. This pocket-sized coloring book features cozy pattern-inspired pages in a compact format that is easy to bring on the go.', editions = 'Mini book 3 × 3.5 in (TikTok Shop US)', source_url = 'https://cocowyo.com/products/comfy-patterns-mini-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Comfy Patterns (Mini)');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Comfy Patterns (Mini)', 'Coco Wyo', 'Mini books', 'Self-published', null, null, null::date, null, 45, 'Enjoy quiet, creative moments anywhere with the Coco Wyo Comfy Patterns Mini Coloring Book. This pocket-sized coloring book features cozy pattern-inspired pages in a compact format that is easy to bring on the go.', 'Mini book 3 × 3.5 in (TikTok Shop US)', 'https://cocowyo.com/products/comfy-patterns-mini-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Comfy Patterns (Mini)'));
-update public.books set series = coalesce('Bold & Easy', series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(52, page_count),
-      description = 'This collection of 52 bold and easy coloring pages captures the warmth and coziness of both autumn and the Christmas holiday, featuring elements perfect for the season. Each page is designed to help you relax and find joy in coloring, making it a truly delightful experience. The bold lines ensure a smooth coloring process without worrying about smudging, allowing you to fully embrace the calming and festive spirit.', editions = 'Self-published paperback, 8.5x8.5 in, 52 pages', source_url = 'https://cocowyo.com/products/cozy-cute-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Cozy & Cute');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Cozy & Cute', 'Coco Wyo', 'Bold & Easy', 'Self-published', null, null, null::date, null, 52, 'This collection of 52 bold and easy coloring pages captures the warmth and coziness of both autumn and the Christmas holiday, featuring elements perfect for the season. Each page is designed to help you relax and find joy in coloring, making it a truly delightful experience. The bold lines ensure a smooth coloring process without worrying about smudging, allowing you to fully embrace the calming and festive spirit.', 'Self-published paperback, 8.5x8.5 in, 52 pages', 'https://cocowyo.com/products/cozy-cute-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Cozy & Cute'));
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217229284', isbn),
-      pub_date = coalesce('2026-10-06'::date, pub_date), year = coalesce(2026, year), page_count = coalesce(null, page_count),
-      description = 'Welcome to your newest cozy spot! Settle in to a coloring experience filled with good vibes by the beloved coloring book sensation, Coco Wyo! Go ahead, order your favorite drink and grab your colors! These cozy cafe pages have so many soothing scenes to color. Step inside an adorable bunny cafe, a peaceful tree house, or a relaxing book nook. A brand new coloring experience awaits!', editions = 'Penguin Random House paperback, 2026-10-06, ISBN 9798217229284, 96 pp.', source_url = 'https://www.penguinrandomhouse.com/books/818368/cozy-cafe-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Cozy Cafe');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Cozy Cafe', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217229284', '2026-10-06'::date, 2026, null, 'Welcome to your newest cozy spot! Settle in to a coloring experience filled with good vibes by the beloved coloring book sensation, Coco Wyo! Go ahead, order your favorite drink and grab your colors! These cozy cafe pages have so many soothing scenes to color. Step inside an adorable bunny cafe, a peaceful tree house, or a relaxing book nook. A brand new coloring experience awaits!', 'Penguin Random House paperback, 2026-10-06, ISBN 9798217229284, 96 pp.', 'https://www.penguinrandomhouse.com/books/818368/cozy-cafe-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Cozy Cafe'));
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217229277', isbn),
-      pub_date = coalesce('2026-08-11'::date, pub_date), year = coalesce(2026, year), page_count = coalesce(null, page_count),
-      description = 'Cuddle up with your very own capybara friend in this brand new coloring book from the bestselling Coco Wyo! Imagine a world filled with capybaras! In this cozy coloring book, there is a capybara on every page just waiting for your creative spark. So grab your colors and get ready to soothe your soul and light your imagination with your new capybara friends!', editions = 'Penguin Random House paperback, 2026-08-11, ISBN 9798217229277, 96 pp.', source_url = 'https://www.penguinrandomhouse.com/books/818367/cozy-capybara-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Cozy Capybara');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Cozy Capybara', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217229277', '2026-08-11'::date, 2026, null, 'Cuddle up with your very own capybara friend in this brand new coloring book from the bestselling Coco Wyo! Imagine a world filled with capybaras! In this cozy coloring book, there is a capybara on every page just waiting for your creative spark. So grab your colors and get ready to soothe your soul and light your imagination with your new capybara friends!', 'Penguin Random House paperback, 2026-08-11, ISBN 9798217229277, 96 pp.', 'https://www.penguinrandomhouse.com/books/818367/cozy-capybara-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Cozy Capybara'));
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217116843', isbn),
-      pub_date = coalesce('2024-12-03'::date, pub_date), year = coalesce(2024, year), page_count = coalesce(null, page_count),
-      description = 'Wrap yourself in the magic of Christmas with your colouring pens and cosiest blanket, as you explore the brand-new Cozy Christmas Colouring Book, a special collaboration between Coco Wyo and Penguin Random House. It’s the perfect gift for anyone looking to unwind and enjoy a little holiday cheer.', editions = 'Penguin Random House paperback, 2024-12-03, ISBN 9798217116843, 96 pp.', source_url = 'https://www.penguinrandomhouse.com/books/788443/cozy-christmas-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Cozy Christmas');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Cozy Christmas', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217116843', '2024-12-03'::date, 2024, null, 'Wrap yourself in the magic of Christmas with your colouring pens and cosiest blanket, as you explore the brand-new Cozy Christmas Colouring Book, a special collaboration between Coco Wyo and Penguin Random House. It’s the perfect gift for anyone looking to unwind and enjoy a little holiday cheer.', 'Penguin Random House paperback, 2024-12-03, ISBN 9798217116843, 96 pp.', 'https://www.penguinrandomhouse.com/books/788443/cozy-christmas-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Cozy Christmas'));
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217116867', isbn),
-      pub_date = coalesce('2025-03-18'::date, pub_date), year = coalesce(2025, year), page_count = coalesce(null, page_count),
-      description = 'Settle in to your very own cozy corner with these brand new coloring pages! This follow-up to Coco Wyo''s beloved Little Corner promises a new colorful delight at every turn! A delightful reading alcove, a heartwarming bakery, a well-loved kitchen, and more awaits you in this brand new coloring book! Relaxation can be found in every nook and cranny for your next coloring session with these cute and simple pages!', editions = 'Penguin Random House paperback, 2025-03-18, ISBN 9798217116867, 96 pp. · Spiral-bound, 45 pages', source_url = 'https://www.penguinrandomhouse.com/books/788445/cozy-corner-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Cozy Corner');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Cozy Corner', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217116867', '2025-03-18'::date, 2025, null, 'Settle in to your very own cozy corner with these brand new coloring pages! This follow-up to Coco Wyo''s beloved Little Corner promises a new colorful delight at every turn! A delightful reading alcove, a heartwarming bakery, a well-loved kitchen, and more awaits you in this brand new coloring book! Relaxation can be found in every nook and cranny for your next coloring session with these cute and simple pages!', 'Penguin Random House paperback, 2025-03-18, ISBN 9798217116867, 96 pp. · Spiral-bound, 45 pages', 'https://www.penguinrandomhouse.com/books/788445/cozy-corner-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Cozy Corner'));
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217233052', isbn),
-      pub_date = coalesce('2026-07-28'::date, pub_date), year = coalesce(2026, year), page_count = coalesce(null, page_count),
-      description = 'Double the cozy fun with two Coco Wyo coloring books in one! This collection makes a perfect gift for coloring lovers of all ages and fans of Coco Wyo''s...', editions = 'Penguin Random House paperback, 2026-07-28, ISBN 9798217233052, 192 pp.', source_url = 'https://www.penguinrandomhouse.com/books/825645/cozy-corners-collection-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Cozy Corners Collection');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Cozy Corners Collection', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217233052', '2026-07-28'::date, 2026, null, 'Double the cozy fun with two Coco Wyo coloring books in one! This collection makes a perfect gift for coloring lovers of all ages and fans of Coco Wyo''s...', 'Penguin Random House paperback, 2026-07-28, ISBN 9798217233052, 192 pp.', 'https://www.penguinrandomhouse.com/books/825645/cozy-corners-collection-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Cozy Corners Collection'));
-update public.books set series = coalesce(null, series), publisher = null, imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(null, page_count),
-      description = 'An Advent Coloring Book Bundle 24 days of cozy Coco Wyo coloring fun awaits! This oversized advent calendar contains irresistible mini coloring books to make the coziest Christmas countdown ever. A gorgeous gift for coloring fans of all ages! Color a book a day with this giftable advent calendar from the beloved Coco Wyo! This beautifully packaged countdown calendar will fill every single day with joy and relaxation.', editions = 'Advent calendar: 24 mini coloring books', source_url = 'https://cocowyo.com/products/cozy-countdown-an-advent-coloring-book-bundle'
-  where artist = 'Coco Wyo' and lower(title) = lower('Cozy Countdown');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Cozy Countdown', 'Coco Wyo', null, null, null, null, null::date, null, null, 'An Advent Coloring Book Bundle 24 days of cozy Coco Wyo coloring fun awaits! This oversized advent calendar contains irresistible mini coloring books to make the coziest Christmas countdown ever. A gorgeous gift for coloring fans of all ages! Color a book a day with this giftable advent calendar from the beloved Coco Wyo! This beautifully packaged countdown calendar will fill every single day with joy and relaxation.', 'Advent calendar: 24 mini coloring books', 'https://cocowyo.com/products/cozy-countdown-an-advent-coloring-book-bundle'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Cozy Countdown'));
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217116850', isbn),
-      pub_date = coalesce('2025-02-04'::date, pub_date), year = coalesce(2025, year), page_count = coalesce(null, page_count),
-      description = 'Snuggle up with a world of cozy cuties in these relaxing coloring pages! The sun is shining and flowers bloom as you grab your markers for your next soothing coloring session with these adorable cuties. Welcome in the season of color with a brand new coloring book filled with budding gardens, baby animals, and sunny sky!', editions = 'Penguin Random House paperback, 2025-02-04, ISBN 9798217116850, 96 pp.', source_url = 'https://www.penguinrandomhouse.com/books/788444/cozy-cuties-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Cozy Cuties');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Cozy Cuties', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217116850', '2025-02-04'::date, 2025, null, 'Snuggle up with a world of cozy cuties in these relaxing coloring pages! The sun is shining and flowers bloom as you grab your markers for your next soothing coloring session with these adorable cuties. Welcome in the season of color with a brand new coloring book filled with budding gardens, baby animals, and sunny sky!', 'Penguin Random House paperback, 2025-02-04, ISBN 9798217116850, 96 pp.', 'https://www.penguinrandomhouse.com/books/788444/cozy-cuties-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Cozy Cuties'));
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217229253', isbn),
-      pub_date = coalesce('2025-11-18'::date, pub_date), year = coalesce(2025, year), page_count = coalesce(null, page_count),
-      description = 'Color your way through your very own cozy day in the wonderfully adorable pages of this brand new coloring book from the bestselling Coco Wyo! Come spend a fun day at the beach! Or have a relaxing movie night with friends! Maybe visit a charming bakery! All of these wonderful day trips and more are waiting for you in this new collection of soothing coloring pages from Coco Wyo.', editions = 'Penguin Random House paperback, 2025-11-18, ISBN 9798217229253, 96 pp.', source_url = 'https://www.penguinrandomhouse.com/books/818365/cozy-days-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Cozy Days');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Cozy Days', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217229253', '2025-11-18'::date, 2025, null, 'Color your way through your very own cozy day in the wonderfully adorable pages of this brand new coloring book from the bestselling Coco Wyo! Come spend a fun day at the beach! Or have a relaxing movie night with friends! Maybe visit a charming bakery! All of these wonderful day trips and more are waiting for you in this new collection of soothing coloring pages from Coco Wyo.', 'Penguin Random House paperback, 2025-11-18, ISBN 9798217229253, 96 pp.', 'https://www.penguinrandomhouse.com/books/818365/cozy-days-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Cozy Days'));
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217232772', isbn),
-      pub_date = coalesce('2026-01-13'::date, pub_date), year = coalesce(2026, year), page_count = coalesce(40, page_count),
-      description = 'Get creative and cozy with COCO WYO, the coloring books everyone is talking about! Join a cozy group of animal friends on their simple adventures in this joyful new edition of their beloved Cozy Friends! New friends are waiting on every page in this comforting and uplifting coloring book from Coco Wyo.', editions = 'Penguin Random House paperback, 2026-01-13, ISBN 9798217232772, 96 pp. · Self-published paperback, 8.5x8.5 in, 40 pages · 6-page digital sample (cocowyo.com) · (also a self-published original edition)', source_url = 'https://www.penguinrandomhouse.com/books/824610/cozy-friends-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Cozy Friends');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Cozy Friends', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217232772', '2026-01-13'::date, 2026, 40, 'Get creative and cozy with COCO WYO, the coloring books everyone is talking about! Join a cozy group of animal friends on their simple adventures in this joyful new edition of their beloved Cozy Friends! New friends are waiting on every page in this comforting and uplifting coloring book from Coco Wyo.', 'Penguin Random House paperback, 2026-01-13, ISBN 9798217232772, 96 pp. · Self-published paperback, 8.5x8.5 in, 40 pages · 6-page digital sample (cocowyo.com) · (also a self-published original edition)', 'https://www.penguinrandomhouse.com/books/824610/cozy-friends-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Cozy Friends'));
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217449613', isbn),
-      pub_date = coalesce('2026-11-03'::date, pub_date), year = coalesce(2026, year), page_count = coalesce(null, page_count),
-      description = 'Plan your days and fill your life with color! This cozy coloring planner is filled with undated monthly and weekly spreads, including fun elements to color on every page! Be ready for every day with Coco Wyo at your side! This beautiful and thoughtful undated planner lets you plan out your months and weeks with a fun coloring twist!', editions = 'Penguin Random House paperback, 2026-11-03, ISBN 9798217449613, 204 pp.', source_url = 'https://www.penguinrandomhouse.com/books/843378/cozy-planner-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Cozy Planner');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Cozy Planner', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217449613', '2026-11-03'::date, 2026, null, 'Plan your days and fill your life with color! This cozy coloring planner is filled with undated monthly and weekly spreads, including fun elements to color on every page! Be ready for every day with Coco Wyo at your side! This beautiful and thoughtful undated planner lets you plan out your months and weeks with a fun coloring twist!', 'Penguin Random House paperback, 2026-11-03, ISBN 9798217449613, 204 pp.', 'https://www.penguinrandomhouse.com/books/843378/cozy-planner-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Cozy Planner'));
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217229291', isbn),
-      pub_date = coalesce('2026-09-08'::date, pub_date), year = coalesce(2026, year), page_count = coalesce(null, page_count),
-      description = '''Tis the season... for cozy coloring! Grab a comfy blanket, a mug of cocoa, and settle in for a season of color with Coco Wyo! Make your season a little more cozy with Coco Wyo! Every page in this new coloring book has a delightful scene to bring to life. A snuggly pup in front of a fire, ice fishing with a bundled-up bear, a warm cafe with a yummy treat...', editions = 'Penguin Random House paperback, 2026-09-08, ISBN 9798217229291, 96 pp.', source_url = 'https://www.penguinrandomhouse.com/books/818369/cozy-season-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Cozy Season');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Cozy Season', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217229291', '2026-09-08'::date, 2026, null, '''Tis the season... for cozy coloring! Grab a comfy blanket, a mug of cocoa, and settle in for a season of color with Coco Wyo! Make your season a little more cozy with Coco Wyo! Every page in this new coloring book has a delightful scene to bring to life. A snuggly pup in front of a fire, ice fishing with a bundled-up bear, a warm cafe with a yummy treat...', 'Penguin Random House paperback, 2026-09-08, ISBN 9798217229291, 96 pp.', 'https://www.penguinrandomhouse.com/books/818369/cozy-season-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Cozy Season'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(50, page_count),
-      description = 'Looking for a bit of peace in your day? Step into 50 designs featuring the calming embrace of familiar, cozy spots with chill-vibed cute animals Cozy Spaces Coloring Book. Pick up your coloring tools and relax in a comfy bedroom scene, or get creative in a warm cafe atmosphere. Let the soft aroma of a flower shop calm you, or add a splash of color to a cute kitchen nook.', editions = 'Self-published paperback, 50 pages', source_url = 'https://cocowyo.com/products/cozy-spaces-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Cozy Spaces');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Cozy Spaces', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 50, 'Looking for a bit of peace in your day? Step into 50 designs featuring the calming embrace of familiar, cozy spots with chill-vibed cute animals Cozy Spaces Coloring Book. Pick up your coloring tools and relax in a comfy bedroom scene, or get creative in a warm cafe atmosphere. Let the soft aroma of a flower shop calm you, or add a splash of color to a cute kitchen nook.', 'Self-published paperback, 50 pages', 'https://cocowyo.com/products/cozy-spaces-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Cozy Spaces'));
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217229246', isbn),
-      pub_date = coalesce('2025-10-07'::date, pub_date), year = coalesce(2025, year), page_count = coalesce(null, page_count),
-      description = 'Brighten your day with this brand new coloring book filled with motivational quotes and adorable animals from the bestselling Coco Wyo! This delightful coloring book is filled with inspirational and uplifting quotes to color.', editions = 'Penguin Random House paperback, 2025-10-07, ISBN 9798217229246, 96 pp.', source_url = 'https://www.penguinrandomhouse.com/books/818364/cozy-vibes-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Cozy Vibes');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Cozy Vibes', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217229246', '2025-10-07'::date, 2025, null, 'Brighten your day with this brand new coloring book filled with motivational quotes and adorable animals from the bestselling Coco Wyo! This delightful coloring book is filled with inspirational and uplifting quotes to color.', 'Penguin Random House paperback, 2025-10-07, ISBN 9798217229246, 96 pp.', 'https://www.penguinrandomhouse.com/books/818364/cozy-vibes-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Cozy Vibes'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(50, page_count),
-      description = 'Discover 50 unique illustrations in the Creepy Cutie Coloring Book, blending gothic creepiness with kawaii-inspired style. Each page showcases a different adorable yet spooky creature, a character''s house, or a bizarre food item, inviting you to unleash your creativity and immerse yourself in a world where cute meets creepy.', editions = 'Self-published paperback, 50 pages', source_url = 'https://cocowyo.com/products/creepy-cutie-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Creepy Cutie');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Creepy Cutie', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 50, 'Discover 50 unique illustrations in the Creepy Cutie Coloring Book, blending gothic creepiness with kawaii-inspired style. Each page showcases a different adorable yet spooky creature, a character''s house, or a bizarre food item, inviting you to unleash your creativity and immerse yourself in a world where cute meets creepy.', 'Self-published paperback, 50 pages', 'https://cocowyo.com/products/creepy-cutie-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Creepy Cutie'));
-update public.books set series = coalesce('Bold & Easy', series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(52, page_count),
-      description = 'These are 52 big, bold, and easy coloring pages offer tons of fun and include cute and vintage groovy things The picture is very bold, making the coloring process enjoyable without having to worry about smudging.', editions = 'Self-published paperback, 8.5x8.5 in, 52 pages', source_url = 'https://cocowyo.com/products/cute-groovy-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Cute & Groovy');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Cute & Groovy', 'Coco Wyo', 'Bold & Easy', 'Self-published', null, null, null::date, null, 52, 'These are 52 big, bold, and easy coloring pages offer tons of fun and include cute and vintage groovy things The picture is very bold, making the coloring process enjoyable without having to worry about smudging.', 'Self-published paperback, 8.5x8.5 in, 52 pages', 'https://cocowyo.com/products/cute-groovy-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Cute & Groovy'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(41, page_count),
-      description = 'These fantastic coloring pages feature beautiful fairies in their magical realm. Let''s bring them to life with vibrant colors. The images are clear and moderately detailed, making the coloring process both enjoyable and relaxing.', editions = 'Self-published paperback, 8.5x11 in, 41 pages', source_url = 'https://cocowyo.com/products/fairy-beauties-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Fairy Beauties');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Fairy Beauties', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 41, 'These fantastic coloring pages feature beautiful fairies in their magical realm. Let''s bring them to life with vibrant colors. The images are clear and moderately detailed, making the coloring process both enjoyable and relaxing.', 'Self-published paperback, 8.5x11 in, 41 pages', 'https://cocowyo.com/products/fairy-beauties-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Fairy Beauties'));
-update public.books set series = coalesce('Bold & Easy', series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(52, page_count),
-      description = 'These 52 big, bold, and easy coloring pages include beautiful and cute clothing and accessories. Help yourself relax while coloring these trendy and groovy items. Add your own creativity to make it fashionable! The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.', editions = 'Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)', source_url = 'https://cocowyo.com/products/fashion-vibes-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Fashion Vibes');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Fashion Vibes', 'Coco Wyo', 'Bold & Easy', 'Self-published', null, null, null::date, null, 52, 'These 52 big, bold, and easy coloring pages include beautiful and cute clothing and accessories. Help yourself relax while coloring these trendy and groovy items. Add your own creativity to make it fashionable! The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.', 'Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)', 'https://cocowyo.com/products/fashion-vibes-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Fashion Vibes'));
-update public.books set series = coalesce('Mini books', series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(45, page_count),
-      description = 'Bring a little creativity with you anywhere. The Coco Wyo Food & Drink Mini Coloring Book is a compact, travel-friendly coloring book filled with fun food and drink themed pages that are easy to enjoy at home or on the go.', editions = 'Mini book 3 × 3.5 in (TikTok Shop US)', source_url = 'https://cocowyo.com/products/food-and-drink-mini-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Food & Drink (Mini)');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Food & Drink (Mini)', 'Coco Wyo', 'Mini books', 'Self-published', null, null, null::date, null, 45, 'Bring a little creativity with you anywhere. The Coco Wyo Food & Drink Mini Coloring Book is a compact, travel-friendly coloring book filled with fun food and drink themed pages that are easy to enjoy at home or on the go.', 'Mini book 3 × 3.5 in (TikTok Shop US)', 'https://cocowyo.com/products/food-and-drink-mini-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Food & Drink (Mini)'));
-update public.books set series = coalesce('Bold & Easy', series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(52, page_count),
-      description = 'These 52 big, bold, and easy coloring pages offer tons of fun and include a variety of delicious foods, snacks, drinks, and sweet treats like avocado toast, pizza, popcorn, milkshakes, fruits veggies, and more!', editions = 'Self-published paperback, 8.5x8.5 in, 52 pages', source_url = 'https://cocowyo.com/products/food-drink-sweets-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Food Drink & Sweets');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Food Drink & Sweets', 'Coco Wyo', 'Bold & Easy', 'Self-published', null, null, null::date, null, 52, 'These 52 big, bold, and easy coloring pages offer tons of fun and include a variety of delicious foods, snacks, drinks, and sweet treats like avocado toast, pizza, popcorn, milkshakes, fruits veggies, and more!', 'Self-published paperback, 8.5x8.5 in, 52 pages', 'https://cocowyo.com/products/food-drink-sweets-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Food Drink & Sweets'));
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217232765', isbn),
-      pub_date = coalesce('2026-01-13'::date, pub_date), year = coalesce(2026, year), page_count = coalesce(40, page_count),
-      description = 'Celebrate your favorite girl, and the gentle joys of life, in this new edition of Coco Wyo''s beloved coloring book, Girl Moments! Perfect for Galentine''s Day and everyday! Whether you are snuggling up with a cup of hot chocolate or settling into a cozy reading nook, this girl-powered coloring book from Coco Wyo invites you to take a moment and appreciate the simple beauties of every day.', editions = 'Penguin Random House paperback, 2026-01-13, ISBN 9798217232765, 96 pp. · Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound, 45 pages · (also a self-published original edition)', source_url = 'https://www.penguinrandomhouse.com/books/824609/girl-moments-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Girl Moments');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Girl Moments', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217232765', '2026-01-13'::date, 2026, 40, 'Celebrate your favorite girl, and the gentle joys of life, in this new edition of Coco Wyo''s beloved coloring book, Girl Moments! Perfect for Galentine''s Day and everyday! Whether you are snuggling up with a cup of hot chocolate or settling into a cozy reading nook, this girl-powered coloring book from Coco Wyo invites you to take a moment and appreciate the simple beauties of every day.', 'Penguin Random House paperback, 2026-01-13, ISBN 9798217232765, 96 pp. · Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound, 45 pages · (also a self-published original edition)', 'https://www.penguinrandomhouse.com/books/824609/girl-moments-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Girl Moments'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(40, page_count),
-      description = 'Girl Moments Vol. 2 is a gentle celebration of everyday life, the kind of moments that don’t need to be loud to be meaningful. From journaling in cozy corners, feeding bunnies, to sharing quiet time with a friend, this coloring book invites you to pause, breathe, and color your way through the little things that matter most.', editions = 'Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound · 6-page digital sample (cocowyo.com)', source_url = 'https://cocowyo.com/products/girl-moments-coloring-book-vol-2'
-  where artist = 'Coco Wyo' and lower(title) = lower('Girl Moments Vol. 2');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Girl Moments Vol. 2', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 40, 'Girl Moments Vol. 2 is a gentle celebration of everyday life, the kind of moments that don’t need to be loud to be meaningful. From journaling in cozy corners, feeding bunnies, to sharing quiet time with a friend, this coloring book invites you to pause, breathe, and color your way through the little things that matter most.', 'Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound · 6-page digital sample (cocowyo.com)', 'https://cocowyo.com/products/girl-moments-coloring-book-vol-2'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Girl Moments Vol. 2'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(null, page_count),
-      description = 'Step into a world of nostalgia with Girl Moments Vol. 3, where cozy memories, iconic Y2K items, and heartwarming hobbies come together in 40 new hand-drawn coloring pages. Relive the charm of simpler days as you color scenes filled with flip phones, favorite CDs, cozy bedrooms, and all the little moments that make life feel warm.', editions = 'Self-published paperback · 6-page digital sample (cocowyo.com)', source_url = 'https://cocowyo.com/products/girl-moments-coloring-book-vol-3'
-  where artist = 'Coco Wyo' and lower(title) = lower('Girl Moments Vol. 3');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Girl Moments Vol. 3', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, null, 'Step into a world of nostalgia with Girl Moments Vol. 3, where cozy memories, iconic Y2K items, and heartwarming hobbies come together in 40 new hand-drawn coloring pages. Relive the charm of simpler days as you color scenes filled with flip phones, favorite CDs, cozy bedrooms, and all the little moments that make life feel warm.', 'Self-published paperback · 6-page digital sample (cocowyo.com)', 'https://cocowyo.com/products/girl-moments-coloring-book-vol-3'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Girl Moments Vol. 3'));
-update public.books set series = coalesce('Bold & Easy', series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(52, page_count),
-      description = 'These 52 big, bold, and easy coloring pages include beautiful and interesting cosmetic items, skincare, and makeup products. Help yourself relax while coloring these trendy and fascinating items. Add your own creativity to make it glow! The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.', editions = 'Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)', source_url = 'https://cocowyo.com/products/glow-cosmetics-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Glow Cosmetics');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Glow Cosmetics', 'Coco Wyo', 'Bold & Easy', 'Self-published', null, null, null::date, null, 52, 'These 52 big, bold, and easy coloring pages include beautiful and interesting cosmetic items, skincare, and makeup products. Help yourself relax while coloring these trendy and fascinating items. Add your own creativity to make it glow! The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.', 'Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)', 'https://cocowyo.com/products/glow-cosmetics-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Glow Cosmetics'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(null, page_count),
-      description = 'Easy and Fun Step-by-Step Guide for Unique Creations How comforting it can be to sit down with a coloring page and express yourself through color. That quiet time to create, explore, and just be is something we all need now and then. We hope How to Draw Patterns, a colorful step-by-step guide, becomes a fun and friendly companion on your creative journey.', editions = 'Self-published paperback, 8.5x11 in', source_url = 'https://cocowyo.com/products/how-to-draw-patterns'
-  where artist = 'Coco Wyo' and lower(title) = lower('How to Draw Patterns');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'How to Draw Patterns', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, null, 'Easy and Fun Step-by-Step Guide for Unique Creations How comforting it can be to sit down with a coloring page and express yourself through color. That quiet time to create, explore, and just be is something we all need now and then. We hope How to Draw Patterns, a colorful step-by-step guide, becomes a fun and friendly companion on your creative journey.', 'Self-published paperback, 8.5x11 in', 'https://cocowyo.com/products/how-to-draw-patterns'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('How to Draw Patterns'));
-update public.books set series = coalesce('Bold & Easy', series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(52, page_count),
-      description = 'These 52 bold and easy coloring pages feature cozy little corners, helping you easily color and express your unique creativity in a comfortable way. Allow yourself to relax and immerse in a warm and pleasant atmosphere, even on a busy day. The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.', editions = 'Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)', source_url = 'https://cocowyo.com/products/hygge-place-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Hygge Place');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Hygge Place', 'Coco Wyo', 'Bold & Easy', 'Self-published', null, null, null::date, null, 52, 'These 52 bold and easy coloring pages feature cozy little corners, helping you easily color and express your unique creativity in a comfortable way. Allow yourself to relax and immerse in a warm and pleasant atmosphere, even on a busy day. The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.', 'Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)', 'https://cocowyo.com/products/hygge-place-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Hygge Place'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(52, page_count),
-      description = 'Into Gardens Coloring Book, featuring 52 pages of adorable creatures nestled in a peaceful little garden. Perfect for relaxing! Immerse yourself in gentle, calming vibes and embrace the simple joys that brighten each day.', editions = 'Self-published paperback, 8.5x8.5 in, 52 pages', source_url = 'https://cocowyo.com/products/into-gardens-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Into Gardens');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Into Gardens', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 52, 'Into Gardens Coloring Book, featuring 52 pages of adorable creatures nestled in a peaceful little garden. Perfect for relaxing! Immerse yourself in gentle, calming vibes and embrace the simple joys that brighten each day.', 'Self-published paperback, 8.5x8.5 in, 52 pages', 'https://cocowyo.com/products/into-gardens-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Into Gardens'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(40, page_count),
-      description = 'Lala Friends: A Dreamy Coloring Companion Welcome to the soft and whimsical world of Lala Friends, where gentle characters and calming scenes invite you to color, unwind, and enjoy a little pause that’s truly yours. Thoughtfully created for both teens and adults, this book offers a cozy, comforting way to reconnect with yourself.', editions = 'Self-published paperback, 8.5x8.5 in, 40 pages', source_url = 'https://cocowyo.com/products/lala-friends-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Lala Friends');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Lala Friends', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 40, 'Lala Friends: A Dreamy Coloring Companion Welcome to the soft and whimsical world of Lala Friends, where gentle characters and calming scenes invite you to color, unwind, and enjoy a little pause that’s truly yours. Thoughtfully created for both teens and adults, this book offers a cozy, comforting way to reconnect with yourself.', 'Self-published paperback, 8.5x8.5 in, 40 pages', 'https://cocowyo.com/products/lala-friends-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Lala Friends'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(40, page_count),
-      description = 'If you enjoy decorating your own cozy room, this Little Corner Coloring Book is for you.', editions = 'Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound · 6-page digital sample (cocowyo.com)', source_url = 'https://cocowyo.com/products/little-corner-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Little Corner');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Little Corner', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 40, 'If you enjoy decorating your own cozy room, this Little Corner Coloring Book is for you.', 'Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound · 6-page digital sample (cocowyo.com)', 'https://cocowyo.com/products/little-corner-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Little Corner'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(40, page_count),
-      description = 'Coloring Book for Adults and Teens Featuring Cute Animal Friends for Relaxation Meet a lovable group of animal friends who turn ordinary days into little adventures. From blowing bubbles out the window to splashing in the rain, making dinner, or building backyard rockets, each page invites you to slow down and enjoy the gentle joy in everyday life.', editions = 'Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound, 8.5x8.5 in, 40 pages', source_url = 'https://cocowyo.com/products/little-cuddles-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Little Cuddles');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Little Cuddles', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 40, 'Coloring Book for Adults and Teens Featuring Cute Animal Friends for Relaxation Meet a lovable group of animal friends who turn ordinary days into little adventures. From blowing bubbles out the window to splashing in the rain, making dinner, or building backyard rockets, each page invites you to slow down and enjoy the gentle joy in everyday life.', 'Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound, 8.5x8.5 in, 40 pages', 'https://cocowyo.com/products/little-cuddles-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Little Cuddles'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(40, page_count),
-      description = 'Discover 40 unique illustrations in the Little Spooky Coloring Book, the warm and cozy home of adorable Little Boos and beloved cameos. Their world is simple and peaceful, no matter how spooky they may seem. Isn’t that what we all need? A calm place, even when the world outside feels chaotic.', editions = 'Self-published paperback, 8.5x8.5 in, 40 pages', source_url = 'https://cocowyo.com/products/little-spooky-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Little Spooky');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Little Spooky', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 40, 'Discover 40 unique illustrations in the Little Spooky Coloring Book, the warm and cozy home of adorable Little Boos and beloved cameos. Their world is simple and peaceful, no matter how spooky they may seem. Isn’t that what we all need? A calm place, even when the world outside feels chaotic.', 'Self-published paperback, 8.5x8.5 in, 40 pages', 'https://cocowyo.com/products/little-spooky-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Little Spooky'));
-update public.books set series = coalesce('Bold & Easy', series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(52, page_count),
-      description = 'These 52 bold and easy coloring pages feature beautiful scenes from the diverse world of the ocean. You can color them with your own unique creativity in a comfortable way. Allow yourself to relax and immerse in undersea life, even on a busy day. The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.', editions = 'Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)', source_url = 'https://cocowyo.com/products/ocean-scene-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Ocean Scene');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Ocean Scene', 'Coco Wyo', 'Bold & Easy', 'Self-published', null, null, null::date, null, 52, 'These 52 bold and easy coloring pages feature beautiful scenes from the diverse world of the ocean. You can color them with your own unique creativity in a comfortable way. Allow yourself to relax and immerse in undersea life, even on a busy day. The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.', 'Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)', 'https://cocowyo.com/products/ocean-scene-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Ocean Scene'));
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217456246', isbn),
-      pub_date = coalesce('2027-01-05'::date, pub_date), year = coalesce(2027, year), page_count = coalesce(null, page_count),
-      description = 'Cute otter friends are welcoming you to this brand new coloring book from the bestselling Coco Wyo! Grab your markers and get ready for an otterly wonderful...', editions = 'Penguin Random House paperback, 2027-01-05, ISBN 9798217456246, 96 pp.', source_url = 'https://www.penguinrandomhouse.com/books/859726/otterly-cute-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Otterly Cute!');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Otterly Cute!', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217456246', '2027-01-05'::date, 2027, null, 'Cute otter friends are welcoming you to this brand new coloring book from the bestselling Coco Wyo! Grab your markers and get ready for an otterly wonderful...', 'Penguin Random House paperback, 2027-01-05, ISBN 9798217456246, 96 pp.', 'https://www.penguinrandomhouse.com/books/859726/otterly-cute-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Otterly Cute!'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(40, page_count),
-      description = 'This Pocket World coloring book will evoke cherished memories and bring you into cute miniature worlds! Within these pages, discover adorable rooms adorned with micro furniture, charming fairy gardens featuring delicate flowers and mushrooms, and fantasy lands enclosed in mini boxes. Reconnect with the childlike wonder of tiny boxes and miniature worlds through these delightful coloring pages!', editions = 'Self-published paperback, 40 pages', source_url = 'https://cocowyo.com/products/pocket-world-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Pocket World');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Pocket World', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 40, 'This Pocket World coloring book will evoke cherished memories and bring you into cute miniature worlds! Within these pages, discover adorable rooms adorned with micro furniture, charming fairy gardens featuring delicate flowers and mushrooms, and fantasy lands enclosed in mini boxes. Reconnect with the childlike wonder of tiny boxes and miniature worlds through these delightful coloring pages!', 'Self-published paperback, 40 pages', 'https://cocowyo.com/products/pocket-world-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Pocket World'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(40, page_count),
-      description = 'Are you looking for a little slice of tranquility in your day? Immerse yourself in the peace of familiar little spaces that evoke a sense of calm and relaxation with the Relaxing Corner Coloring Book. Grab your coloring pencils and unwind in a snug bedroom, or brew up some creativity in a cheerful café. Let the delicate fragrance of a flower shop soothe your senses, or bake up some color in a charming kitchen corner.', editions = 'Self-published paperback, 40 pages', source_url = 'https://cocowyo.com/products/relaxing-corner-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Relaxing Corner');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Relaxing Corner', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 40, 'Are you looking for a little slice of tranquility in your day? Immerse yourself in the peace of familiar little spaces that evoke a sense of calm and relaxation with the Relaxing Corner Coloring Book. Grab your coloring pencils and unwind in a snug bedroom, or brew up some creativity in a cheerful café. Let the delicate fragrance of a flower shop soothe your senses, or bake up some color in a charming kitchen corner.', 'Self-published paperback, 40 pages', 'https://cocowyo.com/products/relaxing-corner-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Relaxing Corner'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(52, page_count),
-      description = 'Loving yourself doesn’t always mean big changes or long routines. Sometimes, it’s just giving yourself a few quiet minutes to slow down, color something cute, and remember that you matter. Self-care is a little coloring book designed for girls and women who want to recharge without pressure. Each page is filled with simple, cozy illustrations, easy to color, relaxing to look at, and comforting to spend time with.', editions = 'Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)', source_url = 'https://cocowyo.com/products/self-care-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Self-Care');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Self-Care', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 52, 'Loving yourself doesn’t always mean big changes or long routines. Sometimes, it’s just giving yourself a few quiet minutes to slow down, color something cute, and remember that you matter. Self-care is a little coloring book designed for girls and women who want to recharge without pressure. Each page is filled with simple, cozy illustrations, easy to color, relaxing to look at, and comforting to spend time with.', 'Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)', 'https://cocowyo.com/products/self-care-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Self-Care'));
-update public.books set series = coalesce('Bold & Easy', series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(52, page_count),
-      description = 'These 52 bold and easy coloring pages feature beautiful scenes in a simplicity art style, helping you easily color and express your unique creativity in a comfortable way. Allow yourself to relax and immerse in nature, even on a busy day. The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.', editions = 'Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)', source_url = 'https://cocowyo.com/products/simple-art-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Simple Art');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Simple Art', 'Coco Wyo', 'Bold & Easy', 'Self-published', null, null, null::date, null, 52, 'These 52 bold and easy coloring pages feature beautiful scenes in a simplicity art style, helping you easily color and express your unique creativity in a comfortable way. Allow yourself to relax and immerse in nature, even on a busy day. The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.', 'Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)', 'https://cocowyo.com/products/simple-art-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Simple Art'));
-update public.books set series = coalesce('Cozy Spaces Coloring', series), publisher = 'Penguin Random House', imprint = 'Random House Books for Young Readers', isbn = coalesce('9798217232789', isbn),
-      pub_date = coalesce('2026-07-07'::date, pub_date), year = coalesce(2026, year), page_count = coalesce(40, page_count),
-      description = 'Perfect for Summerween, Halloween, and all year long! Spooky and cheerful creatures are waiting on every page in this new edition of Coco Wyo’s bestelling and beloved Spooky Cutie. Settle into one of the most beloved Coco Wyo worlds with cozy ghosts, adorable grim reapers, and the cutest zombie cats ever! These creatures are weird and lovable and ready for some relaxing coloring fun!', editions = 'Penguin Random House paperback, 2026-07-07, ISBN 9798217232789, 96 pp. · Self-published paperback, 8.5x11 in, 40 pages · Self-published paperback, 8.5x8.5 in, 40 pages · 6-page digital sample (cocowyo.com) · (also a self-published original edition)', source_url = 'https://www.penguinrandomhouse.com/books/824611/spooky-cutie-by-coco-wyo/'
-  where artist = 'Coco Wyo' and lower(title) = lower('Spooky Cutie');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Spooky Cutie', 'Coco Wyo', 'Cozy Spaces Coloring', 'Penguin Random House', 'Random House Books for Young Readers', '9798217232789', '2026-07-07'::date, 2026, 40, 'Perfect for Summerween, Halloween, and all year long! Spooky and cheerful creatures are waiting on every page in this new edition of Coco Wyo’s bestelling and beloved Spooky Cutie. Settle into one of the most beloved Coco Wyo worlds with cozy ghosts, adorable grim reapers, and the cutest zombie cats ever! These creatures are weird and lovable and ready for some relaxing coloring fun!', 'Penguin Random House paperback, 2026-07-07, ISBN 9798217232789, 96 pp. · Self-published paperback, 8.5x11 in, 40 pages · Self-published paperback, 8.5x8.5 in, 40 pages · 6-page digital sample (cocowyo.com) · (also a self-published original edition)', 'https://www.penguinrandomhouse.com/books/824611/spooky-cutie-by-coco-wyo/'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Spooky Cutie'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(40, page_count),
-      description = 'Step into the cozy-odd world of Spooky Cutie Volume 2, where eerie meets adorable in the most delightful way.', editions = 'Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound, 8.5x8.5 in, 40 pages', source_url = 'https://cocowyo.com/products/spooky-cutie-coloring-book-vol-2'
-  where artist = 'Coco Wyo' and lower(title) = lower('Spooky Cutie Vol. 2');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Spooky Cutie Vol. 2', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 40, 'Step into the cozy-odd world of Spooky Cutie Volume 2, where eerie meets adorable in the most delightful way.', 'Self-published paperback, 8.5x8.5 in, 40 pages · Spiral-bound, 8.5x8.5 in, 40 pages', 'https://cocowyo.com/products/spooky-cutie-coloring-book-vol-2'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Spooky Cutie Vol. 2'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(40, page_count),
-      description = 'She thought she was a little strange until she found a world full of wonderfully odd friends. Welcome to the world of Spooky Girl Coloring Book! Follow Spooky Girl and her quirky friends through a world where strange feels familiar and everyone has a place to belong. Page by page, join them on little adventures, meet ghostly friends, explore unusual hangouts, and discover curious encounters during the hidden hours.', editions = 'Self-published paperback, 8.5x8.5 in, 40 pages · 6-page digital sample (cocowyo.com)', source_url = 'https://cocowyo.com/products/spooky-girl-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Spooky Girl');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Spooky Girl', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 40, 'She thought she was a little strange until she found a world full of wonderfully odd friends. Welcome to the world of Spooky Girl Coloring Book! Follow Spooky Girl and her quirky friends through a world where strange feels familiar and everyone has a place to belong. Page by page, join them on little adventures, meet ghostly friends, explore unusual hangouts, and discover curious encounters during the hidden hours.', 'Self-published paperback, 8.5x8.5 in, 40 pages · 6-page digital sample (cocowyo.com)', 'https://cocowyo.com/products/spooky-girl-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Spooky Girl'));
-update public.books set series = coalesce('Bold & Easy', series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(52, page_count),
-      description = 'These 52 big, bold, and easy coloring pages offer tons of fun and include animals, landscape, flowers, patterns, mushrooms and many more for relaxation. They provide a moment of stress relief with their simple yet interesting designs. The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.', editions = 'Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)', source_url = 'https://cocowyo.com/products/stress-relief-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Stress Relief');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Stress Relief', 'Coco Wyo', 'Bold & Easy', 'Self-published', null, null, null::date, null, 52, 'These 52 big, bold, and easy coloring pages offer tons of fun and include animals, landscape, flowers, patterns, mushrooms and many more for relaxation. They provide a moment of stress relief with their simple yet interesting designs. The pictures are very bold, ensuring an enjoyable coloring process without worrying about smudging.', 'Self-published paperback, 8.5x8.5 in, 52 pages · 6-page digital sample (cocowyo.com)', 'https://cocowyo.com/products/stress-relief-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Stress Relief'));
-update public.books set series = coalesce('Mini books', series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(45, page_count),
-      description = 'Take a little calm with you wherever you go. The Coco Wyo Stress Relief Mini Coloring Book is designed for relaxing creative breaks, with a compact size that fits easily into your bag, desk, or travel kit.', editions = 'Mini book 3 × 3.5 in (TikTok Shop US)', source_url = 'https://cocowyo.com/products/stress-relief-mini-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('Stress Relief (Mini)');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'Stress Relief (Mini)', 'Coco Wyo', 'Mini books', 'Self-published', null, null, null::date, null, 45, 'Take a little calm with you wherever you go. The Coco Wyo Stress Relief Mini Coloring Book is designed for relaxing creative breaks, with a compact size that fits easily into your bag, desk, or travel kit.', 'Mini book 3 × 3.5 in (TikTok Shop US)', 'https://cocowyo.com/products/stress-relief-mini-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('Stress Relief (Mini)'));
-update public.books set series = coalesce(null, series), publisher = 'Coco Wyo × Ohuhu', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(null, page_count),
-      description = 'Emotion-Inspired Coloring for Everyday Feelings Transform your daily moods into art with the Coco Wyo × Ohuhu Cozy Mood Coloring Kit. This worldwide special edition is an all-in-one gift set designed to bring comfort and creativity to your routine.', editions = 'Gift kit with 48 Ohuhu markers', source_url = 'https://cocowyo.com/products/coco-wyo-ohuhu-the-cozy-mood-coloring-kit'
-  where artist = 'Coco Wyo' and lower(title) = lower('The Cozy Mood Coloring Kit (Coco Wyo × Ohuhu)');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'The Cozy Mood Coloring Kit (Coco Wyo × Ohuhu)', 'Coco Wyo', null, 'Coco Wyo × Ohuhu', null, null, null::date, null, null, 'Emotion-Inspired Coloring for Everyday Feelings Transform your daily moods into art with the Coco Wyo × Ohuhu Cozy Mood Coloring Kit. This worldwide special edition is an all-in-one gift set designed to bring comfort and creativity to your routine.', 'Gift kit with 48 Ohuhu markers', 'https://cocowyo.com/products/coco-wyo-ohuhu-the-cozy-mood-coloring-kit'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('The Cozy Mood Coloring Kit (Coco Wyo × Ohuhu)'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(40, page_count),
-      description = 'Discover the cozy, playful world of The Little Cat, a coloring book full of heartwarming moments from a kitten’s everyday life. Follow a curious little kitty everywhere, from climbing rooftops to chasing cute little mice in the garden. Each page is designed to spark joy, soothe your mind, and let your creativity roam free.', editions = 'Self-published paperback, 8.5x8.5 in, 40 pages · 6-page digital sample (cocowyo.com)', source_url = 'https://cocowyo.com/products/the-little-cat-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('The Little Cat');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'The Little Cat', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 40, 'Discover the cozy, playful world of The Little Cat, a coloring book full of heartwarming moments from a kitten’s everyday life. Follow a curious little kitty everywhere, from climbing rooftops to chasing cute little mice in the garden. Each page is designed to spark joy, soothe your mind, and let your creativity roam free.', 'Self-published paperback, 8.5x8.5 in, 40 pages · 6-page digital sample (cocowyo.com)', 'https://cocowyo.com/products/the-little-cat-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('The Little Cat'));
-update public.books set series = coalesce(null, series), publisher = 'Self-published', imprint = null, isbn = coalesce(null, isbn),
-      pub_date = coalesce(null::date, pub_date), year = coalesce(null, year), page_count = coalesce(40, page_count),
-      description = 'You’re Awesome Inspirational Quotes Coloring Book features 40 beautifully designed coloring pages that combine the therapeutic benefits of coloring with inspiring quotes to help uplift your mood and encourage positive thinking. It''s an ideal present for yourself, your family members, and your color buddy.', editions = 'Self-published paperback, 8.5x11 in, 40 pages', source_url = 'https://cocowyo.com/products/youre-awesome-coloring-book'
-  where artist = 'Coco Wyo' and lower(title) = lower('You''re Awesome');
-insert into public.books (title, artist, series, publisher, imprint, isbn, pub_date, year, page_count, description, editions, source_url)
-  select 'You''re Awesome', 'Coco Wyo', null, 'Self-published', null, null, null::date, null, 40, 'You’re Awesome Inspirational Quotes Coloring Book features 40 beautifully designed coloring pages that combine the therapeutic benefits of coloring with inspiring quotes to help uplift your mood and encourage positive thinking. It''s an ideal present for yourself, your family members, and your color buddy.', 'Self-published paperback, 8.5x11 in, 40 pages', 'https://cocowyo.com/products/youre-awesome-coloring-book'
-  where not exists (select 1 from public.books where artist = 'Coco Wyo' and lower(title) = lower('You''re Awesome'));
-commit;
+select d.title, 'Coco Wyo', d.series, d.publisher, d.imprint, d.isbn, d.pub_date, d.year, d.page_count, d.description, d.editions, d.source_url
+from data d
+where not exists (select 1 from public.books b where b.artist = 'Coco Wyo' and lower(b.title) = lower(d.title));
 
 -- refresh the API's schema cache so the app sees the changes right away
 notify pgrst, 'reload schema';
