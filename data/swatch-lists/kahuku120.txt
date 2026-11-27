@@ -1,0 +1,123 @@
+# Ohuhu Kahuku 120 acrylic markers — code | name | hex
+# Names marked (est.) in the shared list were guesses: they're left blank here (name search won't be misled).
+# Hex values are ESTIMATED (Ohuhu publishes none for acrylics): verify with the Swatch card tool.
+R018 | (est.) | #9B3A42
+R021 | (est.) | #6A3337
+R12 | Rose Buvard | #F4B9B8
+R27 | Pale Coral | #F3989B
+R314 | (est.) | #DF4B52
+R315 | (est.) | #CC3843
+R417 | (est.) | #B82935
+R422 | (est.) | #73262E
+R518 | (est.) | #82353D
+RV03 | Pastel Pink | #F6C5D1
+RV013 | Plum | #9D4E75
+RV15 | (est.) | #C79AA8
+RV48 | (est.) | #E5688B
+RV412 | (est.) | #CF527A
+Y02 | Canary Yellow | #F7E99B
+Y04 | Quince | #F4C47D
+Y09 | Yellow Ochre | #F2A541
+Y11 | Brown Grey / Cream Yellow | #F5E5B8
+Y111 | (est.) | #D49E5A
+Y22 | (est.) | #F8EB9C
+Y29 | (est.) | #D5A852
+Y30 | (est.) | #F5E8C8
+Y42 | (est.) | #EFE3BE
+Y46 | (est.) | #F5D94A
+Y70 | (est.) | #F6ECAE
+Y72 | (est.) | #F1DC5C
+Y75 | (est.) | #C5BE47
+YR05 | Peach Cream | #F3B39B
+YR07 | Pale Salmon | #F2A37E
+YR09 | (est.) | #E37856
+YR013 | (est.) | #DF5C4B
+YR10 | (est.) | #F4D2BA
+YR11 | (est.) | #F2C9B2
+YR14 | (est.) | #F0B699
+YR111 | (est.) | #DC674F
+YR48 | (est.) | #D97E4B
+YG02 | (est.) | #D8E2A3
+YG17 | (est.) | #8D9B45
+YG114 | (est.) | #8C8E58
+YG33 | (est.) | #CBD1B3
+YG46 | (est.) | #A8C852
+YG412 | (est.) | #74A62E
+YG55 | (est.) | #B8C78E
+YG63 | (est.) | #A6B88D
+YG612 | (est.) | #6A7652
+YG617 | (est.) | #4F5940
+YG713 | (est.) | #5B6E4A
+G39 | (est.) | #58A87A
+G43 | Ocean Green | #4CA88B
+G57 | (est.) | #A6D6C1
+G112 | Emerald Green | #338B68
+G420 | Deep Forest Green | #2F5C47
+BG02 | (est.) | #9CD3CA
+BG211 | Spearmint | #3B9B8E
+BG213 | Bright Pine Green | #257E73
+BG05 | Light Sea Blue | #8BC5C4
+BG516 | (est.) | #1B5B63
+BG613 | (est.) | #246875
+BG618 | (est.) | #1E444D
+BG815 | (est.) | #1C5B78
+BG93 | Light Sky Blue | #89BBD1
+B210 | (est.) | #3B8BC7
+B37 | (est.) | #9CB8DC
+B46 | (est.) | #4E8CC4
+B714 | (est.) | #8AB1D6
+B820 | (est.) | #4D6C94
+B822 | Deep Indigo Blue | #295E98
+B823 | Royal Cobalt Blue | #317BB9
+B911 | (est.) | #5B79A8
+B922 | Deep Navy Blue | #2B4878
+BV03 | Powder Blue | #95A6CE
+BV018 | (est.) | #3D4B7A
+BV25 | (est.) | #A8A6CE
+BV518 | Dark Periwinkle | #4E4A7C
+V06 | (est.) | #B8AED2
+V112 | Violet Iris | #7A6DA8
+V122 | (est.) | #5D5382
+BR03 | Pale Rose Beige | #DFC5C2
+BR09 | (est.) | #C9766F
+BR011 | (est.) | #A8544E
+BR119 | (est.) | #735A56
+BR27 | (est.) | #C69C8E
+BR215 | (est.) | #7B4A44
+BR313 | (est.) | #8A5C52
+BR314 | (est.) | #835648
+BR322 | (est.) | #4A322C
+BR510 | (est.) | #75584A
+BR512 | (est.) | #5B4339
+BR64 | (est.) | #D8C2AE
+BR617 | (est.) | #563C35
+BR71 | (est.) | #E2D5C5
+BR75 | (est.) | #C4B29D
+BR813 | (est.) | #9C785C
+RG64 | (est.) | #B8939B
+RG67 | (est.) | #B28A91
+CG06 | (est.) | #C4C7CC
+CG116 | (est.) | #73777C
+CG211 | (est.) | #8B9096
+CG310 | (est.) | #858B92
+CG417 | (est.) | #4C5259
+GG16 | (est.) | #C6CCC7
+GG30 | (est.) | #E4E4DF
+GG36 | (est.) | #9DA59E
+GG46 | (est.) | #859188
+GG418 | (est.) | #4B5B53
+GG58 | (est.) | #9AA8A1
+YGY33 | (est.) | #D6CEBE
+YGY46 | (est.) | #C2B69B
+YGY61 | (est.) | #E2DFD5
+BGY00 | Light Blue Grey | #C8D0D4
+BGY020 | (est.) | #3B444B
+BGY28 | (est.) | #7D8992
+BGY221 | (est.) | #4B5761
+BGY85 | (est.) | #B8C2C8
+BGY87 | (est.) | #9AA6AE
+N01 | Neon Pink | #F687B3
+N03 | Neon Orange | #F79A6B
+N04 | Neon Lime | #A6D785
+101 | White | #FFFFFF
+120 | Black | #1C1C1C

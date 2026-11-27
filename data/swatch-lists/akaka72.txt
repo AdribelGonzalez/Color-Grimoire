@@ -1,0 +1,73 @@
+# Ohuhu Akaka 72 acrylic paint markers — code | name (no published hex: sample with the Swatch card tool)
+R23 | Peach Whisper
+R312 | Deep Sea Coral
+R313 | Spiced Coral
+YR07 | Pale Salmon
+YR011 | Creamy Peach
+YR16 | Light Salmon
+YR36 | Apricot
+YR511 | Dark Peach
+Y24 | Sunflower
+Y31 | Cornsilk
+Y54 | Pineapple Smoothie
+Y63 | Lemon Smoothie
+YG00 | Bright Lemon
+YG03 | Celery Sorbet
+YG311 | Artichoke Green
+YG56 | Edamame Puree
+YG513 | Fern Green
+YG65 | Avocado Cream
+G013 | Perilla
+G29 | Kale Smoothie
+G410 | Light Jade Green
+G516 | Emerald Green
+BG213 | Pine Green
+BG93 | Light Sky Blue
+BG97 | Deep Sky Blue
+BG913 | Bondi Blue
+B416 | Dark Process Blue
+B58 | Brilliant Azure
+B919 | Cobalt Blue
+B99 | Steel Blue
+B914 | Classic Denim
+BV14 | Dusty Periwinkle
+BV17 | Light Blue Violet
+BV114 | Iris
+BV118 | Twilight Blue
+BV27 | Bright Periwinkle
+BV518 | Dark Periwinkle
+V014 | Light Lavender
+V19 | Lavender Indigo
+RV05 | Pink Pearl
+RV09 | Rich Lilac
+RV011 | Purpureus
+RV013 | Plum
+RV210 | Fuchsia
+RV57 | Flamingo Pink
+BR06 | Smoky Blush
+BR013 | Indian Red
+BR312 | Tawny Brown
+BR316 | Mud
+BR413 | Hazelnut Chocolate
+BR61 | Ivory
+BR66 | Warm Beige
+BR67 | Dusty Peach
+BR74 | Natural Linen
+BR84 | Swamp Mud
+BR810 | Bronze
+YGY411 | Pale Oyster
+GG411 | Medium Celadon
+GG617 | Dusty Celadon
+BGY211 | Smoky Azurite
+BGY315 | Dark Dusty Blue
+BGY319 | Dark Eclipse
+BGY08 | Cadet Grey
+BGY11 | Light Gray
+CG015 | Corporate Gray
+CG121 | Cracked Pepper
+RG611 | Rose Dust
+N01 | Neon Pink
+N04 | Neon Lime
+N05 | Neon Mint
+101 | White
+120 | Black

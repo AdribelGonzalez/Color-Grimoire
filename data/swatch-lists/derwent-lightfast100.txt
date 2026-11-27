@@ -1,0 +1,101 @@
+# Derwent Lightfast 100 — tin order | name | hex (ESTIMATED; verify with the Swatch card tool)
+1 | Banana | #F7E866
+2 | Sun Yellow | #FBE148
+3 | Yellow | #F7D131
+4 | Champagne | #F5E6B8
+5 | Mustard | #C59B27
+6 | Gold | #C89B3C
+7 | Amber Gold | #D99B26
+8 | Golden Sun | #F5B82E
+9 | Apricot | #F49E56
+10 | Dark Honey | #9E6B28
+11 | Flame | #E86A2C
+12 | Dark Orange | #C85228
+13 | Magenta | #B83578
+14 | Derwent Red | #C42B33
+15 | Strawberry | #D94E67
+16 | Scarlet | #C8282B
+17 | Autumn Red | #A63A32
+18 | Cherry Red | #B22234
+19 | Chestnut | #6E3926
+20 | Merlot | #5E2432
+21 | Flesh Pink | #F3C1B0
+22 | Cinnamon | #B56E55
+23 | Salmon | #F49E84
+24 | Dusky Pink | #C98A92
+25 | Oyster | #D8C7C3
+26 | Bordeaux | #6E2639
+27 | Deep Rose | #A63A64
+28 | Purple | #6B3A7D
+29 | Mars Violet | #5E343B
+30 | Heather | #9B6B8C
+31 | Wild Lavender | #9B84B5
+32 | Denim | #476486
+33 | Foliage | #4A7A3C
+34 | Nightshade | #472D54
+35 | Violet | #643B7F
+36 | Blue Violet | #4E4A8C
+37 | Mid Ultramarine | #2C509A
+38 | Deep Blue | #1D356B
+39 | Sapphire | #254689
+40 | Mid Blue | #2B65A8
+41 | Midnight Blue 70% | #485878
+42 | Mid Blue 70% | #5C8AB8
+43 | Midnight Blue | #1B2845
+44 | Arctic | #A8CDE0
+45 | Dark Cyan | #1B5E78
+46 | Dark Indigo | #232C3D
+47 | Ocean Blue | #1E6B9B
+48 | Ocean Blue (Dark) | #164C6E
+49 | Dark Turquoise | #146A78
+50 | Pacific Blue | #2E86AB
+51 | Light Aqua | #8FD1D6
+52 | Turquoise Green | #25968A
+53 | Peridot Blue | #4C8C8A
+54 | Mallard Green | #165952
+55 | Basil | #3C6E47
+56 | Vivid Green | #4CA646
+57 | Peridot Yellow | #9AB846
+58 | Spruce Green | #2A5948
+59 | Pine | #244F3D
+60 | Racing Green | #1D472E
+61 | Green Earth | #6B7B4B
+62 | Mountain Green | #4E7856
+63 | Grass Green | #589B3E
+64 | Grass Green 70% | #82B366
+65 | Ivy | #355E3B
+66 | Forest | #264A32
+67 | Olive Earth | #656134
+68 | Seaweed | #4D5E3C
+69 | Lichen Green | #7D8C69
+70 | Light Bronze | #8E8446
+71 | Warm Earth | #8C583A
+72 | Brown Ochre | #9E6833
+73 | Yellow Ochre | #C9933B
+74 | Wheat | #DFC186
+75 | Sandstone | #D8B488
+76 | Persian Orange | #C86D3B
+77 | Burnt Sienna | #8E3F29
+78 | Mars Orange | #C85C32
+79 | Sienna | #A25232
+80 | Autumn Brown | #73422B
+81 | Raisin | #472832
+82 | Venetian Red | #A54337
+83 | Ruby Earth | #8B3435
+84 | Sepia (Red) | #522D28
+85 | Natural Brown | #6B4E3B
+86 | Chocolate | #4A2E24
+87 | Van Dyke Brown | #433229
+88 | Taupe | #7A6B63
+89 | Fossil Grey | #6D6E6A
+90 | Warm Grey | #8E8782
+91 | Moonstone | #A9A6A1
+92 | Cool Grey | #7E868C
+93 | Granite | #545658
+94 | Platinum | #C7C6C2
+95 | Cloud Grey | #AEB6BF
+96 | Mist | #D5D9DC
+97 | Mars Black | #211F1E
+98 | Midnight Black | #1C1D21
+99 | Black | #121212
+100 | White | #FFFFFF

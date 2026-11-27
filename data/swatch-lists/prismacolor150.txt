@@ -1,0 +1,150 @@
+# Prismacolor Premier 150 — code | name | hex (ESTIMATED; sources disagree, verify with the Swatch card tool)
+PC103 | Cerulean Blue | #005895
+PC105 | Cobalt Turquoise | #006769
+PC109 | Prussian Green | #1D5C4B
+PC118 | Cadmium Orange Hue | #E9773D
+PC120 | Sap Green Light | #6B8E23
+PC122 | Permanent Red | #D9272E
+PC132 | Dioxazine Purple Hue | #2B1A68
+PC133 | Cobalt Blue Hue | #32358B
+PC140 | Eggshell | #FFEAC6
+PC195 | Pomegranate | #9E1B34
+PC208 | Indanthrone Blue | #000059
+PC289 | Grey Green Light | #CAD9CB
+PC901 | Indigo Blue | #002F50
+PC902 | Ultramarine | #2B3990
+PC903 | True Blue | #0072CE
+PC904 | Light Cerulean Blue | #94C7EB
+PC905 | Aquamarine | #008C9E
+PC906 | Copenhagen Blue | #005B8E
+PC907 | Peacock Green | #008B6B
+PC908 | Dark Green | #00512D
+PC909 | Grass Green | #158245
+PC910 | True Green | #008542
+PC911 | Olive Green | #556B2F
+PC912 | Apple Green | #4DAD44
+PC913 | Spring Green | #6CC24A
+PC914 | Cream | #FFF4C8
+PC915 | Lemon Yellow | #FEF769
+PC916 | Canary Yellow | #FFFF6A
+PC917 | Sunburst Yellow | #FFD200
+PC918 | Orange | #F26522
+PC919 | Non-Photo Blue | #8AD0E8
+PC920 | Light Green | #B2DDA9
+PC921 | Pale Vermilion | #F15A29
+PC922 | Poppy Red | #ED1C24
+PC923 | Scarlet Lake | #C81D25
+PC924 | Crimson Red | #B42830
+PC925 | Crimson Lake | #880503
+PC926 | Carmine Red | #DB3129
+PC927 | Light Peach | #FED9C8
+PC928 | Blush Pink | #FFBCB8
+PC929 | Pink | #F49AC1
+PC930 | Magenta | #A12049
+PC931 | Dark Purple | #652B84
+PC932 | Violet | #662D91
+PC933 | Violet Blue | #3F48CC
+PC935 | Black | #000000
+PC936 | Slate Grey | #708090
+PC937 | Tuscan Red | #7C2935
+PC938 | White | #FFFFFF
+PC939 | Peach | #FBB089
+PC940 | Sand | #E8CFA6
+PC941 | Light Umber | #7F633F
+PC942 | Yellow Ochre | #D89B28
+PC943 | Burnt Ochre | #9F5215
+PC944 | Terra Cotta | #B85D3B
+PC945 | Sienna Brown | #8A4526
+PC946 | Dark Brown | #431F16
+PC947 | Dark Umber | #422B20
+PC948 | Sepia | #4B3621
+PC949 | Metallic Silver | #B8BDC2
+PC950 | Metallic Gold | #AC8B3C
+PC988 | Marine Green | #676210
+PC989 | Chartreuse | #C7D35C
+PC992 | Light Aqua | #68CDC4
+PC993 | Hot Pink | #FF8BBF
+PC994 | Process Red | #D74893
+PC995 | Mulberry | #A9007B
+PC996 | Black Grape | #320341
+PC997 | Beige | #FADDB2
+PC1001 | Salmon Pink | #F7977A
+PC1002 | Yellowed Orange | #FBB03B
+PC1003 | Spanish Orange | #F7941D
+PC1004 | Yellow Chartreuse | #FFF991
+PC1005 | Limepeel | #C6CD55
+PC1006 | Parrot Green | #39B54A
+PC1007 | Imperial Violet | #230B65
+PC1008 | Parma Violet | #7B68EE
+PC1009 | Dahlia Purple | #8D007B
+PC1011 | Deco Yellow | #FFF1AB
+PC1012 | Jasmine | #FFDD93
+PC1013 | Deco Peach | #FEE3E4
+PC1014 | Deco Pink | #FFD5E3
+PC1017 | Clay Rose | #C2A9AE
+PC1018 | Pink Rose | #F2859C
+PC1019 | Rosy Beige | #D8B4A6
+PC1020 | Celadon Green | #ACBD9D
+PC1021 | Jade Green | #74BD9F
+PC1022 | Mediterranean Blue | #007E9E
+PC1023 | Cloud Blue | #C7DDEA
+PC1024 | Blue Slate | #94B2D6
+PC1025 | Periwinkle | #7B8EC8
+PC1026 | Greyed Lavender | #CFBDDC
+PC1027 | Peacock Blue | #007A87
+PC1028 | Bronze | #A17315
+PC1029 | Mahogany Red | #8C0821
+PC1030 | Raspberry | #9E1F46
+PC1031 | Henna | #994924
+PC1032 | Pumpkin Orange | #DE6619
+PC1033 | Mineral Orange | #E68C3F
+PC1034 | Goldenrod | #E8A42C
+PC1035 | Neon Yellow | #F4FF33
+PC1036 | Neon Orange | #FF6E27
+PC1038 | Neon Pink | #FF55A3
+PC1040 | Electric Blue | #008ACF
+PC1050 | 10% Warm Grey | #EAE8EA
+PC1051 | 20% Warm Grey | #D5D3D5
+PC1052 | 30% Warm Grey | #C2BBBB
+PC1054 | 50% Warm Grey | #A299A1
+PC1056 | 70% Warm Grey | #6D6262
+PC1058 | 90% Warm Grey | #554A4A
+PC1059 | 10% Cool Grey | #E6E8E8
+PC1060 | 20% Cool Grey | #D9DDE2
+PC1061 | 30% Cool Grey | #C7CED5
+PC1063 | 50% Cool Grey | #A7B0B8
+PC1065 | 70% Cool Grey | #7C8C8E
+PC1067 | 90% Cool Grey | #2D4A5A
+PC1068 | 10% French Grey | #E9E7DD
+PC1069 | 20% French Grey | #D4D3C9
+PC1070 | 30% French Grey | #C1BFB8
+PC1072 | 50% French Grey | #ABA4A1
+PC1074 | 70% French Grey | #7B6D62
+PC1076 | 90% French Grey | #292726
+PC1078 | Black Cherry | #520040
+PC1079 | Blue Violet Lake | #4575BF
+PC1080 | Beige Sienna | #DDA492
+PC1081 | Chestnut | #672F17
+PC1082 | Chocolate | #481B0F
+PC1083 | Putty Beige | #D6C3A5
+PC1084 | Ginger Root | #E7CEB1
+PC1085 | Peach Beige | #E5C1A8
+PC1087 | Powder Blue | #B0D4E8
+PC1088 | Muted Turquoise | #68B2B8
+PC1089 | Pale Sage | #B6C4A2
+PC1090 | Kelp Green | #738C1C
+PC1091 | Green Ochre | #A08C1C
+PC1092 | Nectar | #F29C85
+PC1093 | Seashell Pink | #F6C5B8
+PC1094 | Sandbar Brown | #8C6D53
+PC1095 | Black Raspberry | #3B0A12
+PC1096 | Kelly Green | #2F6943
+PC1097 | Moss Green | #6E6D13
+PC1098 | Artichoke | #7F7315
+PC1099 | Espresso | #533D2E
+PC1100 | China Blue | #315AC7
+PC1101 | Denim Blue | #004993
+PC1102 | Blue Lake | #568BD2
+PC1103 | Caribbean Sea | #8BBBE0
+PC1104 | Amethyst | #7A66A8
+PC1105 | Orchid | #C39BC8

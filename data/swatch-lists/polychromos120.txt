@@ -1,0 +1,123 @@
+# Faber-Castell Polychromos 120 — number | name | hex (community-published values, not measured)
+# Corrections vs. the list as shared: "101 light flesh" is 132, "103 cinnamon" is 189;
+# 233 cold grey IV had RGB 142,178,152 contradicting its hex #8E9498 (hex kept).
+101 | white | #FFFFFF
+103 | ivory | #FFF4D8
+102 | cream | #FFF1B6
+104 | light yellow glaze | #F3EF6F
+205 | cadmium yellow lemon | #EBEA64
+105 | light cadmium yellow | #FFE73E
+106 | light chrome yellow | #FFDE45
+107 | cadmium yellow | #FFD530
+108 | dark cadmium yellow | #FFC220
+109 | dark chrome yellow | #FAA632
+111 | cadmium orange | #F78F26
+113 | orange glaze | #F48034
+115 | dark cadmium orange | #F47933
+117 | light cadmium red | #F05544
+118 | scarlet red | #E84D47
+121 | pale geranium lake | #EF4650
+219 | deep scarlet red | #E8495E
+223 | deep red | #E42F44
+217 | middle cadmium red | #BC454F
+126 | permanent carmine | #D82C4A
+225 | dark red | #A63055
+133 | magenta | #934E67
+142 | madder | #CD3F5C
+226 | alizarin crimson | #DF2D5D
+127 | pink carmine | #E85274
+124 | rose carmine | #E95C72
+123 | fuchsia | #EF4C86
+125 | middle purple pink | #C3408B
+128 | light purple pink | #F06D98
+129 | pink madder lake | #F389B2
+119 | light magenta | #D786B9
+135 | light red-violet | #AB68A1
+194 | red-violet | #88496D
+134 | crimson | #A14D9D
+160 | manganese violet | #9A69AD
+138 | violet | #8A6BAF
+136 | purple violet | #7358A0
+137 | blue violet | #59529E
+249 | mauve | #6157A1
+141 | Delft blue | #484F9F
+157 | dark indigo | #3E4A5B
+247 | indanthrene blue | #445E98
+151 | helioblue-reddish | #1770B8
+143 | cobalt blue | #056AB5
+120 | ultramarine | #506DB4
+140 | light ultramarine | #659AD2
+146 | sky blue | #86B2DF
+144 | cobalt blue-greenish | #156DB6
+110 | phthalo blue | #0B7DC2
+152 | middle phthalo blue | #309CD6
+145 | light phthalo blue | #43ACE1
+149 | bluish turquoise | #0077A2
+246 | Prussian blue | #126495
+155 | helio turquoise | #087E90
+153 | cobalt turquoise | #0082A2
+154 | light cobalt turquoise | #66CBDA
+156 | cobalt green | #01BABD
+158 | deep cobalt green | #146B60
+159 | Hooker's green | #0B7764
+264 | dark phthalo green | #009378
+276 | chrome oxide green fiery | #00987F
+161 | phthalo green | #00B091
+163 | emerald green | #0CB074
+162 | light phthalo green | #38BB8F
+171 | light green | #A0D185
+166 | grass green | #76C25F
+112 | leaf green | #49B95C
+266 | permanent green | #278A46
+167 | permanent green olive | #4C7A4F
+267 | pine green | #315C48
+278 | chrome oxide green | #4A614B
+165 | juniper green | #44694D
+173 | olive green yellowish | #5B5D44
+170 | may green | #9FBB56
+168 | earth green yellowish | #82A255
+174 | chromium green opaque | #65714F
+172 | earth green | #738C70
+169 | caput mortuum | #9A5D58
+192 | Indian red | #91474A
+263 | caput mortuum violet | #824E51
+193 | burnt carmine | #AA5164
+130 | dark flesh | #F69892
+131 | medium flesh | #F69C99
+132 | light flesh | #FBC29F
+189 | cinnamon | #E4A893
+191 | Pompeian red | #E77C83
+190 | Venetian red | #DC7E76
+188 | sanguine | #D77255
+187 | burnt ochre | #D89763
+186 | terracotta | #EC8E59
+183 | light yellow ochre | #FCBC5F
+185 | Naples yellow | #F8D25A
+184 | dark Naples ochre | #F5C25B
+268 | green gold | #CA9439
+182 | brown ochre | #C4925D
+180 | raw umber | #9A734A
+179 | bistre | #7C604C
+176 | Van Dyck brown | #6C5954
+178 | nougat | #927C6B
+280 | burnt umber | #685546
+283 | burnt siena | #895A47
+177 | walnut brown | #5D4F48
+175 | dark sepia | #474948
+275 | warm grey VI | #585557
+274 | warm grey V | #626060
+273 | warm grey IV | #7C7E7F
+272 | warm grey III | #A8A59F
+271 | warm grey II | #C8C1BE
+270 | warm grey I | #D9D0CE
+230 | cold grey I | #CAD1D8
+231 | cold grey II | #BEC4CC
+232 | cold grey III | #ACB1B8
+233 | cold grey IV | #8E9498
+234 | cold grey V | #6E7176
+235 | cold grey VI | #575758
+181 | Payne's grey | #484E55
+199 | black | #050505
+251 | silver | #ABADB0
+250 | gold | #CDC08D
+252 | copper | #B09092
