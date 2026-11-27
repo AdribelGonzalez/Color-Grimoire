@@ -10,6 +10,7 @@ import { loadPalette } from '@/lib/palettes';
 import { removeImage, signedUrl, supabase } from '@/lib/supabase';
 import { Flower } from '@/components/Flower';
 import { Legend, MatchRow } from '@/components/Matches';
+import { SetChooser, useMatchSets } from '@/components/SetChooser';
 import { ErrorNote, Loading, PageHead, useAsync, useToast } from '@/components/ui';
 
 async function load(id: string) {
@@ -28,6 +29,7 @@ export default function PalettePage() {
   const [medium, setMedium] = useState<string | null>(null);
 
   const index = useMemo(() => indexEntries(data?.entries ?? []), [data]);
+  const sets = useMatchSets(data?.entries);
   const media = useMemo(() => MEDIA.filter(([m]) => index.some((x) => x.e.medium === m)), [index]);
 
   if (loading && !data) return <main className="wrap"><Loading what="this palette" /></main>;
@@ -35,10 +37,10 @@ export default function PalettePage() {
   if (!data?.palette) return <main className="wrap"><p className="empty">Palette not found.</p></main>;
   const p = data.palette;
 
-  const filter = (e: StashEntry) => !medium || e.medium === medium;
+  const filter = (e: StashEntry) => (!medium || e.medium === medium) && sets.filter(e);
   const picks = p.palette_colors.map((c) => {
     // a color picked straight from a supply shows that supply first
-    const src = c.source_key ? index.find((x) => x.e.key === c.source_key && filter(x.e)) : undefined;
+    const src = c.source_key ? index.find((x) => x.e.key === c.source_key) : undefined;
     const rest = nearest(index, c.hex, src ? 2 : 3, filter, src?.e.key);
     const best = src ? [{ e: src.e, de: de00(hexToLab(c.hex), src.lab) }, ...rest] : rest;
     return { c, best, picked: !!src };
@@ -96,6 +98,7 @@ export default function PalettePage() {
             <h2>Pull from my bag</h2>
             <span className="sub">Closest supplies in your stash</span>
           </div>
+          <div className="mb-2"><SetChooser sets={sets.sets} chosen={sets.chosen} onChange={sets.setChosen} /></div>
           {media.length > 1 && (
             <div className="scroll-x mb-3">
               <button className="filter" aria-pressed={!medium} onClick={() => setMedium(null)}>Everything</button>

@@ -23,6 +23,8 @@ When an update adds a file to [`supabase/migrations/`](supabase/migrations/), ru
 | File | What it adds |
 |---|---|
 | `002_shared_paper_tags_pair_notes.sql` | Shared "on paper" colors and tags, pairing notes, palette reference images and source links |
+| `003_book_pages_sharing_covers.sql` | Book pages from PDFs/photos, physical/scanned/digital, covers, sharing planned pages |
+| `004_fix_parent_owner_check.sql` | Fixes the "record new has no field project_id" error when saving palettes |
 
 ### 2. Lock sign-in to invited people and create your logins
 1. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up". Keep **Email** enabled.

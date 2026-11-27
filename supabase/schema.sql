@@ -347,24 +347,29 @@ create policy "profiles self" on public.profiles for all to authenticated
   using (id = auth.uid()) with check (id = auth.uid());
 
 -- Child rows must belong to a parent you own (stops attaching pins to someone else's project)
-create or replace function public.check_parent_owner() returns trigger
+create or replace function public.check_pin_owner() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if tg_table_name = 'project_pins' and not exists
-     (select 1 from projects where id = new.project_id and user_id = new.user_id) then
+  if not exists (select 1 from projects where id = new.project_id and user_id = new.user_id) then
     raise exception 'project not owned';
-  elsif tg_table_name = 'palette_colors' and not exists
-     (select 1 from palettes where id = new.palette_id and user_id = new.user_id) then
+  end if;
+  return new;
+end $$;
+create or replace function public.check_palette_color_owner() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from palettes where id = new.palette_id and user_id = new.user_id) then
     raise exception 'palette not owned';
   end if;
   return new;
 end $$;
 drop trigger if exists pins_owner on public.project_pins;
 create trigger pins_owner before insert or update on public.project_pins
-  for each row execute function public.check_parent_owner();
+  for each row execute function public.check_pin_owner();
 drop trigger if exists palcolors_owner on public.palette_colors;
 create trigger palcolors_owner before insert or update on public.palette_colors
-  for each row execute function public.check_parent_owner();
+  for each row execute function public.check_palette_color_owner();
+drop function if exists public.check_parent_owner();
 
 -- =====================================================================
 -- STORAGE — one private bucket, files live under <user_id>/...

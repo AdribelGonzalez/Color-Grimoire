@@ -3,11 +3,15 @@
 // right = name, tags, the palette itself, reference image and source. Two columns in landscape.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Check, ImagePlus, Link2, Search, Trash2, Wand2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Dices, ImagePlus, Link2, Lock, LockOpen, ScanText, Search, Trash2, Wand2, X } from 'lucide-react';
 import { FAMILIES, isHex } from '@/lib/color';
 import { loadStash, sortEntries, type StashEntry } from '@/lib/data';
 import { compressImage, dominantColors } from '@/lib/image';
 import { savePalette, type DraftColor, type Palette } from '@/lib/palettes';
+import { generatePalette, HARMONIES, VIBES, type Harmony, type Vibe } from '@/lib/harmony';
+import { indexEntries, nearest } from '@/lib/match';
+import { readCodes } from '@/lib/ocr';
+import { SetChooser, setKey, useMatchSets } from './SetChooser';
 import { removeImage, signedUrl, uploadImage } from '@/lib/supabase';
 import { ColorEditor } from './ColorEditor';
 import { Flower } from './Flower';
@@ -16,7 +20,7 @@ import { MediumIcon } from './MediumIcon';
 import { TagInput, useAsync, useToast } from './ui';
 
 const PALETTE_TAGS = ['cozy', 'autumn', 'spooky', 'spring', 'pastel', 'kitchen', 'cafe', 'botanical', 'winter', 'retro'];
-type Mode = 'shot' | 'stash' | 'pick';
+type Mode = 'shot' | 'stash' | 'gen' | 'pick';
 
 export function PaletteEditor({ initial, startMode = 'shot' }: { initial?: Palette | null; startMode?: Mode }) {
   const router = useRouter();
@@ -40,6 +44,38 @@ export function PaletteEditor({ initial, startMode = 'shot' }: { initial?: Palet
   const [pickHex, setPickHex] = useState<string | null>('#cdbcff');
   const [busy, setBusy] = useState(false);
   const pixels = useRef<ImageData | null>(null);
+  const sets = useMatchSets(stash.data?.entries);
+  const [snap, setSnap] = useState(true);
+  const [ocr, setOcr] = useState<{ busy: boolean; progress: number; unknown: string[] } | null>(null);
+  const snapIndex = useMemo(() => indexEntries((stash.data?.entries ?? []).filter(sets.filter)), [stash.data, sets.filter]);
+
+  /** A color from a screenshot or the generator: snapped to the closest marker in the chosen sets, or kept as hex. */
+  const toDraft = (hex: string): DraftColor => {
+    if (snap && snapIndex.length) {
+      const best = nearest(snapIndex, hex, 1)[0];
+      if (best) return { hex: best.e.hex!, label: best.e.code || best.e.name, source_key: best.e.key };
+    }
+    return { hex, label: null, source_key: null };
+  };
+  const addSampled = (hex: string) => add(toDraft(hex));
+
+  async function readMarkerCodes() {
+    if (!shotFile) return;
+    const entries = stash.data?.entries ?? [];
+    // candidates: chosen sets first (so a shared code resolves to the set you picked), then everything else
+    const order = (e: StashEntry) => { const i = sets.chosen.indexOf(setKey(e)); return i < 0 ? 999 : i; };
+    const candidates = entries.filter((e) => isHex(e.hex)).sort((a, b) => order(a) - order(b));
+    setOcr({ busy: true, progress: 0, unknown: [] });
+    try {
+      const { hits, unknown } = await readCodes(shotFile, candidates, (p) => setOcr((o) => (o ? { ...o, progress: p } : o)));
+      hits.forEach((h) => add({ hex: h.entry.hex!, label: h.entry.code || h.entry.name, source_key: h.entry.key }));
+      setOcr({ busy: false, progress: 1, unknown });
+      toast(hits.length ? `Found ${hits.length} marker code${hits.length > 1 ? 's' : ''}` : 'No marker codes found. Try tapping the colors instead');
+    } catch (e) {
+      setOcr(null);
+      toast(e instanceof Error ? e.message : 'Could not read the image');
+    }
+  }
 
   useEffect(() => {
     if (refFile) { const u = URL.createObjectURL(refFile); setRefPreview(u); return () => URL.revokeObjectURL(u); }
@@ -87,12 +123,15 @@ export function PaletteEditor({ initial, startMode = 'shot' }: { initial?: Palet
         <div className="flex flex-wrap gap-2">
           <button className="mode" aria-pressed={mode === 'shot'} onClick={() => setMode('shot')}>Screenshot</button>
           <button className="mode" aria-pressed={mode === 'stash'} onClick={() => setMode('stash')}>My supplies</button>
+          <button className="mode" aria-pressed={mode === 'gen'} onClick={() => setMode('gen')}>Generator</button>
           <button className="mode" aria-pressed={mode === 'pick'} onClick={() => setMode('pick')}>Color picker</button>
         </div>
 
         {mode === 'shot' && (
           <>
-            <p className="sub">Tap colors on a screenshot, or auto-find the 5 main ones. The screenshot isn&apos;t saved unless you use it as the reference image.</p>
+            <p className="sub">Read the marker codes printed on a shared palette, tap colors, or auto-find the 5 main ones. The screenshot isn&apos;t saved unless you use it as the reference image.</p>
+            <SetChooser sets={sets.sets} chosen={sets.chosen} onChange={sets.setChosen} label="Codes and colors come from" />
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} /> Turn tapped colors into the closest marker (off = keep exact hex)</label>
             <div className="flex flex-wrap gap-2">
               <label className="btn primary">
                 <ImagePlus size={18} /> {shotSrc ? 'Different screenshot' : 'Choose screenshot'}
@@ -104,21 +143,38 @@ export function PaletteEditor({ initial, startMode = 'shot' }: { initial?: Palet
                 }} />
               </label>
               {shotSrc && (
+                <button className="btn" disabled={ocr?.busy} onClick={readMarkerCodes}><ScanText size={18} /> {ocr?.busy ? `Reading… ${Math.round(ocr.progress * 100)}%` : 'Read marker codes'}</button>
+              )}
+              {shotSrc && (
                 <button className="btn" onClick={() => {
                   if (!pixels.current) return toast('Image still loading');
-                  dominantColors(pixels.current.data, 5).forEach((hex) => add({ hex, label: null, source_key: null }));
+                  dominantColors(pixels.current.data, 5).forEach(addSampled);
                 }}><Wand2 size={18} /> Auto-extract 5</button>
               )}
               {shotFile && shotFile !== refFile && (
                 <button className="btn small" onClick={() => { setRefFile(shotFile); toast('Set as reference image'); }}>Use as reference image</button>
               )}
             </div>
-            {shotSrc && <ImageSampler src={shotSrc} maxHeight="60dvh" onSample={(hex) => add({ hex, label: null, source_key: null })} onReady={(d) => (pixels.current = d)} />}
+            {ocr && !ocr.busy && ocr.unknown.length > 0 && (
+              <p className="note text-sm">Text that looked like codes but isn&apos;t in the chosen sets: {ocr.unknown.slice(0, 12).join(', ')}. Pick another set above and read again, or add those by hand.</p>
+            )}
+            {shotSrc && <ImageSampler src={shotSrc} maxHeight="60dvh" onSample={addSampled} onReady={(d) => (pixels.current = d)} />}
           </>
         )}
 
         {mode === 'stash' && (
           <SupplyPicker entries={stash.data?.entries ?? null} selected={new Set(colors.map((c) => c.source_key).filter(Boolean) as string[])} onToggle={toggleSupply} />
+        )}
+
+        {mode === 'gen' && (
+          <Generator
+            current={colors}
+            sets={sets}
+            snap={snap}
+            setSnap={setSnap}
+            toDraft={toDraft}
+            onApply={(next) => setColors(next)}
+          />
         )}
 
         {mode === 'pick' && (
@@ -220,6 +276,87 @@ function SupplyPicker({ entries, selected, onToggle }: { entries: StashEntry[] |
             </button>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+function Generator({ current, sets, snap, setSnap, toDraft, onApply }: {
+  current: DraftColor[];
+  sets: ReturnType<typeof useMatchSets>;
+  snap: boolean;
+  setSnap: (v: boolean) => void;
+  toDraft: (hex: string) => DraftColor;
+  onApply: (c: DraftColor[]) => void;
+}) {
+  const [harmony, setHarmony] = useState<Harmony>('analogous');
+  const [vibe, setVibe] = useState<Vibe>('muted');
+  const [count, setCount] = useState(Math.max(5, current.length || 5));
+  const [locked, setLocked] = useState<string[]>(() => current.slice(0, 1).map((c) => c.hex));
+  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e6));
+  const [base, setBase] = useState<string | null>(current[0]?.hex ?? '#a7c4a0');
+  const preview = useMemo(
+    () => generatePalette({ locked, count, harmony, vibe, seed }).map((hex, i) => (i < locked.length ? { hex, label: null, source_key: null } : toDraft(hex))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [locked, count, harmony, vibe, seed, snap, sets.chosen],
+  );
+  const lockedDrafts = (hexes: string[]) => hexes.map((h) => current.find((c) => c.hex === h) ?? { hex: h, label: null, source_key: null });
+  const toggleLock = (hex: string) => setLocked((l) => (l.includes(hex) ? l.filter((x) => x !== hex) : [...l, hex]));
+  return (
+    <div className="grid gap-3">
+      <p className="sub">Lock the colors you love, pick a harmony and a vibe, then roll until it feels right.</p>
+      <div className="grid gap-1.5">
+        <span className="sub text-xs font-semibold">Locked colors (the palette is built around the first one):</span>
+        <div className="flex flex-wrap items-center gap-2">
+          {locked.map((h) => (
+            <button key={h} type="button" className="swatch-btn" onClick={() => toggleLock(h)} title="Unlock">
+              <span className="relative"><Flower hex={h} size={40} stroke={2.5} /><Lock size={14} className="absolute -right-1 -bottom-1" /></span>
+              <small>{h}</small>
+            </button>
+          ))}
+          {current.filter((c) => !locked.includes(c.hex)).slice(0, 8).map((c) => (
+            <button key={c.hex + c.source_key} type="button" className="swatch-btn opacity-60" onClick={() => toggleLock(c.hex)} title="Lock this color">
+              <span className="relative"><Flower hex={c.hex} size={32} stroke={2} /><LockOpen size={12} className="absolute -right-1 -bottom-1" /></span>
+              <small>{c.label ?? c.hex}</small>
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input type="color" value={base ?? '#a7c4a0'} onChange={(e) => setBase(e.target.value)} aria-label="Color to lock" style={{ width: 40, height: 34, border: '2px solid var(--ink)', borderRadius: 10, padding: 0 }} />
+          <button type="button" className="btn small" onClick={() => base && !locked.includes(base) && setLocked([...locked, base])}><Lock size={14} /> Lock this color</button>
+        </div>
+      </div>
+      <div className="grid gap-1">
+        <span className="sub text-xs font-semibold">Harmony</span>
+        <div className="flex flex-wrap gap-1.5">
+          {(Object.keys(HARMONIES) as Harmony[]).map((h) => <button key={h} type="button" className="filter" aria-pressed={harmony === h} onClick={() => setHarmony(h)}>{HARMONIES[h].label}</button>)}
+        </div>
+      </div>
+      <div className="grid gap-1">
+        <span className="sub text-xs font-semibold">Vibe</span>
+        <div className="flex flex-wrap gap-1.5">
+          {(Object.keys(VIBES) as Vibe[]).map((v) => <button key={v} type="button" className="filter" aria-pressed={vibe === v} onClick={() => setVibe(v)}>{VIBES[v].label}</button>)}
+        </div>
+      </div>
+      <label className="label max-w-[240px]"><span>How many colors: {count}</span>
+        <input type="range" min={Math.max(2, locked.length)} max={12} value={count} onChange={(e) => setCount(+e.target.value)} />
+      </label>
+      <SetChooser sets={sets.sets} chosen={sets.chosen} onChange={sets.setChosen} label="Turn generated colors into markers from" />
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} /> Use my closest markers (off = exact color theory hexes)</label>
+      <div className="flex flex-wrap gap-2 rounded-2xl p-3" style={{ border: '2.5px dashed var(--ink)', background: 'var(--lav-soft)' }}>
+        {preview.map((c, i) => (
+          <div key={i} className="grid justify-items-center gap-0.5">
+            <span className="relative">
+              <Flower hex={c.hex} size={52} face={i === 0} tilt={c.hex + i} />
+              {i < locked.length && <Lock size={14} className="absolute -right-1 -bottom-1" />}
+            </span>
+            <small className="text-xs">{c.label ?? c.hex}</small>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" onClick={() => setSeed(Math.floor(Math.random() * 1e6))}><Dices size={18} /> Roll again</button>
+        <button type="button" className="btn primary" onClick={() => onApply([...lockedDrafts(locked), ...preview.slice(locked.length)])}>Use this palette</button>
       </div>
     </div>
   );

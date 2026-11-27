@@ -17,7 +17,8 @@
     "next": "15.5.29",
     "pdfjs-dist": "4.10.38",
     "react": "19.2.0",
-    "react-dom": "19.2.0"
+    "react-dom": "19.2.0",
+    "tesseract.js": "5.1.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",
