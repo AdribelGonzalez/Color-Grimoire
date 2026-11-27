@@ -4,9 +4,9 @@
 --
 -- Two kinds of data:
 --   CATALOG (shared): brands, product lines, every color in a line, papers,
---     coloring books. Any signed-in user can read; any signed-in user can
---     add; only the person who added a row can edit/delete it.
---     Seeded rows (created_by IS NULL) are read-only from the app.
+--     coloring books. Any signed-in user can read, add and edit (every edit
+--     is logged in catalog_history). Only the person who added a row can
+--     delete it; seeded rows (created_by IS NULL) can't be deleted in-app.
 --   PERSONAL (private): your stash, palettes, projects, pins, paper tests,
 --     photos. Only the owner (auth.uid()) can see or touch them.
 -- =====================================================================
@@ -274,23 +274,59 @@ create table if not exists public.match_feedback (
   created_at timestamptz not null default now()
 );
 
+-- Edit history for the shared catalog (so a mistaken edit can be reverted)
+create table if not exists public.catalog_history (
+  id         bigint generated always as identity primary key,
+  table_name text not null,
+  row_id     uuid not null,
+  action     text not null,                        -- 'UPDATE' | 'DELETE'
+  old_row    jsonb not null,
+  changed_by uuid references auth.users(id) on delete set null,
+  changed_at timestamptz not null default now()
+);
+alter table public.catalog_history enable row level security;
+drop policy if exists "catalog_history read" on public.catalog_history;
+create policy "catalog_history read" on public.catalog_history for select to authenticated using (true);
+
+create or replace function public.log_catalog_change() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into catalog_history (table_name, row_id, action, old_row, changed_by)
+  values (tg_table_name, old.id, tg_op, to_jsonb(old), auth.uid());
+  if tg_op = 'UPDATE' then
+    new.updated_by = auth.uid();
+    new.updated_at = now();
+    new.created_by = old.created_by;               -- can't take over someone's row
+    return new;
+  end if;
+  return old;
+end $$;
+
 -- =====================================================================
 -- ROW LEVEL SECURITY
 -- =====================================================================
 do $$
 declare t text;
 begin
-  -- shared catalog: read for signed-in, insert for signed-in, edit own rows
+  -- shared catalog: every signed-in user can read, add AND edit any entry.
+  -- Delete is limited to whoever added the row (seeded rows can't be deleted
+  -- from the app) so nobody wipes a whole set by accident. Every edit is
+  -- logged in catalog_history so a bad change can be undone.
   foreach t in array array['brands','product_lines','catalog_colors','papers','books'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists "%1$s read" on public.%1$I', t);
     execute format('drop policy if exists "%1$s insert" on public.%1$I', t);
     execute format('drop policy if exists "%1$s update own" on public.%1$I', t);
+    execute format('drop policy if exists "%1$s update" on public.%1$I', t);
     execute format('drop policy if exists "%1$s delete own" on public.%1$I', t);
     execute format('create policy "%1$s read" on public.%1$I for select to authenticated using (true)', t);
     execute format('create policy "%1$s insert" on public.%1$I for insert to authenticated with check (created_by = auth.uid())', t);
-    execute format('create policy "%1$s update own" on public.%1$I for update to authenticated using (created_by = auth.uid()) with check (created_by = auth.uid())', t);
+    execute format('create policy "%1$s update" on public.%1$I for update to authenticated using (true) with check (true)', t);
     execute format('create policy "%1$s delete own" on public.%1$I for delete to authenticated using (created_by = auth.uid())', t);
+    execute format('alter table public.%I add column if not exists updated_by uuid references auth.users(id) on delete set null', t);
+    execute format('alter table public.%I add column if not exists updated_at timestamptz not null default now()', t);
+    execute format('drop trigger if exists %1$s_audit on public.%1$I', t);
+    execute format('create trigger %1$s_audit before update or delete on public.%1$I for each row execute function public.log_catalog_change()', t);
   end loop;
 
   -- personal tables: owner only
