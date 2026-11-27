@@ -66,42 +66,20 @@ export function CodePad({ idx, onAdd, addedKeys }: { idx: CodeIndex; onAdd: (h: 
       </div>
 
       {/* display */}
-      <div className="flex items-center gap-2 rounded-2xl px-3 py-2" style={{ border: '3px solid var(--ink)', background: 'var(--field)' }}>
-        <span className="min-w-0 flex-1 font-[family-name:var(--font-display)] text-[2rem] leading-none font-bold tracking-wider">
-          {typed || <span className="sub text-[1.2rem] font-normal">Tap a prefix, then numbers</span>}
+      <div className="flex h-[60px] items-center gap-2 overflow-hidden rounded-2xl px-3" style={{ border: '3px solid var(--ink)', background: 'var(--field)' }}>
+        <span className="min-w-0 flex-1 truncate font-[family-name:var(--font-display)] text-[2rem] leading-none font-bold tracking-wider">
+          {typed || (flash
+            ? <span className="text-[1rem] font-semibold tracking-normal" style={{ color: 'var(--lav-deep)' }}>✓ Added {flash}</span>
+            : <span className="sub text-[1rem] font-normal tracking-normal">Tap a prefix, then numbers</span>)}
         </span>
         {exact && (
-          <button type="button" className="btn primary" onClick={() => add(exact)}>
-            <Flower hex={exact.entry.hex} size={26} stroke={2} />
-            {exact.via === 'old' ? <>Add {typed} → {exact.entry.code} <span className="text-xs font-normal">(old code)</span></> : <>Add {exact.entry.code}</>}
+          <button type="button" className="btn small primary shrink-0" onClick={() => add(exact)} title={exact.via === 'old' ? `${typed} is an old code for ${exact.entry.code}` : undefined}>
+            <Flower hex={exact.entry.hex} size={22} stroke={2} />
+            {exact.via === 'old' ? <>Add → {exact.entry.code} <span className="text-[10px] font-normal">old</span></> : <>Add</>}
           </button>
         )}
         {typed && <button type="button" className="btn small icon" aria-label="Clear" onClick={() => setTyped('')}><X size={16} /></button>}
       </div>
-      {flash && <p className="text-sm font-semibold" style={{ color: 'var(--lav-deep)' }}>✓ Added {flash}</p>}
-
-      {/* live suggestions */}
-      {typed && (
-        sugg.length ? (
-          <div className="flex flex-wrap gap-1.5">
-            {sugg.map((s) => {
-              const on = addedKeys.has(s.entry.key);
-              return (
-                <button key={s.via + s.code} type="button" onClick={() => { const h = resolveCode(idx, s.code, s.via); if (h) add(h); }}
-                  className="flex items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-1"
-                  style={{ border: '2px solid var(--ink)', background: on ? 'var(--lav-soft)' : 'var(--field)' }}>
-                  <Flower hex={s.entry.hex} size={26} stroke={2} />
-                  <span className="text-left leading-tight">
-                    <b className="block font-[family-name:var(--font-display)] text-[1.05rem]">{s.code}{s.via === 'old' && <span className="sub text-[10px] font-normal"> old</span>}</b>
-                    <span className="sub block max-w-[9rem] truncate text-[11px]">{s.via === 'old' ? `new ${s.entry.code} · ` : s.entry.altCode ? `old ${s.entry.altCode} · ` : ''}{s.entry.name || s.entry.line}</span>
-                  </span>
-                  {on && <Check size={14} />}
-                </button>
-              );
-            })}
-          </div>
-        ) : <p className="sub text-sm">No code starts with “{typed}” in the chosen sets.</p>
-      )}
 
       {/* prefixes */}
       <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-7">
@@ -120,6 +98,27 @@ export function CodePad({ idx, onAdd, addedKeys }: { idx: CodeIndex; onAdd: (h: 
           <button key={d} type="button" className={key} style={keyStyle} onClick={() => press(d)}>{d}</button>
         ))}
         <button type="button" className={key} style={keyStyle} aria-label="Delete" onClick={() => setTyped(typed.slice(0, -1))}><Delete size={22} /></button>
+      </div>
+
+      {/* live suggestions: one fixed-height row under the keypad, so the keys never move */}
+      <div className="scroll-x min-h-[46px] items-center" aria-live="polite">
+        {!typed ? (
+          <span className="sub text-xs">Matching markers show up here as you type.</span>
+        ) : sugg.length ? sugg.map((s) => {
+          const on = addedKeys.has(s.entry.key);
+          return (
+            <button key={s.via + s.code} type="button" onClick={() => { const h = resolveCode(idx, s.code, s.via); if (h) add(h); }}
+              className="flex shrink-0 items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-1"
+              style={{ border: '2px solid var(--ink)', background: on ? 'var(--lav-soft)' : 'var(--field)' }}>
+              <Flower hex={s.entry.hex} size={26} stroke={2} />
+              <span className="text-left leading-tight">
+                <b className="block font-[family-name:var(--font-display)] text-[1.05rem]">{s.code}{s.via === 'old' && <span className="sub text-[10px] font-normal"> old</span>}</b>
+                <span className="sub block max-w-[9rem] truncate text-[11px]">{s.via === 'old' ? `new ${s.entry.code} · ` : s.entry.altCode ? `old ${s.entry.altCode} · ` : ''}{s.entry.name || s.entry.line}</span>
+              </span>
+              {on && <Check size={14} />}
+            </button>
+          );
+        }) : <span className="sub text-sm">No code starts with “{typed}” in the chosen sets.</span>}
       </div>
 
       {/* name search */}
