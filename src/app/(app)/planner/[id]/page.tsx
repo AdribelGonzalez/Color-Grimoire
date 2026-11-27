@@ -12,6 +12,7 @@ import { createProject, PROJECT_COLS, STATUS, useProjectOptions, type Project } 
 import { currentUserId, downloadImage, removeImage, signedUrl, supabase, uploadImage } from '@/lib/supabase';
 import { ProjectFields } from '@/components/ProjectFields';
 import { Flower } from '@/components/Flower';
+import { InspirationBoard } from '@/components/InspirationBoard';
 import { BackButton, ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
 
 interface Pin { id: string; stash_item_id: string | null; hex: string; label: string; x: number; y: number; note: string | null; fill: boolean }
@@ -51,6 +52,10 @@ export default function PlannerPage() {
   const router = useRouter();
   const toast = useToast();
   const { data, error, loading, reload } = useAsync(() => load(id), [id]);
+  useEffect(() => {
+    if (data?.mine) supabase().from('projects').update({ opened_at: new Date().toISOString() }).eq('id', id).then(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.mine, id]);
   const [pins, setPins] = useState<Pin[]>([]);
   const [brush, setBrush] = useState<Brush | null>(null);
   const [show, setShow] = useState(true);
@@ -401,6 +406,7 @@ export default function PlannerPage() {
             </section>
           </aside>
         </div>
+        <InspirationBoard projectId={project.id} readOnly={!mine} />
       </main>
       {editing && (
         <EditProject

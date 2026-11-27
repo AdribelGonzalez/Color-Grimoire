@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BookOpen, Check, Heart, ImagePlus, MapPin, Maximize2, Plus, Printer, Sparkles, Users } from 'lucide-react';
 import { compressImage } from '@/lib/image';
@@ -24,6 +24,13 @@ export default function PlannerPage() {
   const [inspCount, setInspCount] = useState<number | null>(null);
   const otherTab = favTab || inspTab;
   const favs = useAsync(loadFavoritePages);
+  // links from Home: /planner?tab=favorites|inspiration, /planner?new=1
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const t = q.get('tab');
+    if (t && ['favorites', 'inspiration', 'shared', 'planning', 'in_progress', 'finished'].includes(t)) setStatus(t);
+    if (q.get('new')) setCreating(true);
+  }, []);
   const list = sharedTab ? data?.shared ?? [] : (data?.mine ?? []).filter((p) => !status || p.status === status);
   return (
     <>

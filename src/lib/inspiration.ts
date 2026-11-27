@@ -13,24 +13,37 @@ export interface Inspiration {
   source: string | null;
   colors: string[];
   book_id: string | null;
+  project_id: string | null;
   created_at: string;
+  projects?: { id: string; title: string } | null;
   books?: { id: string; title: string; artist: string | null } | null;
 }
 
-const COLS = 'id, image_path, thumb_path, note, source, colors, book_id, created_at, books(id, title, artist)';
+const COLS = 'id, image_path, thumb_path, note, source, colors, book_id, project_id, created_at, books(id, title, artist), projects(id, title)';
 
-export async function loadInspirations(): Promise<Inspiration[]> {
-  const me = await currentUserId();
-  const { data, error } = await supabase().from('inspirations').select(COLS).eq('user_id', me).order('created_at', { ascending: false });
+/** My inspiration board (everything), one planned page's inspiration, or the latest few. */
+export async function loadInspirations(opts: { projectId?: string; limit?: number } = {}): Promise<Inspiration[]> {
+  let q = supabase().from('inspirations').select(COLS);
+  // a page's inspiration may be my friend's (shared page): RLS decides; the board is only mine
+  q = opts.projectId ? q.eq('project_id', opts.projectId) : q.eq('user_id', await currentUserId());
+  q = q.order('created_at', { ascending: false });
+  if (opts.limit) q = q.limit(opts.limit);
+  const { data, error } = await q;
   if (error) throw new Error(error.message);
   return (data ?? []) as unknown as Inspiration[];
+}
+
+/** Attach a board screenshot to a planned page (or detach it: back to the board only). */
+export async function setInspirationProject(id: string, projectId: string | null) {
+  const { error } = await supabase().from('inspirations').update({ project_id: projectId }).eq('id', id);
+  if (error) throw new Error(error.message);
 }
 
 export const VIEW_SIDE = 1600;
 export const THUMB_SIDE = 480;
 
 /** Compress + upload one screenshot. Returns bytes saved vs the original, for a friendly toast. */
-export async function addInspiration(file: File, extra: { note?: string; source?: string; book_id?: string | null } = {}) {
+export async function addInspiration(file: File, extra: { note?: string; source?: string; book_id?: string | null; project_id?: string | null } = {}) {
   const me = await currentUserId();
   const img = await loadBitmap(file);
   const [full, thumb, colors] = await Promise.all([fitImage(img, VIEW_SIDE, 0.8), fitImage(img, THUMB_SIDE, 0.72), imageColors(img, 6)]);
@@ -40,7 +53,7 @@ export async function addInspiration(file: File, extra: { note?: string; source?
     thumb_path = await uploadImage(thumb, 'inspiration', 'thumb');
     const { error } = await supabase().from('inspirations').insert({
       user_id: me, image_path, thumb_path, colors,
-      note: extra.note?.trim() || null, source: extra.source?.trim() || null, book_id: extra.book_id ?? null,
+      note: extra.note?.trim() || null, source: extra.source?.trim() || null, book_id: extra.book_id ?? null, project_id: extra.project_id ?? null,
     });
     if (error) throw new Error(error.message);
   } catch (e) {

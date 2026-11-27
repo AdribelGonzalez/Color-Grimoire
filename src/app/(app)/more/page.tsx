@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Download, LogOut, Moon, Sun, SunMoon } from 'lucide-react';
+import { BookOpen, Download, Layers, LogOut, Moon, Sparkles, Sun, SunMoon } from 'lucide-react';
 import { buildBackup, download, stashCsv } from '@/lib/backup';
 import { storageUsage, supabase } from '@/lib/supabase';
 import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
@@ -77,6 +77,11 @@ export default function MorePage() {
     <>
       <PageHead eyebrow="Settings" title="More" />
       <main className="wrap">
+        <nav className="grid grid-cols-3 gap-3" aria-label="More places">
+          <Link href="/paper" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Layers size={26} /><b>Paper lab</b><span className="sub text-xs">How colors look on your paper</span></Link>
+          <Link href="/catalog" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Sparkles size={26} /><b>My sets</b><span className="sub text-xs">Mark what you own</span></Link>
+          <Link href="/books" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><BookOpen size={26} /><b>Books</b><span className="sub text-xs">Your coloring books</span></Link>
+        </nav>
         <section className="card grid gap-3">
           <h2>Theme</h2>
           <div className="flex flex-wrap gap-2">

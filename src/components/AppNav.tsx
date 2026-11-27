@@ -2,17 +2,17 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
-import { Palette, Sparkles, MapPin, Layers, BookOpen, Menu } from 'lucide-react';
+import { Palette, Sparkles, MapPin, BookOpen, Menu, Home } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
 
 const TABS = [
-  { href: '/', label: 'Stash', icon: Sparkles, match: (p: string) => p === '/' || p.startsWith('/stash') },
+  { href: '/', label: 'Home', icon: Home, match: (p: string) => p === '/' },
+  { href: '/stash', label: 'Stash', icon: Sparkles, match: (p: string) => p.startsWith('/stash') || p.startsWith('/catalog') },
   { href: '/palettes', label: 'Palettes', icon: Palette },
   { href: '/planner', label: 'Planner', icon: MapPin },
-  { href: '/paper', label: 'Paper', icon: Layers },
   { href: '/books', label: 'Books', icon: BookOpen },
-  { href: '/more', label: 'More', icon: Menu, match: (p: string) => p.startsWith('/more') || p.startsWith('/catalog') },
+  { href: '/more', label: 'More', icon: Menu, match: (p: string) => p.startsWith('/more') || p.startsWith('/paper') },
 ];
 
 export function AppNav() {

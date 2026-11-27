@@ -1,193 +1,272 @@
 'use client';
+// Home: pick up where I left off, pick my next page, and see my latest palettes and inspiration.
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Search } from 'lucide-react';
-import { FAMILIES, familyLabel, isHex, normalizeHex } from '@/lib/color';
-import { loadStash, MEDIA, sortEntries, type StashEntry } from '@/lib/data';
-import { indexEntries } from '@/lib/match';
+import { ArrowRight, Dices, Heart, MapPin, Palette as PaletteIcon, Plus, Search, Sparkles } from 'lucide-react';
+import { loadFavoritePages, type FavoritePage } from '@/lib/books';
+import { loadInspirations, type Inspiration } from '@/lib/inspiration';
+import { loadPalettes, type Palette } from '@/lib/palettes';
+import { createProject, PROJECT_COLS, STATUS, type Project } from '@/lib/projects';
+import { currentUserId, signedUrl, supabase } from '@/lib/supabase';
+import { Thumb } from '@/components/Thumb';
 import { Flower } from '@/components/Flower';
-import { Legend, MatchesByMedium } from '@/components/Matches';
-import { SwatchSheet } from '@/components/SwatchSheet';
-import { AddSupplySheet } from '@/components/AddSupplySheet';
-import { MediumIcon } from '@/components/MediumIcon';
-import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
+import { ErrorNote, Loading, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
 
-export default function StashPage() {
-  const { data, error, loading, reload } = useAsync(loadStash);
-  const [q, setQ] = useState('');
-  const [fam, setFam] = useState<string | null>(null);
-  const [medium, setMedium] = useState<string | null>(null);
-  const [lineKey, setLineKey] = useState<string | null>(null);
-  const [tag, setTag] = useState<string | null>(null);
-  const [needs, setNeeds] = useState(false);
-  const [open, setOpen] = useState<StashEntry | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [target, setTarget] = useState('');
-  // swatch book display options (remembered on this device)
-  const [view, setView] = useState<{ icon: boolean; set: boolean; group: 'family' | 'set' }>({ icon: true, set: false, group: 'family' });
+type DeskProject = Project & { updated_at?: string; opened_at?: string | null };
+
+async function loadHome() {
+  const sb = supabase();
+  const me = await currentUserId();
+  // opened_at arrives with update 014; fall back gracefully if it hasn't been run yet
+  const projects = async (): Promise<DeskProject[]> => {
+    const q = (cols: string) => sb.from('projects').select(cols).eq('user_id', me).order('updated_at', { ascending: false }).limit(30);
+    let r = await q(`${PROJECT_COLS}, updated_at, opened_at`);
+    if (r.error) r = await q(`${PROJECT_COLS}, updated_at`);
+    if (r.error) throw new Error(r.error.message);
+    return (r.data ?? []) as unknown as DeskProject[];
+  };
+  const [proj, favs, pals, insp, prof] = await Promise.allSettled([
+    projects(),
+    loadFavoritePages(),
+    loadPalettes(),
+    loadInspirations({ limit: 10 }),
+    sb.from('profiles').select('display_name').eq('id', me).maybeSingle(),
+  ]);
+  const val = <T,>(r: PromiseSettledResult<T>, d: T) => (r.status === 'fulfilled' ? r.value : d);
+  if (proj.status === 'rejected') throw proj.reason;
+  const last = (p: DeskProject) => Math.max(Date.parse(p.opened_at ?? '') || 0, Date.parse(p.updated_at ?? '') || 0);
+  const all = val(proj, []).sort((a, b) => last(b) - last(a));
+  const desk = all.filter((p) => p.status !== 'finished');
+  const finished = all.filter((p) => p.status === 'finished');
+  const hero = desk[0] ?? null;
+  let heroColors: string[] = [];
+  if (hero?.palette_id) {
+    const { data } = await sb.from('palette_colors').select('hex, position').eq('palette_id', hero.palette_id).order('position');
+    heroColors = ((data ?? []) as { hex: string }[]).map((c) => c.hex);
+  }
+  return {
+    hero, heroColors, desk: desk.slice(1, 7), lastFinished: finished[0] ?? null,
+    favorites: val(favs, [] as FavoritePage[]),
+    palettes: val(pals, [] as Palette[]).slice(0, 4),
+    inspiration: val(insp, [] as Inspiration[]),
+    name: prof.status === 'fulfilled' ? ((prof.value.data as { display_name?: string | null } | null)?.display_name ?? null) : null,
+  };
+}
+
+const LINES = [
+  'Your markers are uncapped and ready.',
+  'A little color goes a long way tonight.',
+  'Cozy page, cozy you.',
+  'Every page starts with one small flower.',
+  'The grimoire remembers where you stopped.',
+  'Brew a palette, pick a page, breathe.',
+];
+
+function greeting(d: Date) {
+  const h = d.getHours();
+  if (h < 5) return 'Witching hour';
+  if (h < 12) return 'Good morning';
+  if (h < 18) return 'Good afternoon';
+  if (h < 22) return 'Good evening';
+  return 'Late-night coloring';
+}
+
+export default function HomePage() {
+  const { data, error, loading } = useAsync(loadHome);
+  const router = useRouter();
+  const toast = useToast();
+  const [hello, setHello] = useState({ greet: 'Welcome back', line: LINES[0] });
+  const [surprise, setSurprise] = useState<FavoritePage | null>(null);
   useEffect(() => {
-    try { const v = localStorage.getItem('cg-swatch-view'); if (v) setView((d) => ({ ...d, ...JSON.parse(v) })); } catch {}
+    const d = new Date();
+    setHello({ greet: greeting(d), line: LINES[(d.getDate() + d.getMonth()) % LINES.length] });
   }, []);
-  const setViewOpt = (patch: Partial<typeof view>) =>
-    setView((v) => { const n = { ...v, ...patch }; try { localStorage.setItem('cg-swatch-view', JSON.stringify(n)); } catch {} return n; });
 
-  const entries = useMemo(() => (data?.entries ?? []).slice().sort(sortEntries), [data]);
-  const index = useMemo(() => indexEntries(entries), [entries]);
-  const allTags = useMemo(() => [...new Set(entries.flatMap((e) => e.tags))].sort(), [entries]);
-  const lines = useMemo(() => [...new Set(entries.map((e) => `${e.brand} ${e.line}`.trim()))].sort(), [entries]);
-  const media = useMemo(() => MEDIA.filter(([m]) => entries.some((e) => e.medium === m)), [entries]);
-
-  const shown = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return entries.filter(
-      (e) =>
-        (!fam || e.family === fam) &&
-        (!medium || e.medium === medium) &&
-        (!lineKey || `${e.brand} ${e.line}`.trim() === lineKey) &&
-        (!tag || e.tags.includes(tag)) &&
-        (!needs || !isHex(e.hex)) &&
-        (!s || [e.code, e.altCode, e.name, e.brand, e.line, e.hex, ...e.tags].some((v) => v?.toLowerCase().includes(s))),
-    );
-  }, [entries, q, fam, medium, lineKey, tag, needs]);
-
-  const grouped = useMemo(() => {
-    const g = new Map<string, StashEntry[]>();
-    const keyOf = (e: StashEntry) => (view.group === 'set' ? `${e.brand} ${e.line}`.trim() || 'Other' : isHex(e.hex) ? e.family ?? 'unsorted' : 'needs');
-    for (const e of shown) {
-      const k = keyOf(e);
-      if (!g.has(k)) g.set(k, []);
-      g.get(k)!.push(e);
-    }
-    if (view.group === 'set') return [...g.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-    const order = [...FAMILIES.map((f) => f[0] as string), 'unsorted', 'needs'];
-    return [...g.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
-  }, [shown, view.group]);
-
-  const targetHex = normalizeHex(target);
-  const needCount = entries.filter((e) => !isHex(e.hex)).length;
+  async function colorThis(p: FavoritePage) {
+    try {
+      const id = await createProject({
+        title: `${p.books?.title ?? 'Page'}${p.page_number ? ` p.${p.page_number}` : ''}`,
+        book_id: p.book_id, image_path: p.image_path, book_page_id: p.id, page_number: p.page_number,
+      });
+      router.push(`/planner/${id}`);
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not start the page'); }
+  }
+  const pickRandom = (not?: string) => {
+    const pool = (data?.favorites ?? []).filter((f) => f.id !== not);
+    if (pool.length) setSurprise(pool[Math.floor(Math.random() * pool.length)]);
+  };
 
   return (
     <>
-      <PageHead eyebrow="My stash" title="Color Grimoire" lede="Every marker, pen and pencil you own. Tap a flower to see its matches, or ✏️ to tweak it.">
-        <button className="btn primary" onClick={() => setAdding(true)}><Plus size={18} /> Add supply</button>
-        <Link href="/catalog" className="btn">My sets</Link>
+      <PageHead
+        eyebrow={`${hello.greet}${data?.name ? `, ${data.name}` : ''}`}
+        title="Color Grimoire"
+        lede={hello.line}
+      >
+        <Link href="/planner?new=1" className="btn primary"><Plus size={18} /> Start a new page</Link>
+        <Link href="/stash" className="btn"><Search size={18} /> Find a color</Link>
       </PageHead>
       <main className="wrap">
         {loading && !data && <Loading />}
         {error && <ErrorNote error={error} />}
-
-        {data && entries.length === 0 && (
-          <section className="card empty">
-            <Flower hex="#ffe2aa" size={90} face tilt="empty" />
-            <h2>Your stash is empty</h2>
-            <p>Open <b>My sets</b> and mark the marker and pencil sets you own. Every color in them appears here.</p>
-            <Link href="/catalog" className="btn primary">Choose my sets</Link>
-          </section>
-        )}
-
-        {entries.length > 0 && (
-          <section className="card">
-            <h2>What color are you looking for?</h2>
-            <p className="sub mb-3">Type a hex code or use the picker to find your closest marker, pen and pencil.</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <input className="input max-w-[220px]" placeholder="#c8a48f" value={target} onChange={(e) => setTarget(e.target.value)} spellCheck={false} autoCapitalize="off" style={{ fontFamily: 'var(--font-display)', fontSize: '1.3rem' }} />
-              <label className="btn small">
-                <input type="color" value={targetHex ?? '#cdbcff'} onChange={(e) => setTarget(e.target.value)} style={{ width: 28, height: 24, border: 0, padding: 0, background: 'none' }} /> Pick
-              </label>
-              {target && <button className="btn small ghost" onClick={() => setTarget('')}>Clear</button>}
-            </div>
-            {targetHex && (
-              <div className="mt-4 grid gap-3">
-                <div className="flex items-center gap-3"><Flower hex={targetHex} size={70} face /><span className="chip"><b>LOOKING FOR</b>{targetHex}</span></div>
-                <MatchesByMedium index={index} hex={targetHex} onOpen={setOpen} />
-                <Legend />
-              </div>
+        {data && (
+          <>
+            {/* 1. pick up where I left off */}
+            {data.hero ? (
+              <section className="card grid grid-cols-[110px_minmax(0,1fr)] gap-x-4 gap-y-3 sm:grid-cols-[220px_minmax(0,1fr)] [&>*]:min-w-0">
+                <Link href={`/planner/${data.hero.id}`} className="block" aria-label={`Open ${data.hero.title}`}>
+                  <Thumb path={data.hero.finished_image_path ?? data.hero.image_path} ratio="aspect-[4/5]" />
+                </Link>
+                <div className="grid content-start gap-2">
+                  <p className="eyebrow !m-0">Pick up where you left off</p>
+                  <h2 className="text-[clamp(1.5rem,5vw,2rem)] leading-none">{data.hero.title}</h2>
+                  <p className="sub text-sm">
+                    {data.hero.books ? `${data.hero.books.artist ? `${data.hero.books.artist} · ` : ''}${data.hero.books.title}` : data.hero.book_name ?? ''}
+                    {data.hero.page_number ? ` · p.${data.hero.page_number}` : ''}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="filter" aria-pressed>{STATUS.find((s) => s[0] === data.hero!.status)?.[1]}</span>
+                    {when(data.hero) && <span className="filter">{when(data.hero)}</span>}
+                  </div>
+                  {data.heroColors.length > 0 && (
+                    <div className="flex gap-1" aria-label="Palette">
+                      {data.heroColors.slice(0, 10).map((h, i) => <Flower key={`${h}${i}`} hex={h} size={30} stroke={2} />)}
+                    </div>
+                  )}
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    <Link href={`/planner/${data.hero.id}`} className="btn primary"><MapPin size={18} /> Keep coloring</Link>
+                  </div>
+                </div>
+                {data.desk.length > 0 && (
+                  <div className="col-span-2">
+                    <p className="sub mb-1.5 text-sm">Also on your desk</p>
+                    <div className="scroll-x !gap-3">
+                      {data.desk.map((p) => (
+                        <Link key={p.id} href={`/planner/${p.id}`} className="grid w-[104px] shrink-0 gap-1 no-underline" style={{ color: 'var(--ink)' }}>
+                          <Thumb path={p.finished_image_path ?? p.image_path} ratio="aspect-[4/5]" />
+                          <span className="line-clamp-2 text-xs leading-tight font-semibold">{p.title}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            ) : (
+              <section className="card empty">
+                <Flower hex="#cdbcff" size={80} face tilt="desk" />
+                <h2>Your desk is clear</h2>
+                <p>{data.lastFinished ? <>Last finished: <b>{data.lastFinished.title}</b>. What&apos;s next?</> : 'Pick a page below, or start one from a book or a photo.'}</p>
+                <Link href="/planner?new=1" className="btn primary"><Plus size={18} /> Start a new page</Link>
+              </section>
             )}
-          </section>
-        )}
 
-        {entries.length > 0 && (
-          <section className="card">
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2>Swatch book</h2>
-              <span className="sub">{shown.length} of {entries.length}</span>
-            </div>
-            <div className="grid gap-2.5">
-              <label className="relative block max-w-[360px]">
-                <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
-                <input type="search" className="input" style={{ paddingLeft: 36, borderRadius: 999 }} placeholder="Find a code, name or tag" value={q} onChange={(e) => setQ(e.target.value)} />
-              </label>
-              <div className="scroll-x">
-                <button className="filter" aria-pressed={!fam} onClick={() => setFam(null)}>All colors</button>
-                {FAMILIES.filter(([f]) => entries.some((e) => e.family === f)).map(([f, l]) => (
-                  <button key={f} className="filter" aria-pressed={fam === f} onClick={() => setFam(fam === f ? null : f)}>{l}</button>
-                ))}
+            {/* 2. my next page: saved for later */}
+            <section className="card grid grid-cols-1 gap-3 [&>*]:min-w-0">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <h2 className="text-[1.7rem]"><Heart size={20} className="mr-1 inline" />Your next page is waiting</h2>
+                  <p className="sub text-sm">{data.favorites.length ? 'Pages you saved for later. Tap one to start coloring.' : 'Hit the heart on any book page to save it for later: it lands here.'}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {data.favorites.length > 1 && <button className="btn small" onClick={() => pickRandom()}><Dices size={15} /> Surprise me</button>}
+                  {data.favorites.length > 0
+                    ? <Link href="/planner?tab=favorites" className="btn small">All {data.favorites.length} <ArrowRight size={14} /></Link>
+                    : <Link href="/books" className="btn small">Browse my books <ArrowRight size={14} /></Link>}
+                </div>
               </div>
-              {media.length > 1 && (
-                <div className="scroll-x">
-                  <button className="filter" aria-pressed={!medium} onClick={() => setMedium(null)}>All media</button>
-                  {media.map(([m, l]) => <button key={m} className="filter inline-flex items-center gap-1" aria-pressed={medium === m} onClick={() => setMedium(medium === m ? null : m)}><MediumIcon medium={m} size={16} title={false} />{l}</button>)}
-                </div>
-              )}
-              {lines.length > 1 && (
-                <div className="scroll-x">
-                  <button className="filter" aria-pressed={!lineKey} onClick={() => setLineKey(null)}>All sets</button>
-                  {lines.map((l) => <button key={l} className="filter" aria-pressed={lineKey === l} onClick={() => setLineKey(lineKey === l ? null : l)}>{l}</button>)}
-                </div>
-              )}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="sub text-xs">Show:</span>
-                <button className="filter" aria-pressed={view.icon} onClick={() => setViewOpt({ icon: !view.icon })}>Medium icon</button>
-                <button className="filter" aria-pressed={view.set} onClick={() => setViewOpt({ set: !view.set })}>Set name</button>
-                <span className="sub ml-2 text-xs">Group by:</span>
-                <button className="filter" aria-pressed={view.group === 'family'} onClick={() => setViewOpt({ group: 'family' })}>Color</button>
-                <button className="filter" aria-pressed={view.group === 'set'} onClick={() => setViewOpt({ group: 'set' })}>Set</button>
-              </div>
-              {(allTags.length > 0 || needCount > 0) && (
-                <div className="scroll-x">
-                  {needCount > 0 && <button className="filter" aria-pressed={needs} onClick={() => setNeeds(!needs)}>Needs a swatch ({needCount})</button>}
-                  {allTags.map((t) => <button key={t} className="filter" aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}>#{t}</button>)}
-                </div>
-              )}
-            </div>
-
-            {grouped.map(([k, list]) => (
-              <div key={k} className="mt-5">
-                <h3 className="text-[1.45rem]">
-                  {view.group === 'set' ? k : k === 'needs' ? 'Needs a swatch' : familyLabel(k)} <small className="sub font-[family-name:var(--font-body)] text-xs">{list.length}</small>
-                </h3>
-                <div className="swatch-grid mt-2">
-                  {list.map((e) => (
-                    <button key={e.key} className="swatch-btn" onClick={() => setOpen(e)} title={`${e.label}${e.name ? ' · ' + e.name : ''}`}>
-                      <span className="relative">
-                        <Flower hex={e.hex} size={46} stroke={2.5} tilt={e.key} />
-                        {view.icon && <span className="absolute -right-1.5 -bottom-1"><MediumIcon medium={e.medium} size={19} /></span>}
-                      </span>
-                      <b>{e.code || '—'}</b>
-                      {view.set && view.group !== 'set' && <small style={{ fontWeight: 600 }}>{e.line || e.brand}</small>}
-                      <small>{e.name || e.brandFamily || (view.set ? '' : e.line)}</small>
+              {data.favorites.length > 0 && (
+                <div className="scroll-x !gap-3">
+                  {data.favorites.slice(0, 12).map((p) => (
+                    <button key={p.id} type="button" className="grid w-[112px] shrink-0 gap-1 text-left" onClick={() => setSurprise(p)}>
+                      <Thumb path={p.image_path} ratio="aspect-[3/4]" />
+                      <span className="line-clamp-2 text-xs leading-tight font-semibold">{p.books?.title ?? 'Page'}{p.page_number ? ` · p.${p.page_number}` : ''}</span>
                     </button>
                   ))}
                 </div>
+              )}
+            </section>
+
+            {/* 3. latest palettes */}
+            <section className="card grid grid-cols-1 gap-3 [&>*]:min-w-0">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <h2 className="text-[1.7rem]"><PaletteIcon size={20} className="mr-1 inline" />Fresh palettes</h2>
+                <div className="flex gap-2">
+                  <Link href="/palettes/new" className="btn small"><Plus size={14} /> Brew one</Link>
+                  {data.palettes.length > 0 && <Link href="/palettes" className="btn small">All <ArrowRight size={14} /></Link>}
+                </div>
               </div>
-            ))}
-            {shown.length === 0 && <p className="empty">No swatches match those filters.</p>}
-          </section>
+              {data.palettes.length ? (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {data.palettes.map((p) => (
+                    <Link key={p.id} href={`/palettes/${p.id}`} className="grid gap-1.5 rounded-2xl p-2.5 no-underline" style={{ color: 'var(--ink)', border: '2.5px solid var(--ink)', background: 'var(--paper, #fff)' }}>
+                      <b className="font-[family-name:var(--font-display)] text-lg leading-none">{p.name}</b>
+                      <div className="flex h-6 overflow-hidden rounded-full" style={{ border: '2px solid var(--ink)' }}>
+                        {p.palette_colors.slice(0, 12).map((c) => <span key={c.id} className="flex-1" style={{ background: c.hex }} />)}
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              ) : <p className="sub text-sm">No palettes yet. Pull one from a screenshot, or mix one from your supplies.</p>}
+            </section>
+
+            {/* 4. inspiration */}
+            {data.inspiration.length > 0 && (
+              <section className="card grid grid-cols-1 gap-3 [&>*]:min-w-0">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <h2 className="text-[1.7rem]"><Sparkles size={20} className="mr-1 inline" />Inspiration</h2>
+                  <Link href="/planner?tab=inspiration" className="btn small">Board <ArrowRight size={14} /></Link>
+                </div>
+                <div className="scroll-x !gap-3">
+                  {data.inspiration.map((it) => (
+                    <Link key={it.id} href={it.project_id ? `/planner/${it.project_id}` : '/planner?tab=inspiration'} className="w-[92px] shrink-0">
+                      <Thumb path={it.thumb_path ?? it.image_path} ratio="aspect-[3/4]" />
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
         )}
       </main>
-
-      {open && (
-        <SwatchSheet
-          key={open.key}
-          entry={open}
-          index={index}
-          allTags={allTags}
-          onClose={() => setOpen(null)}
-          onOpen={setOpen}
-          onSaved={() => { setOpen(null); reload(); }}
+      {surprise && (
+        <NextPageSheet
+          page={surprise}
+          canShuffle={(data?.favorites.length ?? 0) > 1}
+          onShuffle={() => pickRandom(surprise.id)}
+          onColor={() => colorThis(surprise)}
+          onClose={() => setSurprise(null)}
         />
       )}
-      {adding && <AddSupplySheet allTags={allTags} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />}
     </>
+  );
+}
+
+function when(p: DeskProject) {
+  const t = Math.max(Date.parse(p.opened_at ?? '') || 0, Date.parse(p.updated_at ?? '') || 0);
+  if (!t) return null;
+  const days = Math.floor((Date.now() - t) / 86_400_000);
+  return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? `${days} days ago` : days < 30 ? `${Math.floor(days / 7)} wk ago` : null;
+}
+
+/** A saved page, big: start coloring it, or shuffle for another. */
+function NextPageSheet({ page, canShuffle, onShuffle, onColor, onClose }: { page: FavoritePage; canShuffle: boolean; onShuffle: () => void; onColor: () => Promise<void>; onClose: () => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setUrl(null); signedUrl(page.image_path).then(setUrl); }, [page.image_path]);
+  const title = useMemo(() => `${page.books?.title ?? 'Page'}${page.page_number ? ` · p.${page.page_number}` : ''}`, [page]);
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <div className="grid gap-3">
+        <div className="grid min-h-[200px] place-items-center rounded-2xl p-2" style={{ border: '2.5px solid var(--ink)', background: '#fff' }}>
+          {url ? <img src={url} alt={title} className="max-h-[55vh] w-auto object-contain" /> : <span className="sub">Loading…</span>}
+        </div>
+        {page.books?.artist && <p className="sub -mt-1 text-sm">{page.books.artist}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button className="btn primary" disabled={busy} onClick={async () => { setBusy(true); await onColor(); setBusy(false); }}><MapPin size={18} /> {busy ? 'Setting up…' : "Let's color this"}</button>
+          {canShuffle && <button className="btn" onClick={onShuffle}><Dices size={18} /> Another one</button>}
+        </div>
+      </div>
+    </Sheet>
   );
 }
