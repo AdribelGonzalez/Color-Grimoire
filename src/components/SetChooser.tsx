@@ -36,7 +36,7 @@ export function SetChooser({ sets, chosen, onChange, label = 'Match with' }: { s
       <span className="sub text-xs font-semibold">{label}:</span>
       <div className="scroll-x">
         <button type="button" className="filter" aria-pressed={all} onClick={() => onChange(all ? sets.filter(isDefault) : sets)}>All my sets</button>
-        {sets.map((s) => {
+        {[...chosen, ...sets.filter((x) => !chosen.includes(x))].map((s) => {
           const on = chosen.includes(s);
           return (
             <button key={s} type="button" className="filter" aria-pressed={on}

@@ -17,9 +17,26 @@ function variants(word: string): string[] {
   return [...out];
 }
 
+/** OCR sometimes adds one stray character (BG05 → "BGO05"). Try dropping one digit-part character; accept only a unique match. */
+function oneOff(word: string, byCode: Map<string, StashEntry>): StashEntry | undefined {
+  const m = word.toUpperCase().replace(/[^A-Z0-9.]/g, '').match(/^([A-Z]{1,4}?)([0-9OIS.]{2,6})$/);
+  if (!m) return undefined;
+  const digits = m[2].replace(/O/g, '0').replace(/I/g, '1').replace(/S/g, '5');
+  const hits = new Set<StashEntry>();
+  for (let i = 0; i < digits.length; i++) {
+    const e = byCode.get(m[1] + digits.slice(0, i) + digits.slice(i + 1));
+    if (e) hits.add(e);
+  }
+  return hits.size === 1 ? [...hits][0] : undefined;
+}
+
 export async function readCodes(image: Blob | string, candidates: StashEntry[], onProgress?: (p: number) => void) {
   const { createWorker } = await import('tesseract.js');
+  const base = `${window.location.origin}/tesseract`;
   const worker = await createWorker('eng', 1, {
+    workerPath: `${base}/worker.min.js`,
+    corePath: base,
+    langPath: base,
     logger: (m: { status: string; progress: number }) => { if (m.status === 'recognizing text') onProgress?.(m.progress); },
   });
   try {
@@ -40,6 +57,7 @@ export async function readCodes(image: Blob | string, candidates: StashEntry[], 
       const text = w.text.trim();
       let found: StashEntry | undefined;
       for (const v of variants(text)) { found = byCode.get(v); if (found) break; }
+      if (!found) found = oneOff(text, byCode);
       if (found) {
         if (!seen.has(found.key)) { seen.add(found.key); hits.push({ entry: found, text }); }
       } else if (/^[A-Z]{1,4}\d{1,4}$/i.test(text.replace(/[^A-Za-z0-9]/g, ''))) {
