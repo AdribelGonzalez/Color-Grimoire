@@ -8,11 +8,25 @@ export const FORMATS: [BookFormat, string][] = [['physical', 'Physical'], ['scan
 export interface Book {
   id: string; title: string; artist: string | null; series: string | null; year: number | null; isbn: string | null;
   page_count: number | null; paper_notes: string | null; cover_path: string | null;
+  publisher: string | null; imprint: string | null; description: string | null; pub_date: string | null;
+  source_url: string | null; editions: string | null;
 }
+export const isPRH = (b: Pick<Book, 'publisher'>) => /penguin|random house/i.test(b.publisher ?? '');
 export interface MyBook { id: string; book_id: string; status: 'owned' | 'wishlist' | 'finished'; format: BookFormat; drive_url: string | null; notes: string | null }
 export interface BookPage { id: string; book_id: string | null; page_number: number | null; title: string | null; image_path: string; source: 'pdf' | 'photo'; created_at: string }
 
-export const BOOK_COLS = 'id, title, artist, series, year, isbn, page_count, paper_notes, cover_path';
+export const BOOK_COLS = 'id, title, artist, series, year, isbn, page_count, paper_notes, cover_path, publisher, imprint, description, pub_date, source_url, editions';
+
+/** Put a book on my shelf (physical copy) or on my wishlist in one tap. */
+export async function setMyBook(bookId: string, status: MyBook['status'] | null, format: BookFormat = 'physical') {
+  const me = await currentUserId();
+  if (!status) { await supabase().from('my_books').delete().eq('book_id', bookId).eq('user_id', me); return; }
+  const { data } = await supabase().from('my_books').select('id').eq('book_id', bookId).eq('user_id', me).maybeSingle();
+  const { error } = data
+    ? await supabase().from('my_books').update({ status, ...(status === 'owned' ? { format } : {}) }).eq('id', data.id)
+    : await supabase().from('my_books').insert({ user_id: me, book_id: bookId, status, format });
+  if (error) throw new Error(error.message);
+}
 
 export async function loadBookPages(bookId: string): Promise<BookPage[]> {
   const { data, error } = await supabase()

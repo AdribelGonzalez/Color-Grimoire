@@ -1,10 +1,11 @@
 'use client';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, Eye, EyeOff, ImagePlus, Printer, Send, Trash2, Users } from 'lucide-react';
+import { Copy, Eye, EyeOff, ImagePlus, MapPin, PaintBucket, Printer, Send, Trash2, Users } from 'lucide-react';
 import { isDark, isHex } from '@/lib/color';
 import { loadStash, sortEntries, type StashEntry } from '@/lib/data';
 import { compressImage } from '@/lib/image';
+import { loadLineArt, renderFills, type LineArt } from '@/lib/fill';
 import { loadPalette } from '@/lib/palettes';
 import { indexEntries, nearest } from '@/lib/match';
 import { createProject, PROJECT_COLS, STATUS, useProjectOptions, type Project } from '@/lib/projects';
@@ -13,7 +14,7 @@ import { ProjectFields } from '@/components/ProjectFields';
 import { Flower } from '@/components/Flower';
 import { BackButton, ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
 
-interface Pin { id: string; stash_item_id: string | null; hex: string; label: string; x: number; y: number; note: string | null }
+interface Pin { id: string; stash_item_id: string | null; hex: string; label: string; x: number; y: number; note: string | null; fill: boolean }
 interface Brush { hex: string; label: string; sub?: string }
 
 async function load(id: string) {
@@ -27,7 +28,7 @@ async function load(id: string) {
   if (!project) return null;
   const p = project as unknown as Project;
   const [{ data: pins }, stash, palette, img, done, me] = await Promise.all([
-    sb.from('project_pins').select('id, stash_item_id, hex, label, x, y, note').eq('project_id', id).order('created_at'),
+    sb.from('project_pins').select('id, stash_item_id, hex, label, x, y, note, fill').eq('project_id', id).order('created_at'),
     loadStash(),
     p.palette_id ? loadPalette(p.palette_id) : Promise.resolve(null),
     signedUrl(p.image_path),
@@ -53,6 +54,10 @@ export default function PlannerPage() {
   const [pins, setPins] = useState<Pin[]>([]);
   const [brush, setBrush] = useState<Brush | null>(null);
   const [show, setShow] = useState(true);
+  const [tool, setTool] = useState<'fill' | 'pin'>('fill');
+  const [showColors, setShowColors] = useState(true);
+  const [art, setArt] = useState<LineArt | null>(null);
+  const fillRef = useRef<HTMLCanvasElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [source, setSource] = useState<'palette' | 'stash'>('stash');
@@ -62,6 +67,15 @@ export default function PlannerPage() {
   const drag = useRef<{ id: string | null; x0: number; y0: number; moved: boolean; pointer: number } | null>(null);
 
   useEffect(() => { if (data) { setPins(data.pins); if (data.palette?.palette_colors.length) setSource('palette'); } }, [data]);
+  // line art for the paint-bucket fill (computed on this device)
+  useEffect(() => {
+    setArt(null);
+    if (data?.img) loadLineArt(data.img).then(setArt).catch(() => setArt(null));
+  }, [data?.img]);
+  useEffect(() => {
+    if (!art || !fillRef.current) return;
+    renderFills(art, pins.filter((p) => p.fill).map((p) => ({ x: p.x, y: p.y, hex: p.hex })), fillRef.current);
+  }, [art, pins, showColors]);
 
   const brushes = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -93,12 +107,13 @@ export default function PlannerPage() {
   async function drop(x: number, y: number) {
     if (!brush) return toast('Pick a color first');
     const user_id = await currentUserId();
-    const tmp: Pin = { id: 'tmp-' + Date.now(), stash_item_id: null, hex: brush.hex, label: brush.label, x, y, note: null };
+    const fill = tool === 'fill';
+    const tmp: Pin = { id: 'tmp-' + Date.now(), stash_item_id: null, hex: brush.hex, label: brush.label, x, y, note: null, fill };
     setPins((p) => [...p, tmp]);
     const { data: row, error } = await supabase()
       .from('project_pins')
-      .insert({ user_id, project_id: project.id, hex: brush.hex, label: brush.label, x: +x.toFixed(3), y: +y.toFixed(3) })
-      .select('id, stash_item_id, hex, label, x, y, note')
+      .insert({ user_id, project_id: project.id, hex: brush.hex, label: brush.label, x: +x.toFixed(3), y: +y.toFixed(3), fill })
+      .select('id, stash_item_id, hex, label, x, y, note, fill')
       .single();
     if (error) { toast(error.message); setPins((p) => p.filter((q) => q.id !== tmp.id)); return; }
     setPins((p) => p.map((q) => (q.id === tmp.id ? { ...(row as Pin), x, y } : q)));
@@ -172,7 +187,14 @@ export default function PlannerPage() {
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-2">
+                  {mine && (
+                    <div className="flex gap-1" role="group" aria-label="Tool">
+                      <button className="mode !text-base" aria-pressed={tool === 'fill'} onClick={() => setTool('fill')}><PaintBucket size={15} className="mr-1 inline" />Fill</button>
+                      <button className="mode !text-base" aria-pressed={tool === 'pin'} onClick={() => setTool('pin')}><MapPin size={15} className="mr-1 inline" />Pin</button>
+                    </div>
+                  )}
                   <button className="btn small" onClick={() => setShow(!show)}>{show ? <EyeOff size={16} /> : <Eye size={16} />} {show ? 'Hide pins' : 'Show pins'}</button>
+                  <button className="btn small" onClick={() => setShowColors(!showColors)}>{showColors ? <EyeOff size={16} /> : <Eye size={16} />} {showColors ? 'Hide colors' : 'Show colors'}</button>
                   {data.done && <button className="btn small" onClick={() => setShowDone(!showDone)}>{showDone ? 'Show plan' : 'Show finished'}</button>}
                   {brush ? (
                     <span className="chip"><b>DROPPING</b><span className="inline-block h-3 w-3 rounded-full" style={{ background: brush.hex, border: '1.5px solid var(--ink)' }} /> {brush.label}</span>
@@ -206,14 +228,31 @@ export default function PlannerPage() {
                       else setSelected(d.id === selected ? null : d.id);
                     } else if (!d.moved) {
                       setSelected(null);
-                      if (show) drop(x, y);
+                      if (show || tool === 'fill') drop(x, y);
                     }
                   }}
                   onPointerCancel={() => (drag.current = null)}
                   onContextMenu={(e) => e.preventDefault()}
                 >
                   <img src={showDone && data.done ? data.done : data.img} alt={project.title} draggable={false} />
-                  {show && !showDone && pins.map((p) => (
+                  {!showDone && (
+                    <canvas
+                      ref={fillRef}
+                      className="pointer-events-none absolute inset-0 h-full w-full"
+                      style={{ mixBlendMode: 'multiply', opacity: showColors ? 1 : 0, width: '100%', height: '100%' }}
+                    />
+                  )}
+                  {!showDone && tool === 'fill' && mine && !art && pins.length === 0 && (
+                    <span className="pointer-events-none absolute top-2 left-2 rounded-full px-2 text-xs" style={{ background: 'var(--card)', border: '1.5px solid var(--ink)' }}>Preparing fill…</span>
+                  )}
+                  {show && !showDone && pins.map((p) => p.fill ? (
+                    <span
+                      key={p.id}
+                      data-pin={p.id}
+                      className="absolute -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full px-1 text-[10px] leading-[16px] font-bold whitespace-nowrap"
+                      style={{ left: `${p.x}%`, top: `${p.y}%`, pointerEvents: 'auto', touchAction: 'none', zIndex: p.id === selected ? 3 : 2, background: '#fffbf3', color: '#2f2734', border: `2px solid ${p.hex}`, boxShadow: p.id === selected ? '0 0 0 2px #8f6fe8' : '0 1px 0 #2f2734', opacity: 0.92 }}
+                    >{p.label}</span>
+                  ) : (
                     <span
                       key={p.id}
                       data-pin={p.id}
@@ -232,7 +271,7 @@ export default function PlannerPage() {
                   <div className="flex flex-wrap items-center gap-2 rounded-2xl p-2" style={{ border: '2.5px solid var(--ink)', background: 'var(--lav-soft)' }}>
                     <Flower hex={sel.hex} size={32} stroke={2} />
                     <b className="font-[family-name:var(--font-display)] text-lg">{sel.label}</b>
-                    <span className="sub text-xs">Drag the pin to move it</span>
+                    <span className="sub text-xs">{sel.fill ? 'Fill: drag the label to fill a different area' : 'Drag the pin to move it'}</span>
                     <button className="btn small ml-auto" onClick={() => deletePin(sel.id)}><Trash2 size={14} /> Remove pin</button>
                   </div>
                 )}
@@ -382,7 +421,7 @@ async function copyToMine(project: Project, pins: Pin[]): Promise<string> {
   });
   const user_id = await currentUserId();
   if (pins.length) {
-    const { error } = await supabase().from('project_pins').insert(pins.map((p) => ({ user_id, project_id: id, hex: p.hex, label: p.label, x: p.x, y: p.y, note: p.note })));
+    const { error } = await supabase().from('project_pins').insert(pins.map((p) => ({ user_id, project_id: id, hex: p.hex, label: p.label, x: p.x, y: p.y, note: p.note, fill: p.fill })));
     if (error) throw new Error(error.message);
   }
   return id;

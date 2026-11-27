@@ -2,9 +2,9 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { ExternalLink, Plus, Search } from 'lucide-react';
-import { BOOK_COLS, FORMATS, type Book, type BookFormat, type MyBook } from '@/lib/books';
+import { BOOK_COLS, FORMATS, isPRH, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { supabase } from '@/lib/supabase';
-import { BookSheet, Cover, FormatBadge } from '@/components/BookBits';
+import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
 import { ErrorNote, Loading, PageHead, PencilButton, useAsync } from '@/components/ui';
 
 async function load() {
@@ -22,7 +22,8 @@ async function load() {
 
 export default function BooksPage() {
   const { data, error, loading, reload } = useAsync(load);
-  const [show, setShow] = useState<'mine' | 'all'>('mine');
+  const [show, setShow] = useState<'mine' | 'wishlist' | 'all'>('mine');
+  const [pub, setPub] = useState<'prh' | 'self' | null>(null);
   const [artist, setArtist] = useState<string | null>(null);
   const [format, setFormat] = useState<BookFormat | null>(null);
   const [q, setQ] = useState('');
@@ -32,7 +33,9 @@ export default function BooksPage() {
   const shown = (data?.books ?? []).filter((b) => {
     const s = q.trim().toLowerCase();
     const m = mineBy.get(b.id);
-    return (show === 'all' || m) && (!format || m?.format === format) && (!artist || (b.artist ?? 'Unknown') === artist) &&
+    const shelf = show === 'all' || (show === 'mine' ? m && m.status !== 'wishlist' : m?.status === 'wishlist');
+    const pubOk = !pub || (pub === 'prh' ? isPRH(b) : !isPRH(b));
+    return shelf && pubOk && (!format || m?.format === format) && (!artist || (b.artist ?? 'Unknown') === artist) &&
       (!s || [b.title, b.artist, b.series].some((v) => v?.toLowerCase().includes(s)));
   });
   return (
@@ -43,6 +46,7 @@ export default function BooksPage() {
       <main className="wrap">
         <div className="flex flex-wrap gap-2">
           <button className="mode" aria-pressed={show === 'mine'} onClick={() => setShow('mine')}>My shelf</button>
+          <button className="mode" aria-pressed={show === 'wishlist'} onClick={() => setShow('wishlist')}>Wishlist{data ? ` (${data.mine.filter((m) => m.status === 'wishlist').length})` : ''}</button>
           <button className="mode" aria-pressed={show === 'all'} onClick={() => setShow('all')}>All books</button>
         </div>
         {loading && !data && <Loading what="your library" />}
@@ -53,6 +57,11 @@ export default function BooksPage() {
               <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
               <input type="search" className="input" style={{ paddingLeft: 36, borderRadius: 999 }} placeholder="Find a title or artist" value={q} onChange={(e) => setQ(e.target.value)} />
             </label>
+            <div className="scroll-x">
+              <button className="filter" aria-pressed={!pub} onClick={() => setPub(null)}>All publishers</button>
+              <button className="filter" aria-pressed={pub === 'prh'} onClick={() => setPub(pub === 'prh' ? null : 'prh')}>Penguin Random House</button>
+              <button className="filter" aria-pressed={pub === 'self'} onClick={() => setPub(pub === 'self' ? null : 'self')}>Self-published & others</button>
+            </div>
             <div className="scroll-x">
               <button className="filter" aria-pressed={!format} onClick={() => setFormat(null)}>All formats</button>
               {FORMATS.map(([f]) => <button key={f} className="filter" aria-pressed={format === f} onClick={() => setFormat(format === f ? null : f)}><FormatBadge format={f} /></button>)}
@@ -73,14 +82,17 @@ export default function BooksPage() {
                       <b className="block font-[family-name:var(--font-display)] text-[1.35rem] leading-tight">{b.title}</b>
                       <span className="sub text-sm">{[b.artist, b.series].filter(Boolean).join(' · ') || 'Artist unknown'}</span>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        {m && <FormatBadge format={m.format} />}
+                        {m && m.status !== 'wishlist' && <FormatBadge format={m.format} />}
+                        <PublisherBadge book={b} />
                         {m?.status === 'finished' && <span className="filter" aria-pressed>Finished ✓</span>}
                         {m?.status === 'wishlist' && <span className="filter">Wishlist</span>}
                         {n > 0 && <span className="sub text-xs">{n} page{n > 1 ? 's' : ''}</span>}
                       </div>
                       {b.paper_notes && <p className="text-xs" style={{ color: 'var(--warn)' }}>{b.paper_notes}</p>}
+                      {b.pub_date && b.pub_date > new Date().toISOString().slice(0, 10) && <p className="text-xs font-semibold">Coming {new Date(b.pub_date + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</p>}
                     </Link>
-                    <div className="grid justify-items-end gap-1.5">
+                    <div className="col-span-3 -mt-1"><ShelfButtons bookId={b.id} mine={m} onChange={reload} /></div>
+                    <div className="col-start-3 row-start-1 grid justify-items-end gap-1.5">
                       <PencilButton label="Edit book" onClick={() => setEdit(b)} />
                       {m?.drive_url && <a className="filter no-underline" style={{ color: 'var(--ink)' }} href={m.drive_url} target="_blank" rel="noopener noreferrer">PDF <ExternalLink size={11} className="inline" /></a>}
                     </div>

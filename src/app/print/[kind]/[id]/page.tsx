@@ -2,13 +2,14 @@
 // Print view for a book page or a planned page: the line art fills the sheet.
 // Optional: color pins on the art, plus a legend page listing every marker.
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { loadLineArt, renderFills } from '@/lib/fill';
 import { Printer } from 'lucide-react';
 import { isDark } from '@/lib/color';
 import { signedUrl, supabase } from '@/lib/supabase';
 import { BackButton, ErrorNote, useAsync } from '@/components/ui';
 
-interface Pin { hex: string; label: string; x: number; y: number }
+interface Pin { hex: string; label: string; x: number; y: number; fill?: boolean }
 
 async function load(kind: string, id: string) {
   const sb = supabase();
@@ -20,7 +21,7 @@ async function load(kind: string, id: string) {
   }
   const { data, error } = await sb.from('projects').select('title, image_path').eq('id', id).maybeSingle();
   if (error || !data) throw new Error(error?.message ?? 'Page not found');
-  const { data: pins } = await sb.from('project_pins').select('hex, label, x, y').eq('project_id', id);
+  const { data: pins } = await sb.from('project_pins').select('hex, label, x, y, fill').eq('project_id', id);
   return { title: data.title as string, img: await signedUrl(data.image_path as string | null), pins: ((pins ?? []) as Pin[]).map((p) => ({ ...p, x: +p.x, y: +p.y })) };
 }
 
@@ -30,6 +31,15 @@ export default function PrintPage() {
   const [withPins, setWithPins] = useState(false);
   const [legend, setLegend] = useState(true);
   const [size, setSize] = useState<'letter' | 'a4'>('letter');
+  const [withFills, setWithFills] = useState(true);
+  const fillRef = useRef<HTMLCanvasElement>(null);
+  const fills = (data?.pins ?? []).filter((p) => p.fill);
+  useEffect(() => {
+    if (!data?.img || !fills.length || !fillRef.current) return;
+    const canvas = fillRef.current;
+    loadLineArt(data.img).then((art) => renderFills(art, fills.map((f) => ({ x: f.x, y: f.y, hex: f.hex })), canvas)).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, withFills]);
   const hasPins = !!data?.pins.length;
   const legendRows = data ? [...new Map(data.pins.map((p) => [p.label + p.hex, p])).values()].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })) : [];
 
@@ -56,6 +66,7 @@ export default function PrintPage() {
         </div>
         {hasPins && (
           <div className="flex flex-wrap gap-2">
+            {fills.length > 0 && <label className="flex items-center gap-2"><input type="checkbox" checked={withFills} onChange={(e) => setWithFills(e.target.checked)} /> Show filled colors</label>}
             <label className="flex items-center gap-2"><input type="checkbox" checked={withPins} onChange={(e) => setWithPins(e.target.checked)} /> Show color pins on the art</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={legend} onChange={(e) => setLegend(e.target.checked)} /> Add a legend page</label>
           </div>
@@ -68,6 +79,9 @@ export default function PrintPage() {
         <div className="print-sheet">
           <div className="print-art">
             <img src={data.img} alt={data.title} />
+            {fills.length > 0 && withFills && (
+              <canvas ref={fillRef} className="pointer-events-none absolute inset-0" style={{ width: '100%', height: '100%', mixBlendMode: 'multiply', printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
+            )}
             {withPins && data.pins.map((p, i) => (
               <span key={i} className="absolute -translate-x-1/2 -translate-y-full rounded-full px-1.5 text-[11px] leading-[18px] font-bold whitespace-nowrap"
                 style={{ left: `${p.x}%`, top: `${p.y}%`, background: p.hex, color: isDark(p.hex) ? '#fff' : '#2f2734', border: '2px solid #2f2734', printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}>

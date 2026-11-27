@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { BookOpen, ImagePlus, ScanLine, TabletSmartphone } from 'lucide-react';
-import { FORMATS, setCoverFromFile, type Book, type BookFormat, type MyBook } from '@/lib/books';
+import { BookOpen, Heart, ImagePlus, ScanLine, TabletSmartphone } from 'lucide-react';
+import { FORMATS, isPRH, setCoverFromFile, setMyBook, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { currentUserId, signedUrl, supabase } from '@/lib/supabase';
 import { Flower } from './Flower';
 import { Sheet, useToast } from './ui';
@@ -20,6 +20,35 @@ export function FormatBadge({ format, withLabel = true }: { format: BookFormat; 
       style={{ background: FORMAT_BG[format], border: '1.5px solid #2f2734', color: '#2f2734', lineHeight: '20px' }}>
       <Icon size={12} strokeWidth={2.6} />{withLabel && label}
     </span>
+  );
+}
+
+export function PublisherBadge({ book }: { book: Pick<Book, 'publisher'> }) {
+  if (!book.publisher) return null;
+  const prh = isPRH(book);
+  return (
+    <span className="inline-flex items-center rounded-full px-2 text-xs font-semibold" title={book.publisher}
+      style={{ background: prh ? '#ff97b4' : 'var(--lav-soft)', border: '1.5px solid var(--ink)', color: prh ? '#2f2734' : 'var(--ink)', lineHeight: '20px' }}>
+      {prh ? 'Penguin Random House' : book.publisher}
+    </span>
+  );
+}
+
+/** One-tap "I own a physical copy" / "Wishlist" for books not on my shelf yet. */
+export function ShelfButtons({ bookId, mine, onChange }: { bookId: string; mine: MyBook | null | undefined; onChange: () => void }) {
+  const toast = useToast();
+  const set = async (status: MyBook['status'] | null, msg: string) => {
+    try { await setMyBook(bookId, status); toast(msg); onChange(); } catch (e) { toast(e instanceof Error ? e.message : 'Could not save'); }
+  };
+  if (mine && mine.status !== 'wishlist') return null;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      <button type="button" className="filter" onClick={() => set('owned', 'Added to your shelf (physical copy)')}><BookOpen size={12} className="mr-1 inline" />I own it</button>
+      <button type="button" className="filter" aria-pressed={mine?.status === 'wishlist'}
+        onClick={() => (mine?.status === 'wishlist' ? set(null, 'Removed from wishlist') : set('wishlist', 'Added to your wishlist'))}>
+        <Heart size={12} className="mr-1 inline" />{mine?.status === 'wishlist' ? 'On wishlist' : 'Wishlist'}
+      </button>
+    </div>
   );
 }
 
@@ -47,6 +76,12 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
   const [pages, setPages] = useState(book?.page_count?.toString() ?? '');
   const [isbn, setIsbn] = useState(book?.isbn ?? '');
   const [paperNotes, setPaperNotes] = useState(book?.paper_notes ?? '');
+  const [publisher, setPublisher] = useState(book?.publisher ?? '');
+  const [imprint, setImprint] = useState(book?.imprint ?? '');
+  const [pubDate, setPubDate] = useState(book?.pub_date ?? '');
+  const [description, setDescription] = useState(book?.description ?? '');
+  const [editions, setEditions] = useState(book?.editions ?? '');
+  const [sourceUrl, setSourceUrl] = useState(book?.source_url ?? '');
   const [status, setStatus] = useState<MyBook['status'] | ''>(mine?.status ?? (book ? '' : 'owned'));
   const [format, setFormat] = useState<BookFormat>(mine?.format ?? 'physical');
   const [drive, setDrive] = useState(mine?.drive_url ?? '');
@@ -58,7 +93,12 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
     if (!title.trim()) return toast('Title is needed');
     setBusy(true);
     try {
-      const row = { title: title.trim(), artist: artist.trim() || null, series: series.trim() || null, year: year ? +year : null, page_count: pages ? +pages : null, isbn: isbn.trim() || null, paper_notes: paperNotes.trim() || null };
+      const row = {
+        title: title.trim(), artist: artist.trim() || null, series: series.trim() || null, year: year ? +year : pubDate ? +pubDate.slice(0, 4) : null,
+        page_count: pages ? +pages : null, isbn: isbn.trim() || null, paper_notes: paperNotes.trim() || null,
+        publisher: publisher.trim() || null, imprint: imprint.trim() || null, pub_date: pubDate || null, description: description.trim() || null,
+        editions: editions.trim() || null, source_url: sourceUrl.trim() || null,
+      };
       let id = book?.id;
       if (book) {
         const { error } = await supabase().from('books').update(row).eq('id', book.id);
@@ -95,7 +135,18 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
           <label className="label"><span>Year</span><input className="input" type="number" value={year} onChange={(e) => setYear(e.target.value)} /></label>
           <label className="label"><span>Pages</span><input className="input" type="number" value={pages} onChange={(e) => setPages(e.target.value)} /></label>
         </div>
-        <label className="label"><span>ISBN</span><input className="input" value={isbn} onChange={(e) => setIsbn(e.target.value)} /></label>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="label"><span>Publisher</span>
+            <input className="input" list="publishers" value={publisher} onChange={(e) => setPublisher(e.target.value)} placeholder="Self-published" />
+            <datalist id="publishers"><option value="Penguin Random House" /><option value="Self-published" /></datalist>
+          </label>
+          <label className="label"><span>Imprint</span><input className="input" value={imprint} onChange={(e) => setImprint(e.target.value)} /></label>
+          <label className="label"><span>Release date</span><input className="input" type="date" value={pubDate} onChange={(e) => setPubDate(e.target.value)} /></label>
+          <label className="label"><span>ISBN</span><input className="input" value={isbn} onChange={(e) => setIsbn(e.target.value)} /></label>
+        </div>
+        <label className="label"><span>Description</span><textarea className="textarea" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+        <label className="label"><span>Editions</span><textarea className="textarea" style={{ minHeight: '3rem' }} value={editions} onChange={(e) => setEditions(e.target.value)} placeholder="Spiral-bound · Self-published paperback, 40 pages" /></label>
+        <label className="label"><span>Link (shop or publisher page)</span><input className="input" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} /></label>
         <label className="btn small justify-self-start">
           <ImagePlus size={16} /> {cover ? 'Cover chosen ✓' : book?.cover_path ? 'Replace cover' : 'Add cover photo'}
           <input type="file" accept="image/*" hidden onChange={(e) => setCover(e.target.files?.[0] ?? null)} />

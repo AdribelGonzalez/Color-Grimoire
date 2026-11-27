@@ -8,7 +8,7 @@ import {
 } from '@/lib/books';
 import { createProject } from '@/lib/projects';
 import { removeImage, supabase } from '@/lib/supabase';
-import { BookSheet, Cover, FormatBadge } from '@/components/BookBits';
+import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
 import { Thumb } from '@/components/Thumb';
 import { ErrorNote, Loading, PageHead, PencilButton, useAsync, useToast } from '@/components/ui';
 
@@ -60,14 +60,25 @@ export default function BookPage() {
           <Cover book={book} width={96} />
           <div className="grid min-w-0 flex-1 gap-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              {mine ? <FormatBadge format={mine.format} /> : <span className="sub">Not on your shelf</span>}
+              {mine && mine.status !== 'wishlist' ? <FormatBadge format={mine.format} /> : <span className="sub">{mine ? 'On your wishlist' : 'Not on your shelf'}</span>}
+              <PublisherBadge book={book} />
               {mine?.status === 'finished' && <span className="filter" aria-pressed>Finished ✓</span>}
               <span className="sub text-sm">{pages.length} page{pages.length === 1 ? '' : 's'} added</span>
             </div>
+            {book.description && <p className="max-w-[62ch]">{book.description}</p>}
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-sm">
+              {book.imprint && <><dt className="sub">Imprint</dt><dd>{book.imprint}</dd></>}
+              {book.pub_date && <><dt className="sub">Released</dt><dd>{new Date(book.pub_date + 'T12:00').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</dd></>}
+              {book.isbn && <><dt className="sub">ISBN</dt><dd className="tabular-nums">{book.isbn}</dd></>}
+              {book.page_count && <><dt className="sub">Pages</dt><dd>{book.page_count}</dd></>}
+              {book.editions && <><dt className="sub">Editions</dt><dd>{book.editions}</dd></>}
+            </dl>
             {book.paper_notes && <p className="text-sm" style={{ color: 'var(--warn)' }}>{book.paper_notes}</p>}
+            <ShelfButtons bookId={book.id} mine={mine} onChange={reload} />
             {mine?.notes && <p className="text-sm">{mine.notes}</p>}
             <div className="flex flex-wrap gap-2">
               {mine?.drive_url && <a className="btn small" href={mine.drive_url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Open PDF in Drive</a>}
+              {book.source_url && <a className="btn small" href={book.source_url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Where to buy</a>}
               <button className="btn small primary" aria-pressed={adding === 'pdf'} onClick={() => setAdding(adding === 'pdf' ? null : 'pdf')}><FileText size={14} /> Import pages from PDF</button>
               <button className="btn small" aria-pressed={adding === 'photo'} onClick={() => setAdding(adding === 'photo' ? null : 'photo')}><Camera size={14} /> Add pages from photos</button>
             </div>

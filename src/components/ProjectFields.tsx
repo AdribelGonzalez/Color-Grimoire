@@ -29,7 +29,7 @@ export function ProjectFields({
     try {
       if (adding === 'book') {
         const row = await quickAddBook(a, b);
-        onOptions({ ...o, books: [...o.books, row] });
+        onOptions({ ...o, books: [row, ...o.books] });
         onChange({ ...value, bookId: row.id });
       } else if (adding === 'palette') {
         const row = await quickAddPalette(a);
@@ -89,7 +89,14 @@ export function ProjectFields({
       {row('book', 'Book', (
         <select className="select" value={value.bookId} onChange={(e) => onChange({ ...value, bookId: e.target.value })}>
           <option value="">None</option>
-          {o.books.map((x) => <option key={x.id} value={x.id}>{x.artist ? `${x.artist}: ` : ''}{x.title}</option>)}
+          {([['owned', 'My shelf'], ['wishlist', 'My wishlist'], [null, 'All other books']] as const).map(([k, label]) => {
+            const list = o.books.filter((x) => (x.shelf ?? null) === k);
+            return list.length ? (
+              <optgroup key={label} label={label}>
+                {list.map((x) => <option key={x.id} value={x.id}>{x.artist ? `${x.artist}: ` : ''}{x.title}</option>)}
+              </optgroup>
+            ) : null;
+          })}
         </select>
       ))}
       {row('palette', 'Palette', (

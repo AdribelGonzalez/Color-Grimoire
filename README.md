@@ -25,6 +25,9 @@ When an update adds a file to [`supabase/migrations/`](supabase/migrations/), ru
 | `002_shared_paper_tags_pair_notes.sql` | Shared "on paper" colors and tags, pairing notes, palette reference images and source links |
 | `003_book_pages_sharing_covers.sql` | Book pages from PDFs/photos, physical/scanned/digital, covers, sharing planned pages |
 | `004_fix_parent_owner_check.sql` | Fixes the "record new has no field project_id" error when saving palettes |
+| `005_book_details.sql` | Book publisher, imprint, description, release date, editions, link |
+| `006_coco_wyo_catalog.sql` | The Coco Wyo catalog (50 books; 16 Penguin Random House editions) from cocowyo.com + penguinrandomhouse.com |
+| `007_fill_pins.sql` | Paint-bucket "fill" pins in the planner |
 
 ### 2. Lock sign-in to invited people and create your logins
 1. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up". Keep **Email** enabled.
@@ -58,7 +61,7 @@ Open the link in **Safari** → **Share** → **Add to Home Screen**. On a lapto
 | **Stash** | Every color you own, grouped by color family. Filter by family, medium, set, tag or "needs a swatch". Type a hex to find your closest marker, pen and pencil. Tap a flower → ✏️ to set **how it looks on your paper** (private), fix the **shared chart color**, tags and notes. |
 | **More → My sets** | Mark sets as Own / Incoming / Wishlist. **Add a set**, paste its codes, then use **Swatch card** to photograph your swatched card and tap each square to fill in colors. |
 | **Palettes** | Read marker codes off a shared palette screenshot (on-device OCR), tap colors with a magnifier, auto-extract the 5 main ones, pick from your supplies, or use the color-theory **Generator** (harmony + vibe + locked colors). Colors snap to your chosen sets (Honolulu/Oahu by default). Add a reference image and source link. |
-| **Planner** | Plan from a book page or a photo; quick-add a book, palette or paper. Tap to drop labeled pins, drag to move, hide pins to see the art. **Share** a page with your friend (they see it under *Shared with me* and can copy it), and **Print** it with optional pins + legend. |
+| **Planner** | Plan from a book page or a photo; quick-add a book, palette or paper. **Fill** taps paint the white area (bounded by the lines) with the marker color, or drop plain pins; drag to move, hide pins/colors to see the art. **Share** a page with your friend (they see it under *Shared with me* and can copy it), and **Print** it with optional pins + legend. |
 | **Paper** | Your papers and test notes, a paper simulator (white / cream / toothy + your own papers) with split compare, and real photo tests. |
 | **Books** | Covers, physical / scanned / digital, and each book's **pages**: import them from the PDF (rendered on your device) or from photos, then Plan or Print any page. Drive links and pages are private. |
 | **More** | Day/Night/Match-device theme (syncs across devices), **backup download** (full JSON + stash CSV), shared edit history with **Undo**, password, sign out. |

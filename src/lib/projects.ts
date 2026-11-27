@@ -40,7 +40,7 @@ export async function loadProjects(): Promise<{ mine: Project[]; shared: Project
 }
 
 export interface ProjectOptions {
-  books: { id: string; title: string; artist: string | null }[];
+  books: { id: string; title: string; artist: string | null; shelf?: 'owned' | 'wishlist' | null }[];
   palettes: { id: string; name: string }[];
   papers: { id: string; name: string; brand: string | null }[];
 }
@@ -49,13 +49,20 @@ export function useProjectOptions() {
   return useAsync<ProjectOptions>(async () => {
     const sb = supabase();
     const me = await currentUserId();
-    const [books, palettes, papers] = await Promise.all([
+    const [books, palettes, papers, mine] = await Promise.all([
       sb.from('books').select('id, title, artist').order('artist').order('title'),
       sb.from('palettes').select('id, name').eq('user_id', me).order('name'),
       sb.from('papers').select('id, name, brand').order('name'),
+      sb.from('my_books').select('book_id, status').eq('user_id', me),
     ]);
+    // books on my shelf first, then my wishlist, then everything else
+    const shelf = new Map((mine.data ?? []).map((m: { book_id: string; status: string }) => [m.book_id, m.status === 'wishlist' ? 'wishlist' : 'owned'] as const));
+    const rank = (id: string) => (shelf.get(id) === 'owned' ? 0 : shelf.get(id) === 'wishlist' ? 1 : 2);
+    const bookRows = ((books.data ?? []) as ProjectOptions['books'])
+      .map((b) => ({ ...b, shelf: shelf.get(b.id) ?? null }))
+      .sort((a, b) => rank(a.id) - rank(b.id));
     return {
-      books: (books.data ?? []) as ProjectOptions['books'],
+      books: bookRows,
       palettes: (palettes.data ?? []) as ProjectOptions['palettes'],
       papers: (papers.data ?? []) as ProjectOptions['papers'],
     };
@@ -78,7 +85,7 @@ export async function quickAddBook(title: string, artist: string) {
   const { data, error } = await sb.from('books').insert({ title: title.trim(), artist: artist.trim() || null, created_by: me }).select('id, title, artist').single();
   if (error) throw new Error(error.message);
   await sb.from('my_books').insert({ user_id: me, book_id: data.id, status: 'owned' });
-  return data as ProjectOptions['books'][number];
+  return { ...(data as ProjectOptions['books'][number]), shelf: 'owned' as const };
 }
 export async function quickAddPaper(brand: string, name: string, kind: string) {
   const sb = supabase();
