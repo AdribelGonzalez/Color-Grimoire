@@ -7,6 +7,7 @@ const q = v => v == null ? 'null' : typeof v === 'number' ? String(v) : `'${Stri
 
 // coarse color family from hex (for the app's family filter)
 function family(hex) {
+  if (!hex) return null;
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
   const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
   const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
@@ -34,7 +35,7 @@ for (const l of cat.lines) {
   select id, ${q(l.name)}, ${q(l.medium)}, ${q(l.core)}, ${q(l.set_size)}, ${q(l.source_url)}, ${q(l.notes)} from public.brands where name = ${q(l.brand)}
   on conflict (brand_id, name) do nothing;`);
   if (!l.colors) continue;
-  const rows = ohuhu[l.colors.split('.')[1]];
+  const rows = l.colors.split('.')[1].split('+').flatMap(k => ohuhu[k]);
   const vals = rows.map((c, i) => `(${q(c.code)}, ${q(c.old_code)}, ${q(c.name || null)}, ${q(c.hex)}, ${q(c.family || null)}, ${q(family(c.hex))}, ${i})`);
   out.push(`insert into public.catalog_colors (line_id, code, alt_code, name, hex, family, color_family, sort_order)
   select pl.id, v.* from (values\n  ${vals.join(',\n  ')}\n) as v(code, alt_code, name, hex, family, color_family, sort_order)

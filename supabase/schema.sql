@@ -72,7 +72,7 @@ create table if not exists public.catalog_colors (
   code          text not null,                     -- 'R014', '101', 'PC1083'
   alt_code      text,                              -- old/legacy code ('R2')
   name          text,
-  hex           text not null check (hex ~* '^#[0-9a-f]{6}$'),
+  hex           text check (hex ~* '^#[0-9a-f]{6}$'),   -- null = "needs a swatch"
   family        text,                              -- brand family ('Dusty Pinks')
   color_family  text check (color_family in
                  ('reds','pinks','oranges','yellows','greens','blues','purples',
@@ -83,6 +83,7 @@ create table if not exists public.catalog_colors (
   created_at    timestamptz not null default now(),
   unique (line_id, code)
 );
+alter table public.catalog_colors alter column hex drop not null;
 create index if not exists catalog_colors_line_idx on public.catalog_colors(line_id);
 
 create table if not exists public.papers (
@@ -139,7 +140,7 @@ create table if not exists public.stash_items (
   line        text,
   code        text,
   name        text,
-  hex         text not null check (hex ~* '^#[0-9a-f]{6}$'),       -- official/preview hex
+  hex         text check (hex ~* '^#[0-9a-f]{6}$'),                -- official/preview hex (null = needs a swatch)
   paper_hex   text check (paper_hex ~* '^#[0-9a-f]{6}$'),           -- my "how it looks on paper" tweak
   color_family text,
   tags        text[] not null default '{}',                         -- 'skin tones','shadows'...
@@ -149,6 +150,7 @@ create table if not exists public.stash_items (
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+alter table public.stash_items alter column hex drop not null;
 create index if not exists stash_user_idx on public.stash_items(user_id);
 create unique index if not exists stash_user_catalog_uidx
   on public.stash_items(user_id, catalog_color_id) where catalog_color_id is not null;

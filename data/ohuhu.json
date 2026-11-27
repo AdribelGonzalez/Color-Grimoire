@@ -4162,5 +4162,175 @@
    "hex": "#797bb4",
    "name": "Fluorescent Violet"
   }
+ ],
+ "honolulu344_extras": [
+  {
+   "code": "E111",
+   "old_code": "YG100",
+   "hex": "#bbaa93",
+   "name": "Pewter Green",
+   "family": null
+  },
+  {
+   "code": "YR38",
+   "old_code": "YR107",
+   "hex": "#dfa57f",
+   "name": "Burnt Ochre",
+   "family": null
+  },
+  {
+   "code": "YR37",
+   "old_code": "YR20",
+   "hex": "#e9b389",
+   "name": "Roasted Cashew",
+   "family": null
+  },
+  {
+   "code": "Y210",
+   "old_code": "YR34",
+   "hex": "#df9948",
+   "name": "Pumpkin Yellow",
+   "family": null
+  },
+  {
+   "code": "E612",
+   "old_code": "YR10",
+   "hex": "#a37668",
+   "name": "Brick Brown",
+   "family": null
+  },
+  {
+   "code": "E615",
+   "old_code": "YR91",
+   "hex": "#7c5348",
+   "name": "Cherry Cola",
+   "family": null
+  },
+  {
+   "code": "E49",
+   "old_code": "Y145",
+   "hex": "#d5aa8f",
+   "name": "Honey Brown",
+   "family": null
+  },
+  {
+   "code": "E514",
+   "old_code": "YR92",
+   "hex": "#7a655e",
+   "name": "Dark Chocolate",
+   "family": null
+  },
+  {
+   "code": "E47",
+   "old_code": "YR209",
+   "hex": "#dcb38f",
+   "name": "Camel",
+   "family": null
+  },
+  {
+   "code": "E66",
+   "old_code": "YR148",
+   "hex": "#c8a48f",
+   "name": "Light Fawn",
+   "family": null
+  },
+  {
+   "code": "Y48",
+   "old_code": "YR6",
+   "hex": "#e6b479",
+   "name": "Light Apricot",
+   "family": null
+  },
+  {
+   "code": "YR29",
+   "old_code": "YR8",
+   "hex": "#e6946e",
+   "name": "Grapefruit",
+   "family": null
+  },
+  {
+   "code": "YR25",
+   "old_code": "YR205",
+   "hex": "#efb296",
+   "name": "Powder Orange",
+   "family": null
+  },
+  {
+   "code": "Y43",
+   "old_code": "YR212",
+   "hex": "#f3e0c4",
+   "name": "Warm Beige",
+   "family": null
+  },
+  {
+   "code": "YR09",
+   "old_code": "YR7",
+   "hex": "#e9a16f",
+   "name": "Sandstone",
+   "family": null
+  },
+  {
+   "code": "E59",
+   "old_code": "YR9",
+   "hex": "#a97762",
+   "name": "Chestnut",
+   "family": null
+  },
+  {
+   "code": "E513",
+   "old_code": "YR95",
+   "hex": "#816f65",
+   "name": "Taupe Brown",
+   "family": null
+  },
+  {
+   "code": "E75",
+   "old_code": "R26",
+   "hex": "#e0b6aa",
+   "name": "Light Rose Taupe",
+   "family": null
+  },
+  {
+   "code": "E711",
+   "old_code": "R27",
+   "hex": "#a77c73",
+   "name": "Old Mahogany",
+   "family": null
+  },
+  {
+   "code": "YR56",
+   "old_code": "R090",
+   "hex": null,
+   "name": null,
+   "family": "Skin tones / Pastel Blossoming"
+  },
+  {
+   "code": "YR02",
+   "old_code": "WG0.5",
+   "hex": "#fce9db",
+   "name": "Peach Silk",
+   "family": null
+  },
+  {
+   "code": "YR05",
+   "old_code": "E020",
+   "hex": null,
+   "name": null,
+   "family": "Skin tones / Pastel Blossoming"
+  },
+  {
+   "code": "E81",
+   "old_code": "R30",
+   "hex": "#f4dad7",
+   "name": "Spanish Pink",
+   "family": null
+  },
+  {
+   "code": "E814",
+   "old_code": "R28",
+   "hex": "#816763",
+   "name": "Caput Mortuum",
+   "family": null
+  }
  ]
 }
