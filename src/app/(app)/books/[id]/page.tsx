@@ -11,6 +11,7 @@ import { removeImage, supabase } from '@/lib/supabase';
 import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
 import { Thumb } from '@/components/Thumb';
 import { Lightbox } from '@/components/Lightbox';
+import { HeartButton } from '@/components/HeartButton';
 import { ErrorNote, Loading, PageHead, PencilButton, useAsync, useToast } from '@/components/ui';
 
 async function load(id: string) {
@@ -103,6 +104,7 @@ export default function BookPage() {
                       <Thumb path={p.image_path} ratio="aspect-[3/4]" />
                     </button>
                     <button className="btn small icon absolute top-1.5 right-1.5" aria-label="Delete page" onClick={() => removePage(p)}><X size={13} /></button>
+                    <span className="absolute top-1.5 left-1.5"><HeartButton key={`${p.id}-${p.favorite}`} pageId={p.id} initial={p.favorite} onChange={() => reload()} /></span>
                   </div>
                   <span className="text-sm font-semibold">{p.page_number ? `Page ${p.page_number}` : 'Photo'}{p.source === 'photo' && p.page_number ? ' · photo' : ''}</span>
                   <div className="flex flex-wrap gap-1">
@@ -124,6 +126,7 @@ export default function BookPage() {
           actions={(it) => (
             <>
               <button className="btn primary" onClick={() => { const pg = pages.find((x) => x.id === it.id); if (pg) plan(pg); }}><MapPin size={16} /> Plan this page</button>
+              {(() => { const pg = pages.find((x) => x.id === it.id); return pg ? <HeartButton key={`lb-${pg.id}-${pg.favorite}`} pageId={pg.id} initial={pg.favorite} onChange={() => reload()} label /> : null; })()}
               <a className="btn" href={`/print/page/${it.id}`}><Printer size={16} /> Print</a>
             </>
           )}

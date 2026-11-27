@@ -1,7 +1,7 @@
 'use client';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, Eye, EyeOff, ImagePlus, MapPin, PaintBucket, Printer, Send, Trash2, Users } from 'lucide-react';
+import { Copy, Eye, EyeOff, ImagePlus, MapPin, PaintBucket, Printer, Send, Trash2, Users, ZoomIn, ZoomOut } from 'lucide-react';
 import { isDark, isHex } from '@/lib/color';
 import { loadStash, sortEntries, type StashEntry } from '@/lib/data';
 import { compressImage } from '@/lib/image';
@@ -65,6 +65,36 @@ export default function PlannerPage() {
   const [showDone, setShowDone] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string | null; x0: number; y0: number; moved: boolean; pointer: number } | null>(null);
+  // pinch-to-zoom: two fingers zoom + pan, one finger still drops / drags pins
+  const viewRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState({ s: 1, x: 0, y: 0 });
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d0: number; s0: number; cx: number; cy: number } | null>(null);
+  const pinching = useRef(false);
+  const clampZoom = (s: number, x: number, y: number) => {
+    const v = viewRef.current;
+    if (!v) return { s, x, y };
+    const w = v.clientWidth, h = v.clientHeight;
+    s = Math.min(6, Math.max(1, s));
+    return { s, x: Math.min(0, Math.max(w - w * s, x)), y: Math.min(0, Math.max(h - h * s, y)) };
+  };
+  /** zoom by factor around a point given in viewport pixels */
+  const zoomAt = (factor: number, px: number, py: number) => setZoom((z) => {
+    const s = Math.min(6, Math.max(1, z.s * factor));
+    const cx = (px - z.x) / z.s, cy = (py - z.y) / z.s;
+    return clampZoom(s, px - cx * s, py - cy * s);
+  });
+  const twoFinger = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'touch') return;
+    const v = viewRef.current!.getBoundingClientRect();
+    touches.current.set(e.pointerId, { x: e.clientX - v.left, y: e.clientY - v.top });
+    if (touches.current.size === 2) {
+      const [a, b] = [...touches.current.values()];
+      pinching.current = true;
+      drag.current = null; // a second finger means zoom, never a drop
+      pinch.current = { d0: Math.hypot(a.x - b.x, a.y - b.y), s0: zoom.s, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+    }
+  };
 
   useEffect(() => { if (data) { setPins(data.pins); if (data.palette?.palette_colors.length) setSource('palette'); } }, [data]);
   // line art for the paint-bucket fill (computed on this device)
@@ -196,15 +226,58 @@ export default function PlannerPage() {
                   <button className="btn small" onClick={() => setShow(!show)}>{show ? <EyeOff size={16} /> : <Eye size={16} />} {show ? 'Hide pins' : 'Show pins'}</button>
                   <button className="btn small" onClick={() => setShowColors(!showColors)}>{showColors ? <EyeOff size={16} /> : <Eye size={16} />} {showColors ? 'Hide colors' : 'Show colors'}</button>
                   {data.done && <button className="btn small" onClick={() => setShowDone(!showDone)}>{showDone ? 'Show plan' : 'Show finished'}</button>}
+                  <span className="inline-flex items-center gap-1">
+                    <button className="btn small icon" aria-label="Zoom out" disabled={zoom.s <= 1} onClick={() => { const v = viewRef.current; if (v) zoomAt(1 / 1.5, v.clientWidth / 2, v.clientHeight / 2); }}><ZoomOut size={16} /></button>
+                    <button className="btn small icon" aria-label="Zoom in" disabled={zoom.s >= 6} onClick={() => { const v = viewRef.current; if (v) zoomAt(1.5, v.clientWidth / 2, v.clientHeight / 2); }}><ZoomIn size={16} /></button>
+                    {zoom.s > 1 && <button className="btn small" onClick={() => setZoom({ s: 1, x: 0, y: 0 })}>{Math.round(zoom.s * 100)}% · Fit</button>}
+                  </span>
                   {brush ? (
                     <span className="chip"><b>DROPPING</b><span className="inline-block h-3 w-3 rounded-full" style={{ background: brush.hex, border: '1.5px solid var(--ink)' }} /> {brush.label}</span>
                   ) : <span className="sub">Pick a color, then tap the page.</span>}
                 </div>
                 <div
+                  ref={viewRef}
+                  className="relative overflow-hidden rounded-[18px]"
+                  style={{ touchAction: 'none' }}
+                  onPointerDownCapture={twoFinger}
+                  onPointerMoveCapture={(e) => {
+                    if (e.pointerType !== 'touch' || !touches.current.has(e.pointerId)) return;
+                    const v = viewRef.current!.getBoundingClientRect();
+                    touches.current.set(e.pointerId, { x: e.clientX - v.left, y: e.clientY - v.top });
+                    const pc = pinch.current;
+                    if (touches.current.size >= 2 && pc) {
+                      e.stopPropagation();
+                      const [a, b] = [...touches.current.values()];
+                      const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+                      setZoom((z) => {
+                        const s = Math.min(6, Math.max(1, pc.s0 * (d / Math.max(1, pc.d0))));
+                        // keep the content under the fingers' midpoint under it, and follow the midpoint (pan)
+                        const cx = (pc.cx - z.x) / z.s, cy = (pc.cy - z.y) / z.s;
+                        pc.cx = mx; pc.cy = my;
+                        return clampZoom(s, mx - cx * s, my - cy * s);
+                      });
+                    }
+                  }}
+                  onPointerUpCapture={(e) => {
+                    if (e.pointerType !== 'touch') return;
+                    touches.current.delete(e.pointerId);
+                    if (touches.current.size < 2) pinch.current = null;
+                    if (touches.current.size === 0) setTimeout(() => { pinching.current = false; }, 0);
+                    else e.stopPropagation();
+                  }}
+                  onPointerCancelCapture={(e) => { touches.current.delete(e.pointerId); if (touches.current.size < 2) pinch.current = null; if (!touches.current.size) pinching.current = false; }}
+                  onWheel={(e) => {
+                    if (!e.ctrlKey) return; // trackpad pinch on laptops
+                    const v = viewRef.current!.getBoundingClientRect();
+                    zoomAt(Math.exp(-e.deltaY / 200), e.clientX - v.left, e.clientY - v.top);
+                  }}
+                >
+                <div
                   ref={stageRef}
                   className="stage"
+                  style={{ transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`, transformOrigin: '0 0' }}
                   onPointerDown={(e) => {
-                    if (showDone || !mine) return;
+                    if (showDone || !mine || pinching.current) return;
                     const target = (e.target as HTMLElement).closest('[data-pin]') as HTMLElement | null;
                     e.currentTarget.setPointerCapture(e.pointerId);
                     drag.current = { id: target?.dataset.pin ?? null, x0: e.clientX, y0: e.clientY, moved: false, pointer: e.pointerId };
@@ -221,7 +294,7 @@ export default function PlannerPage() {
                   onPointerUp={(e) => {
                     const d = drag.current;
                     drag.current = null;
-                    if (!d) return;
+                    if (!d || pinching.current) return;
                     const { x, y } = pos(e);
                     if (d.id) {
                       if (d.moved) movePin(d.id, x, y);
@@ -250,14 +323,14 @@ export default function PlannerPage() {
                       key={p.id}
                       data-pin={p.id}
                       className="absolute -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full px-1 text-[10px] leading-[16px] font-bold whitespace-nowrap"
-                      style={{ left: `${p.x}%`, top: `${p.y}%`, pointerEvents: 'auto', touchAction: 'none', zIndex: p.id === selected ? 3 : 2, background: '#fffbf3', color: '#2f2734', border: `2px solid ${p.hex}`, boxShadow: p.id === selected ? '0 0 0 2px #8f6fe8' : '0 1px 0 #2f2734', opacity: 0.92 }}
+                      style={{ left: `${p.x}%`, top: `${p.y}%`, scale: String(1 / zoom.s), pointerEvents: 'auto', touchAction: 'none', zIndex: p.id === selected ? 3 : 2, background: '#fffbf3', color: '#2f2734', border: `2px solid ${p.hex}`, boxShadow: p.id === selected ? '0 0 0 2px #8f6fe8' : '0 1px 0 #2f2734', opacity: 0.92 }}
                     >{p.label}</span>
                   ) : (
                     <span
                       key={p.id}
                       data-pin={p.id}
                       className="absolute grid -translate-x-1/2 -translate-y-full cursor-grab place-items-center"
-                      style={{ left: `${p.x}%`, top: `${p.y}%`, pointerEvents: 'auto', touchAction: 'none', zIndex: p.id === selected ? 3 : 2 }}
+                      style={{ left: `${p.x}%`, top: `${p.y}%`, scale: String(1 / zoom.s), transformOrigin: '50% 100%', pointerEvents: 'auto', touchAction: 'none', zIndex: p.id === selected ? 3 : 2 }}
                     >
                       <span
                         className="rounded-full px-1.5 text-[12px] leading-[20px] font-bold whitespace-nowrap"
@@ -266,6 +339,7 @@ export default function PlannerPage() {
                       <span style={{ width: 0, height: 0, borderLeft: '6px solid transparent', borderRight: '6px solid transparent', borderTop: '8px solid #2f2734' }} />
                     </span>
                   ))}
+                </div>
                 </div>
                 {sel && mine && (
                   <div className="flex flex-wrap items-center gap-2 rounded-2xl p-2" style={{ border: '2.5px solid var(--ink)', background: 'var(--lav-soft)' }}>

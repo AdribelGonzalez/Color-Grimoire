@@ -13,7 +13,7 @@ export interface Book {
 }
 export const isPRH = (b: Pick<Book, 'publisher'>) => /penguin|random house/i.test(b.publisher ?? '');
 export interface MyBook { id: string; book_id: string; status: 'owned' | 'wishlist' | 'finished'; format: BookFormat; drive_url: string | null; notes: string | null }
-export interface BookPage { id: string; book_id: string | null; page_number: number | null; title: string | null; image_path: string; source: 'pdf' | 'photo'; created_at: string }
+export interface BookPage { id: string; book_id: string | null; page_number: number | null; title: string | null; image_path: string; source: 'pdf' | 'photo'; created_at: string; favorite: boolean }
 
 export const BOOK_COLS = 'id, title, artist, series, year, isbn, page_count, paper_notes, cover_path, publisher, imprint, description, pub_date, source_url, editions';
 
@@ -31,7 +31,7 @@ export async function setMyBook(bookId: string, status: MyBook['status'] | null,
 export async function loadBookPages(bookId: string): Promise<BookPage[]> {
   const { data, error } = await supabase()
     .from('book_pages')
-    .select('id, book_id, page_number, title, image_path, source, created_at')
+    .select('id, book_id, page_number, title, image_path, source, created_at, favorite')
     .eq('book_id', bookId)
     .order('page_number', { nullsFirst: false })
     .order('created_at');
@@ -147,4 +147,23 @@ export async function importPhotoPages(bookId: string, files: File[], startAt: n
     await storePage(bookId, blob, startAt != null ? startAt + done : null, 'photo');
     onProgress(++done);
   }
+}
+
+/* ---------------- favorites: pages saved for future coloring ---------------- */
+export async function setFavorite(pageId: string, favorite: boolean) {
+  const { error } = await supabase().from('book_pages').update({ favorite, favorited_at: favorite ? new Date().toISOString() : null }).eq('id', pageId);
+  if (error) throw new Error(error.message);
+}
+
+export interface FavoritePage extends BookPage { books: { id: string; title: string; artist: string | null } | null }
+export async function loadFavoritePages(): Promise<FavoritePage[]> {
+  const me = await currentUserId();
+  const { data, error } = await supabase()
+    .from('book_pages')
+    .select('id, book_id, page_number, title, image_path, source, created_at, favorite, books(id, title, artist)')
+    .eq('user_id', me)
+    .eq('favorite', true)
+    .order('favorited_at', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as unknown as FavoritePage[];
 }

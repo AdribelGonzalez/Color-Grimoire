@@ -2,13 +2,14 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BookOpen, Check, ImagePlus, Maximize2, Plus, Users } from 'lucide-react';
+import { BookOpen, Check, Heart, ImagePlus, MapPin, Maximize2, Plus, Printer, Users } from 'lucide-react';
 import { compressImage } from '@/lib/image';
-import { loadBookPages, type BookPage } from '@/lib/books';
+import { loadBookPages, loadFavoritePages, type BookPage, type FavoritePage } from '@/lib/books';
 import { createProject, loadProjects, STATUS, useProjectOptions, type Project } from '@/lib/projects';
 import { uploadImage } from '@/lib/supabase';
 import { Thumb } from '@/components/Thumb';
 import { Lightbox } from '@/components/Lightbox';
+import { HeartButton } from '@/components/HeartButton';
 import { ProjectFields, type ProjectLinks } from '@/components/ProjectFields';
 import { ErrorNote, Loading, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
 
@@ -17,6 +18,8 @@ export default function PlannerPage() {
   const [status, setStatus] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const sharedTab = status === 'shared';
+  const favTab = status === 'favorites';
+  const favs = useAsync(loadFavoritePages);
   const list = sharedTab ? data?.shared ?? [] : (data?.mine ?? []).filter((p) => !status || p.status === status);
   return (
     <>
@@ -27,13 +30,17 @@ export default function PlannerPage() {
         <div className="flex flex-wrap gap-2">
           <button className="mode" aria-pressed={!status} onClick={() => setStatus(null)}>All mine</button>
           {STATUS.map(([s, l]) => <button key={s} className="mode" aria-pressed={status === s} onClick={() => setStatus(s)}>{l}</button>)}
+          <button className="mode" aria-pressed={favTab} onClick={() => setStatus('favorites')}>
+            <Heart size={16} className="mr-1 inline" />Favorites{favs.data?.length ? ` (${favs.data.length})` : ''}
+          </button>
           <button className="mode" aria-pressed={sharedTab} onClick={() => setStatus('shared')}>
             <Users size={16} className="mr-1 inline" />Shared with me{data?.shared.length ? ` (${data.shared.length})` : ''}
           </button>
         </div>
         {loading && !data && <Loading what="your pages" />}
         {error && <ErrorNote error={error} />}
-        {data && list.length === 0 && (
+        {favTab && <FavoritesGrid pages={favs.data} loading={favs.loading} reload={favs.reload} />}
+        {!favTab && data && list.length === 0 && (
           <section className="card empty">
             {sharedTab ? (
               <p>Nothing shared with you yet. When your friend turns on <b>Share</b> for a page, it shows up here.</p>
@@ -46,7 +53,7 @@ export default function PlannerPage() {
             )}
           </section>
         )}
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4" hidden={favTab}>
           {list.map((p: Project) => (
             <Link key={p.id} href={`/planner/${p.id}`} className="card grid content-start gap-2 !p-3 no-underline" style={{ color: 'var(--ink)' }}>
               <Thumb path={p.finished_image_path ?? p.image_path} />
@@ -123,6 +130,7 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
                     <button type="button" className="filter !px-1.5 !py-0" aria-pressed={page?.id === p.id} onClick={() => setPage(p)}>{page?.id === p.id ? <Check size={12} /> : 'Pick'}</button>
                   </span>
                   <Maximize2 size={14} className="pointer-events-none absolute top-2 right-2 opacity-70" />
+                  {p.favorite && <Heart size={14} fill="#ff97b4" className="pointer-events-none absolute top-2 left-2" />}
                 </div>
               ))}
             </div>
@@ -151,5 +159,70 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
         />
       )}
     </Sheet>
+  );
+}
+
+/** Pages saved with a heart, from any book: browse them big, then plan or print. */
+function FavoritesGrid({ pages, loading, reload }: { pages: FavoritePage[] | null; loading: boolean; reload: () => void }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [lb, setLb] = useState<number | null>(null);
+  const caption = (p: FavoritePage) => `${p.books?.title ?? 'Page'}${p.page_number ? ` · p.${p.page_number}` : ''}`;
+  async function plan(p: FavoritePage) {
+    try {
+      const id = await createProject({ title: caption(p).replace(' · ', ' '), book_id: p.book_id, image_path: p.image_path, book_page_id: p.id, page_number: p.page_number });
+      router.push(`/planner/${id}`);
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not create'); }
+  }
+  if (loading && !pages) return <Loading what="your favorites" />;
+  if (!pages?.length) {
+    return (
+      <section className="card empty">
+        <Heart size={40} />
+        <h2>No favorite pages yet</h2>
+        <p>Open a book, tap a page, and hit the heart to save it for future coloring. They all collect here.</p>
+        <Link href="/books" className="btn primary">Browse my books</Link>
+      </section>
+    );
+  }
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+        {pages.map((p, i) => (
+          <div key={p.id} className="card grid content-start gap-2 !p-3">
+            <div className="relative">
+              <button type="button" className="block w-full" onClick={() => setLb(i)} aria-label={`View ${caption(p)} bigger`}>
+                <Thumb path={p.image_path} ratio="aspect-[3/4]" />
+              </button>
+              <span className="absolute top-1.5 left-1.5"><HeartButton key={`${p.id}-${p.favorite}`} pageId={p.id} initial onChange={() => reload()} /></span>
+            </div>
+            <p className="text-sm font-semibold leading-tight">{caption(p)}</p>
+            {p.books?.artist && <p className="sub -mt-1.5 text-xs">{p.books.artist}</p>}
+            <div className="flex flex-wrap gap-1">
+              <button className="btn small" onClick={() => plan(p)}><MapPin size={13} /> Plan</button>
+              <a className="btn small" href={`/print/page/${p.id}`}><Printer size={13} /> Print</a>
+            </div>
+          </div>
+        ))}
+      </div>
+      {lb != null && pages[lb] && (
+        <Lightbox
+          items={pages.map((p) => ({ id: p.id, path: p.image_path, caption: caption(p) }))}
+          index={lb}
+          onIndex={setLb}
+          onClose={() => setLb(null)}
+          actions={(it) => {
+            const p = pages.find((x) => x.id === it.id)!;
+            return (
+              <>
+                <button className="btn primary" onClick={() => plan(p)}><MapPin size={16} /> Plan this page</button>
+                <a className="btn" href={`/print/page/${p.id}`}><Printer size={16} /> Print</a>
+                <HeartButton key={`lb-${p.id}`} pageId={p.id} initial label onChange={() => reload()} />
+              </>
+            );
+          }}
+        />
+      )}
+    </>
   );
 }
