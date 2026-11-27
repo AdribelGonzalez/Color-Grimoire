@@ -147,7 +147,7 @@ export default function MorePage() {
 }
 
 const FREE_TIER = 1024 * 1024 * 1024; // Supabase free plan: 1 GB of file storage
-const LABELS: Record<string, string> = { books: 'Book pages', projects: 'Planned pages', palettes: 'Palette images', 'paper-tests': 'Paper tests' };
+const LABELS: Record<string, string> = { books: 'Book pages', projects: 'Planned pages', palettes: 'Palette images', 'paper-tests': 'Paper tests', inspiration: 'Inspiration' };
 const mb = (b: number) => (b / 1024 / 1024).toFixed(b < 10 * 1024 * 1024 ? 1 : 0) + ' MB';
 
 function StorageCard() {

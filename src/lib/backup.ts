@@ -3,14 +3,15 @@
 import { fetchAll, supabase } from './supabase';
 import { loadStash } from './data';
 
-const PERSONAL = ['profiles', 'owned_lines', 'stash_items', 'tools', 'my_papers', 'my_books', 'palettes', 'palette_colors', 'projects', 'project_pins', 'paper_tests', 'match_feedback'] as const;
+const PERSONAL = ['profiles', 'owned_lines', 'stash_items', 'tools', 'my_papers', 'my_books', 'palettes', 'palette_colors', 'projects', 'project_pins', 'paper_tests', 'match_feedback', 'book_pages', 'inspirations'] as const;
 const SHARED = ['brands', 'product_lines', 'papers', 'books', 'pair_notes'] as const;
 
 export async function buildBackup() {
   const sb = supabase();
   const out: Record<string, unknown[]> = {};
   for (const t of [...PERSONAL, ...SHARED]) {
-    out[t] = await fetchAll((f, to) => sb.from(t).select('*').range(f, to));
+    // a table from an update that hasn't been run yet shouldn't break the whole backup
+    try { out[t] = await fetchAll((f, to) => sb.from(t).select('*').range(f, to)); } catch { out[t] = []; }
   }
   const ownedIds = (out.owned_lines as { line_id: string }[]).map((o) => o.line_id);
   out.catalog_colors_for_my_sets = ownedIds.length

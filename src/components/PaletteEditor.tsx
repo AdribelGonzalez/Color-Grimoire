@@ -14,7 +14,7 @@ import { buildCodeIndex, resolveCode, resolveName, type CodeHit } from '@/lib/co
 import { CodePad } from './CodePad';
 import { CropReader } from './CropReader';
 import { SetChooser, setKey, useMatchSets } from './SetChooser';
-import { removeImage, signedUrl, uploadImage } from '@/lib/supabase';
+import { downloadImage, removeImage, signedUrl, uploadImage } from '@/lib/supabase';
 import { ColorEditor } from './ColorEditor';
 import { Flower } from './Flower';
 import { ImageSampler } from './ImageSampler';
@@ -25,7 +25,7 @@ const PALETTE_TAGS = ['cozy', 'autumn', 'spooky', 'spring', 'pastel', 'kitchen',
 type Mode = 'shot' | 'codes' | 'stash' | 'gen' | 'pick';
 type ShotTool = 'tap' | 'crop' | 'codes';
 
-export function PaletteEditor({ initial, startMode = 'shot' }: { initial?: Palette | null; startMode?: Mode }) {
+export function PaletteEditor({ initial, startMode = 'shot', startImage }: { initial?: Palette | null; startMode?: Mode; startImage?: { path: string; name?: string } | null }) {
   const router = useRouter();
   const toast = useToast();
   const stash = useAsync(loadStash);
@@ -93,6 +93,20 @@ export function PaletteEditor({ initial, startMode = 'shot' }: { initial?: Palet
       setAi({ busy: false, unknown: [], error: e instanceof Error ? e.message : 'Could not read the image' });
     }
   }
+
+  // opened from an inspiration screenshot: load it into the screenshot tools and keep it as the reference
+  useEffect(() => {
+    if (!startImage?.path) return;
+    let live = true;
+    downloadImage(startImage.path).then((b) => {
+      if (!live) return;
+      const f = new File([b], 'inspiration.' + (b.type === 'image/webp' ? 'webp' : 'jpg'), { type: b.type });
+      setShotFile(f); setShotSrc(URL.createObjectURL(f)); setRefFile(f);
+      if (startImage.name) setName((n) => n || startImage.name!);
+    }).catch(() => toast('Could not load the inspiration image'));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startImage?.path]);
 
   useEffect(() => {
     if (refFile) { const u = URL.createObjectURL(refFile); setRefPreview(u); return () => URL.revokeObjectURL(u); }

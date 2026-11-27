@@ -63,7 +63,7 @@ export function Lightbox({ items, index, onIndex, onClose, actions }: {
       </div>
       <div className="relative grid min-h-0 place-items-center px-2" onClick={(e) => e.target === e.currentTarget && onClose()}>
         {url ? (
-          <img src={url} alt={item.caption} className="max-h-full max-w-full rounded-xl bg-white object-contain" style={{ boxShadow: '0 8px 0 rgba(0,0,0,.35)' }} draggable={false} />
+          <img src={url} alt={item.caption} className="absolute inset-0 m-auto max-h-full max-w-[calc(100%-1rem)] rounded-xl bg-white object-contain" style={{ boxShadow: '0 8px 0 rgba(0,0,0,.35)' }} draggable={false} />
         ) : <span style={{ color: '#fffbf3' }}>Loading…</span>}
         {items.length > 1 && (
           <>

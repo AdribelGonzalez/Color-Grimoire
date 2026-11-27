@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BookOpen, Check, Heart, ImagePlus, MapPin, Maximize2, Plus, Printer, Users } from 'lucide-react';
+import { BookOpen, Check, Heart, ImagePlus, MapPin, Maximize2, Plus, Printer, Sparkles, Users } from 'lucide-react';
 import { compressImage } from '@/lib/image';
 import { loadBookPages, loadFavoritePages, type BookPage, type FavoritePage } from '@/lib/books';
 import { createProject, loadProjects, STATUS, useProjectOptions, type Project } from '@/lib/projects';
@@ -10,6 +10,7 @@ import { uploadImage } from '@/lib/supabase';
 import { Thumb } from '@/components/Thumb';
 import { Lightbox } from '@/components/Lightbox';
 import { HeartButton } from '@/components/HeartButton';
+import { InspirationBoard } from '@/components/InspirationBoard';
 import { ProjectFields, type ProjectLinks } from '@/components/ProjectFields';
 import { ErrorNote, Loading, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
 
@@ -19,6 +20,9 @@ export default function PlannerPage() {
   const [creating, setCreating] = useState(false);
   const sharedTab = status === 'shared';
   const favTab = status === 'favorites';
+  const inspTab = status === 'inspiration';
+  const [inspCount, setInspCount] = useState<number | null>(null);
+  const otherTab = favTab || inspTab;
   const favs = useAsync(loadFavoritePages);
   const list = sharedTab ? data?.shared ?? [] : (data?.mine ?? []).filter((p) => !status || p.status === status);
   return (
@@ -33,14 +37,18 @@ export default function PlannerPage() {
           <button className="mode" aria-pressed={favTab} onClick={() => setStatus('favorites')}>
             <Heart size={16} className="mr-1 inline" />Favorites{favs.data?.length ? ` (${favs.data.length})` : ''}
           </button>
+          <button className="mode" aria-pressed={inspTab} onClick={() => setStatus('inspiration')}>
+            <Sparkles size={16} className="mr-1 inline" />Inspiration{inspCount ? ` (${inspCount})` : ''}
+          </button>
           <button className="mode" aria-pressed={sharedTab} onClick={() => setStatus('shared')}>
             <Users size={16} className="mr-1 inline" />Shared with me{data?.shared.length ? ` (${data.shared.length})` : ''}
           </button>
         </div>
-        {loading && !data && <Loading what="your pages" />}
+        {!otherTab && loading && !data && <Loading what="your pages" />}
         {error && <ErrorNote error={error} />}
         {favTab && <FavoritesGrid pages={favs.data} loading={favs.loading} reload={favs.reload} />}
-        {!favTab && data && list.length === 0 && (
+        {inspTab && <InspirationBoard onCount={setInspCount} />}
+        {!otherTab && data && list.length === 0 && (
           <section className="card empty">
             {sharedTab ? (
               <p>Nothing shared with you yet. When your friend turns on <b>Share</b> for a page, it shows up here.</p>
@@ -53,7 +61,7 @@ export default function PlannerPage() {
             )}
           </section>
         )}
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4" hidden={favTab}>
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4" hidden={otherTab}>
           {list.map((p: Project) => (
             <Link key={p.id} href={`/planner/${p.id}`} className="card grid content-start gap-2 !p-3 no-underline" style={{ color: 'var(--ink)' }}>
               <Thumb path={p.finished_image_path ?? p.image_path} />

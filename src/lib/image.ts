@@ -27,14 +27,24 @@ const dims = (img: ImageBitmap | HTMLImageElement) =>
 
 /** Resize to max 1600px wide and encode WebP (JPEG fallback) at ~0.82. */
 export async function compressImage(file: Blob, maxWidth = 1600, quality = 0.82): Promise<Blob> {
-  const img = await loadBitmap(file);
+  return encode(await loadBitmap(file), (w) => maxWidth / w, quality);
+}
+
+/** Resize so the LONGEST side is at most maxSide (good for tall phone screenshots). */
+export async function fitImage(file: Blob | ImageBitmap | HTMLImageElement, maxSide: number, quality = 0.8): Promise<Blob> {
+  const img = file instanceof Blob ? await loadBitmap(file) : file;
+  return encode(img, (w, h) => maxSide / Math.max(w, h), quality);
+}
+
+async function encode(img: ImageBitmap | HTMLImageElement, ratio: (w: number, h: number) => number, quality: number): Promise<Blob> {
   const [w0, h0] = dims(img);
-  const scale = Math.min(1, maxWidth / w0);
+  const scale = Math.min(1, ratio(w0, h0));
   const w = Math.round(w0 * scale), h = Math.round(h0 * scale);
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img as CanvasImageSource, 0, 0, w, h);
   const toBlob = (type: string) =>
     new Promise<Blob | null>((res) => canvas.toBlob((b) => res(b), type, quality));
@@ -42,6 +52,18 @@ export async function compressImage(file: Blob, maxWidth = 1600, quality = 0.82)
   if (!blob || blob.type !== 'image/webp') blob = await toBlob('image/jpeg');
   if (!blob) throw new Error('Could not compress image');
   return blob;
+}
+
+/** Main colors of an image (small downsample, background dropped). */
+export async function imageColors(img: ImageBitmap | HTMLImageElement, k = 6): Promise<string[]> {
+  const [w0, h0] = dims(img);
+  const scale = Math.min(1, 200 / Math.max(w0, h0));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w0 * scale));
+  c.height = Math.max(1, Math.round(h0 * scale));
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(img as CanvasImageSource, 0, 0, c.width, c.height);
+  return dominantColors(ctx.getImageData(0, 0, c.width, c.height).data, k);
 }
 
 /**
