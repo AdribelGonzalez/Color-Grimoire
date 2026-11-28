@@ -1,7 +1,7 @@
 'use client';
 import { useParams, useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { Camera, ExternalLink, FileText, MapPin, Printer, X } from 'lucide-react';
+import { Camera, ExternalLink, FileText, MapPin, Printer, Tag, X } from 'lucide-react';
 import {
   BOOK_COLS, importPdfPages, importPhotoPages, loadBookPages, openPdf, parseRange, renderPdfPage, setCoverFromCanvas,
   type Book, type BookPage, type MyBook,
@@ -11,6 +11,7 @@ import { removeImage, supabase } from '@/lib/supabase';
 import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
 import { Thumb } from '@/components/Thumb';
 import { Lightbox } from '@/components/Lightbox';
+import { TagsSheet } from '@/components/TagsSheet';
 import { HeartButton } from '@/components/HeartButton';
 import { ErrorNote, Loading, PageHead, PencilButton, useAsync, useToast } from '@/components/ui';
 
@@ -33,6 +34,7 @@ export default function BookPage() {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState<null | 'pdf' | 'photo'>(null);
   const [lb, setLb] = useState<number | null>(null);
+  const [tagging, setTagging] = useState<string | null>(null);
 
   if (loading && !data) return <main className="wrap"><Loading what="this book" /></main>;
   if (error) return <main className="wrap"><ErrorNote error={error} /></main>;
@@ -128,10 +130,12 @@ export default function BookPage() {
               <button className="btn primary" onClick={() => { const pg = pages.find((x) => x.id === it.id); if (pg) plan(pg); }}><MapPin size={16} /> Plan this page</button>
               {(() => { const pg = pages.find((x) => x.id === it.id); return pg ? <HeartButton key={`lb-${pg.id}-${pg.favorite}`} pageId={pg.id} initial={pg.favorite} onChange={() => reload()} label /> : null; })()}
               <a className="btn" href={`/print/page/${it.id}`}><Printer size={16} /> Print</a>
+              <button className="btn" onClick={() => { setLb(null); setTagging(it.id); }}><Tag size={16} /> Tags</button>
             </>
           )}
         />
       )}
+      {tagging && <TagsSheet table="book_pages" id={tagging} title="Tag this page" onClose={() => setTagging(null)} onSaved={() => setTagging(null)} />}
       {editing && <BookSheet book={book} mine={mine} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); }} />}
     </>
   );

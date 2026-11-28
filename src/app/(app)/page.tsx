@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Dices, Heart, MapPin, Palette as PaletteIcon, Plus, Search, Sparkles } from 'lucide-react';
+import { ArrowRight, Dices, Heart, MapPin, Palette as PaletteIcon, Plus, Search, Sparkles, Tag } from 'lucide-react';
 import { loadFavoritePages, type FavoritePage } from '@/lib/books';
 import { loadInspirations, type Inspiration } from '@/lib/inspiration';
 import { loadPalettes, type Palette } from '@/lib/palettes';
 import { createProject, PROJECT_COLS, STATUS, type Project } from '@/lib/projects';
+import { loadTagIndex } from '@/lib/tags';
 import { currentUserId, signedUrl, supabase } from '@/lib/supabase';
 import { Thumb } from '@/components/Thumb';
 import { Flower } from '@/components/Flower';
@@ -26,12 +27,13 @@ async function loadHome() {
     if (r.error) throw new Error(r.error.message);
     return (r.data ?? []) as unknown as DeskProject[];
   };
-  const [proj, favs, pals, insp, prof] = await Promise.allSettled([
+  const [proj, favs, pals, insp, prof, tagIdx] = await Promise.allSettled([
     projects(),
     loadFavoritePages(),
     loadPalettes(),
     loadInspirations({ limit: 10 }),
     sb.from('profiles').select('display_name').eq('id', me).maybeSingle(),
+    loadTagIndex(),
   ]);
   const val = <T,>(r: PromiseSettledResult<T>, d: T) => (r.status === 'fulfilled' ? r.value : d);
   if (proj.status === 'rejected') throw proj.reason;
@@ -50,6 +52,7 @@ async function loadHome() {
     favorites: val(favs, [] as FavoritePage[]),
     palettes: val(pals, [] as Palette[]).slice(0, 4),
     inspiration: val(insp, [] as Inspiration[]),
+    tags: tagIdx.status === 'fulfilled' ? tagIdx.value.counts.slice(0, 14) : [],
     name: prof.status === 'fulfilled' ? ((prof.value.data as { display_name?: string | null } | null)?.display_name ?? null) : null,
   };
 }
@@ -210,7 +213,20 @@ export default function HomePage() {
               ) : <p className="sub text-sm">No palettes yet. Pull one from a screenshot, or mix one from your supplies.</p>}
             </section>
 
-            {/* 4. inspiration */}
+            {/* 4. browse by tag */}
+            {data.tags.length > 0 && (
+              <section className="card grid grid-cols-1 gap-2 [&>*]:min-w-0">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <h2 className="text-[1.7rem]"><Tag size={20} className="mr-1 inline" />Browse by tag</h2>
+                  <Link href="/tags" className="btn small">All tags <ArrowRight size={14} /></Link>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {data.tags.map(([t, n]) => <Link key={t} href={`/tags?t=${encodeURIComponent(t)}`} className="filter no-underline">#{t} <span className="opacity-60">{n}</span></Link>)}
+                </div>
+              </section>
+            )}
+
+            {/* 5. inspiration */}
             {data.inspiration.length > 0 && (
               <section className="card grid grid-cols-1 gap-3 [&>*]:min-w-0">
                 <div className="flex flex-wrap items-end justify-between gap-2">

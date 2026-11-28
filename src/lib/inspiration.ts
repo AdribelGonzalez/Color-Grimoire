@@ -12,6 +12,8 @@ export interface Inspiration {
   note: string | null;
   source: string | null;
   colors: string[];
+  category: string;
+  tags: string[];
   book_id: string | null;
   project_id: string | null;
   created_at: string;
@@ -19,7 +21,7 @@ export interface Inspiration {
   books?: { id: string; title: string; artist: string | null } | null;
 }
 
-const COLS = 'id, image_path, thumb_path, note, source, colors, book_id, project_id, created_at, books(id, title, artist), projects(id, title)';
+const COLS = 'id, image_path, thumb_path, note, source, colors, category, tags, book_id, project_id, created_at, books(id, title, artist), projects(id, title)';
 
 /** My inspiration board (everything), one planned page's inspiration, or the latest few. */
 export async function loadInspirations(opts: { projectId?: string; limit?: number } = {}): Promise<Inspiration[]> {
@@ -43,27 +45,30 @@ export const VIEW_SIDE = 1600;
 export const THUMB_SIDE = 480;
 
 /** Compress + upload one screenshot. Returns bytes saved vs the original, for a friendly toast. */
-export async function addInspiration(file: File, extra: { note?: string; source?: string; book_id?: string | null; project_id?: string | null } = {}) {
+export async function addInspiration(file: File, extra: { note?: string; source?: string; book_id?: string | null; project_id?: string | null; category?: string; tags?: string[] } = {}) {
   const me = await currentUserId();
   const img = await loadBitmap(file);
   const [full, thumb, colors] = await Promise.all([fitImage(img, VIEW_SIDE, 0.8), fitImage(img, THUMB_SIDE, 0.72), imageColors(img, 6)]);
   const image_path = await uploadImage(full, 'inspiration', 'insp');
   let thumb_path: string | null = null;
+  let id = '';
   try {
     thumb_path = await uploadImage(thumb, 'inspiration', 'thumb');
-    const { error } = await supabase().from('inspirations').insert({
+    const { data, error } = await supabase().from('inspirations').insert({
       user_id: me, image_path, thumb_path, colors,
       note: extra.note?.trim() || null, source: extra.source?.trim() || null, book_id: extra.book_id ?? null, project_id: extra.project_id ?? null,
-    });
+      ...(extra.category ? { category: extra.category } : {}), ...(extra.tags?.length ? { tags: extra.tags } : {}),
+    }).select('id').single();
     if (error) throw new Error(error.message);
+    id = (data as { id: string }).id;
   } catch (e) {
     await removeImage(image_path); await removeImage(thumb_path);
     throw e;
   }
-  return { original: file.size, stored: full.size + thumb.size };
+  return { id, original: file.size, stored: full.size + thumb.size };
 }
 
-export async function updateInspiration(id: string, patch: Partial<Pick<Inspiration, 'note' | 'source' | 'book_id'>>) {
+export async function updateInspiration(id: string, patch: Partial<Pick<Inspiration, 'note' | 'source' | 'book_id' | 'category' | 'tags'>>) {
   const { error } = await supabase().from('inspirations').update(patch).eq('id', id);
   if (error) throw new Error(error.message);
 }

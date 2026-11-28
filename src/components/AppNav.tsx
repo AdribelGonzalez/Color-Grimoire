@@ -12,7 +12,7 @@ const TABS = [
   { href: '/palettes', label: 'Palettes', icon: Palette },
   { href: '/planner', label: 'Planner', icon: MapPin },
   { href: '/books', label: 'Books', icon: BookOpen },
-  { href: '/more', label: 'More', icon: Menu, match: (p: string) => p.startsWith('/more') || p.startsWith('/paper') },
+  { href: '/more', label: 'More', icon: Menu, match: (p: string) => p.startsWith('/more') || p.startsWith('/paper') || p.startsWith('/tags') },
 ];
 
 export function AppNav() {

@@ -13,7 +13,8 @@ import { currentUserId, downloadImage, removeImage, signedUrl, supabase, uploadI
 import { ProjectFields } from '@/components/ProjectFields';
 import { Flower } from '@/components/Flower';
 import { InspirationBoard } from '@/components/InspirationBoard';
-import { BackButton, ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
+import { BackButton, ErrorNote, Loading, PageHead, PencilButton, Sheet, TagInput, useAsync, useToast } from '@/components/ui';
+import { tagSuggestions } from '@/lib/tags';
 
 interface Pin { id: string; stash_item_id: string | null; hex: string; label: string; x: number; y: number; note: string | null; fill: boolean }
 interface Brush { hex: string; label: string; sub?: string }
@@ -441,12 +442,18 @@ function EditProject({ project, onClose, onSaved, onDeleted }: { project: Projec
   const [title, setTitle] = useState(project.title);
   const [links, setLinks] = useState({ bookId: project.book_id ?? '', paletteId: project.palette_id ?? '', paperId: project.paper_id ?? '' });
   const [notes, setNotes] = useState(project.notes ?? '');
+  const [tags, setTagList] = useState<string[] | null>(null); // null until loaded (and if update 015 isn't run yet)
+  useEffect(() => {
+    supabase().from('projects').select('tags').eq('id', project.id).maybeSingle().then(({ data, error }) => { if (!error) setTagList((data as { tags?: string[] } | null)?.tags ?? []); });
+  }, [project.id]);
+  const sugg = useAsync(() => tagSuggestions());
   const toast = useToast();
   // a page that came from a book keeps using the book page's image, so never delete that file here
   const ownsImage = !project.book_page_id;
   async function save() {
     const { error } = await supabase().from('projects').update({
       title: title.trim() || project.title, book_id: links.bookId || null, palette_id: links.paletteId || null, paper_id: links.paperId || null, notes: notes.trim() || null,
+      ...(tags ? { tags: [...new Set(tags)] } : {}),
     }).eq('id', project.id);
     if (error) toast(error.message); else onSaved();
   }
@@ -468,6 +475,7 @@ function EditProject({ project, onClose, onSaved, onDeleted }: { project: Projec
     <Sheet title="Edit page" onClose={onClose}>
       <div className="grid gap-3">
         <label className="label"><span>Title</span><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+        {tags && <div className="label"><span>Tags</span><TagInput value={tags} onChange={setTagList} suggestions={sugg.data ?? []} /></div>}
         <ProjectFields opts={opts} value={links} onChange={setLinks} onOptions={(o) => setOpts(o)} />
         <label className="label"><span>Notes</span><textarea className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         <div className="flex flex-wrap gap-2">

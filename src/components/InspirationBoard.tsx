@@ -4,13 +4,14 @@
 //  • a planned page: the inspiration for THAT page (add new screenshots, or pull from the board)
 // Uploads are compressed on the phone (viewing copy + tiny grid preview) before they're stored.
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Check, ImagePlus, Link2Off, MapPin, Palette as PaletteIcon, Pencil, Sparkles, Trash2 } from 'lucide-react';
 import { addInspiration, deleteInspiration, kb, loadInspirations, setInspirationProject, updateInspiration, type Inspiration } from '@/lib/inspiration';
 import { useProjectOptions } from '@/lib/projects';
+import { CATEGORIES, categoryLabel, tagSuggestions } from '@/lib/tags';
 import { Thumb } from './Thumb';
 import { Lightbox } from './Lightbox';
-import { ErrorNote, Loading, Sheet, useAsync, useToast } from './ui';
+import { ErrorNote, Loading, Sheet, TagInput, useAsync, useToast } from './ui';
 
 const caption = (it: Inspiration) => it.note || it.source || (it.books ? it.books.title : 'Inspiration');
 const paletteHref = (it: Inspiration) =>
@@ -24,17 +25,23 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
   const [picking, setPicking] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const items = list.data ?? [];
   const onPage = !!projectId;
+  const [cat, setCat] = useState<string | null>(null);
+  const [tag, setTag] = useState<string | null>(null);
+  const [justAdded, setJustAdded] = useState<string[] | null>(null);
+  const all = list.data ?? [];
+  const boardTags = useMemo(() => [...new Set(all.flatMap((it) => it.tags ?? []))].sort(), [all]);
+  const items = all.filter((it) => (!cat || it.category === cat) && (!tag || (it.tags ?? []).includes(tag)));
 
   async function upload(files: File[]) {
     if (!files.length) return;
     setProgress({ done: 0, total: files.length });
     let before = 0, after = 0, ok = 0;
+    const ids: string[] = [];
     for (const [i, f] of files.entries()) {
       try {
-        const r = await addInspiration(f, { project_id: projectId ?? null });
-        before += r.original; after += r.stored; ok++;
+        const r = await addInspiration(f, { project_id: projectId ?? null, category: cat ?? undefined, tags: tag ? [tag] : undefined });
+        before += r.original; after += r.stored; ok++; ids.push(r.id);
       } catch (e) {
         toast(`${f.name}: ${e instanceof Error ? e.message : 'could not upload'}`);
       }
@@ -43,6 +50,7 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
     setProgress(null);
     if (ok) toast(`Saved ${ok} · ${kb(before)} → ${kb(after)}`);
     list.reload();
+    if (ids.length) setJustAdded(ids);
   }
 
   async function remove(it: Inspiration) {
@@ -80,9 +88,27 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
         </div>
       )}
 
+      {!onPage && all.length > 0 && (
+        <div className="grid gap-2">
+          <div className="scroll-x">
+            <button className="filter" aria-pressed={!cat} onClick={() => setCat(null)}>All ({all.length})</button>
+            {CATEGORIES.map(([c, l]) => {
+              const n = all.filter((it) => it.category === c).length;
+              return n ? <button key={c} className="filter" aria-pressed={cat === c} onClick={() => setCat(cat === c ? null : c)}>{l} ({n})</button> : null;
+            })}
+          </div>
+          {boardTags.length > 0 && (
+            <div className="scroll-x">
+              {boardTags.map((t) => <button key={t} className="filter" aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}>#{t}</button>)}
+            </div>
+          )}
+          {(cat || tag) && <p className="sub text-xs">New screenshots get {[cat && categoryLabel(cat), tag && `#${tag}`].filter(Boolean).join(' + ')} automatically.</p>}
+        </div>
+      )}
       {list.loading && !list.data && <Loading what="inspiration" />}
       {list.error && <ErrorNote error={list.error} />}
-      {list.data && !items.length && (onPage ? (
+      {list.data && all.length > 0 && !items.length && <p className="sub text-sm">Nothing matches that filter.</p>}
+      {list.data && !all.length && (onPage ? (
         <p className="sub text-sm">{readOnly ? 'No inspiration added.' : 'Add screenshots of finished versions of this page: they stay right here while you color.'}</p>
       ) : (
         <section className="card empty">
@@ -110,6 +136,15 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
               </p>
             )}
             {onPage && it.note && <p className="text-xs leading-tight">{it.note}</p>}
+            {onPage && ((it.tags ?? []).length > 0 || it.category !== 'finished_page') && (
+              <p className="sub text-[0.7rem] leading-tight">{[it.category !== 'finished_page' ? categoryLabel(it.category) : null, ...(it.tags ?? []).map((t) => `#${t}`)].filter(Boolean).join(' ')}</p>
+            )}
+            {!onPage && (
+              <div className="flex flex-wrap gap-1">
+                {it.category && it.category !== 'finished_page' && <span className="filter text-xs" aria-pressed>{categoryLabel(it.category)}</span>}
+                {(it.tags ?? []).map((t) => <Link key={t} href={`/tags?t=${encodeURIComponent(t)}`} className="filter text-xs no-underline">#{t}</Link>)}
+              </div>
+            )}
             {!onPage && it.projects && (
               <Link href={`/planner/${it.projects.id}`} className="filter self-start text-xs no-underline"><MapPin size={11} className="inline" /> {it.projects.title}</Link>
             )}
@@ -135,7 +170,7 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
             return (
               <>
                 <Link className="btn primary" href={paletteHref(it)}><PaletteIcon size={16} /> Make a palette</Link>
-                <button className="btn" onClick={() => { setLb(null); setEditing(it); }}><Pencil size={16} /> Note</button>
+                <button className="btn" onClick={() => { setLb(null); setEditing(it); }}><Pencil size={16} /> Tags & note</button>
                 {onPage
                   ? <button className="btn" onClick={() => detach(it)}><Link2Off size={16} /> Remove from page</button>
                   : <button className="btn" onClick={() => remove(it)}><Trash2 size={16} /> Delete</button>}
@@ -145,6 +180,7 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
         />
       )}
       {editing && <EditSheet it={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload(); }} onDelete={() => { const it = editing; setEditing(null); remove(it); }} />}
+      {justAdded && <TagNewSheet ids={justAdded} initialCategory={cat ?? 'finished_page'} initialTags={tag ? [tag] : []} onClose={() => setJustAdded(null)} onSaved={() => { setJustAdded(null); list.reload(); }} />}
       {picking && projectId && <PickFromBoard projectId={projectId} onClose={() => setPicking(false)} onDone={() => { setPicking(false); list.reload(); }} />}
     </section>
   );
@@ -195,11 +231,14 @@ function EditSheet({ it, onClose, onSaved, onDelete }: { it: Inspiration; onClos
   const [note, setNote] = useState(it.note ?? '');
   const [source, setSource] = useState(it.source ?? '');
   const [book, setBook] = useState(it.book_id ?? '');
+  const [category, setCategory] = useState(it.category ?? 'finished_page');
+  const [tags, setTagsState] = useState<string[]>(it.tags ?? []);
+  const sugg = useAsync(() => tagSuggestions());
   const [busy, setBusy] = useState(false);
   async function save() {
     setBusy(true);
     try {
-      await updateInspiration(it.id, { note: note.trim() || null, source: source.trim() || null, book_id: book || null });
+      await updateInspiration(it.id, { note: note.trim() || null, source: source.trim() || null, book_id: book || null, category, tags });
       toast('Saved');
       onSaved();
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not save'); setBusy(false); }
@@ -207,6 +246,8 @@ function EditSheet({ it, onClose, onSaved, onDelete }: { it: Inspiration; onClos
   return (
     <Sheet title="Inspiration" onClose={onClose}>
       <div className="grid gap-3">
+        <CategoryPicker value={category} onChange={setCategory} />
+        <div className="label"><span>Tags</span><TagInput value={tags} onChange={setTagsState} suggestions={sugg.data ?? []} /></div>
         <label className="label"><span>What I love about it</span>
           <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Soft pastel sky, warm skin tones…" />
         </label>
@@ -221,6 +262,46 @@ function EditSheet({ it, onClose, onSaved, onDelete }: { it: Inspiration; onClos
         </label>
         <div className="flex flex-wrap justify-between gap-2">
           <button className="btn" onClick={onDelete}><Trash2 size={16} /> Delete</button>
+          <button className="btn primary" disabled={busy} onClick={save}>Save</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+function CategoryPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  return (
+    <div className="label">
+      <span>What is it?</span>
+      <div className="flex flex-wrap gap-1.5">
+        {CATEGORIES.map(([c, l]) => <button key={c} type="button" className="filter" aria-pressed={value === c} onClick={() => onChange(c)}>{l}</button>)}
+      </div>
+    </div>
+  );
+}
+
+/** Right after uploading: tag everything that was just added in one go. */
+function TagNewSheet({ ids, initialCategory, initialTags, onClose, onSaved }: { ids: string[]; initialCategory: string; initialTags: string[]; onClose: () => void; onSaved: () => void }) {
+  const toast = useToast();
+  const [category, setCategory] = useState(initialCategory);
+  const [tags, setTagsState] = useState<string[]>(initialTags);
+  const sugg = useAsync(() => tagSuggestions());
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true);
+    try {
+      for (const id of ids) await updateInspiration(id, { category, tags });
+      toast('Tagged');
+      onSaved();
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not save'); setBusy(false); }
+  }
+  return (
+    <Sheet title={ids.length > 1 ? `Tag these ${ids.length}` : 'Tag it'} onClose={onClose}>
+      <div className="grid gap-3">
+        <CategoryPicker value={category} onChange={setCategory} />
+        <div className="label"><span>Tags</span><TagInput value={tags} onChange={setTagsState} suggestions={sugg.data ?? []} /></div>
+        <div className="flex flex-wrap justify-between gap-2">
+          <button className="btn ghost" onClick={onClose}>Skip</button>
           <button className="btn primary" disabled={busy} onClick={save}>Save</button>
         </div>
       </div>

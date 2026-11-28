@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BookOpen, Check, Heart, ImagePlus, MapPin, Maximize2, Plus, Printer, Sparkles, Users } from 'lucide-react';
+import { BookOpen, Check, Heart, ImagePlus, MapPin, Maximize2, Plus, Printer, Sparkles, Tag, Users } from 'lucide-react';
 import { compressImage } from '@/lib/image';
 import { loadBookPages, loadFavoritePages, type BookPage, type FavoritePage } from '@/lib/books';
 import { createProject, loadProjects, STATUS, useProjectOptions, type Project } from '@/lib/projects';
@@ -11,6 +11,7 @@ import { Thumb } from '@/components/Thumb';
 import { Lightbox } from '@/components/Lightbox';
 import { HeartButton } from '@/components/HeartButton';
 import { InspirationBoard } from '@/components/InspirationBoard';
+import { TagsSheet } from '@/components/TagsSheet';
 import { ProjectFields, type ProjectLinks } from '@/components/ProjectFields';
 import { ErrorNote, Loading, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
 
@@ -182,6 +183,7 @@ function FavoritesGrid({ pages, loading, reload }: { pages: FavoritePage[] | nul
   const router = useRouter();
   const toast = useToast();
   const [lb, setLb] = useState<number | null>(null);
+  const [tagging, setTagging] = useState<string | null>(null);
   const caption = (p: FavoritePage) => `${p.books?.title ?? 'Page'}${p.page_number ? ` · p.${p.page_number}` : ''}`;
   async function plan(p: FavoritePage) {
     try {
@@ -233,11 +235,13 @@ function FavoritesGrid({ pages, loading, reload }: { pages: FavoritePage[] | nul
                 <button className="btn primary" onClick={() => plan(p)}><MapPin size={16} /> Plan this page</button>
                 <a className="btn" href={`/print/page/${p.id}`}><Printer size={16} /> Print</a>
                 <HeartButton key={`lb-${p.id}`} pageId={p.id} initial label onChange={() => reload()} />
+                <button className="btn" onClick={() => { setLb(null); setTagging(p.id); }}><Tag size={16} /> Tags</button>
               </>
             );
           }}
         />
       )}
+      {tagging && <TagsSheet table="book_pages" id={tagging} title="Tag this page" onClose={() => setTagging(null)} onSaved={() => setTagging(null)} />}
     </>
   );
 }
