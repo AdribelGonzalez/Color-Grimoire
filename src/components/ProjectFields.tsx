@@ -1,4 +1,5 @@
 'use client';
+import { Picker } from './Picker';
 // Book / palette / paper pickers for a planned page, each with an inline "+ New".
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
@@ -87,29 +88,17 @@ export function ProjectFields({
   return (
     <>
       {row('book', 'Book', (
-        <select className="select" value={value.bookId} onChange={(e) => onChange({ ...value, bookId: e.target.value })}>
-          <option value="">None</option>
-          {([['owned', 'My shelf'], ['wishlist', 'My wishlist'], [null, 'All other books']] as const).map(([k, label]) => {
-            const list = o.books.filter((x) => (x.shelf ?? null) === k);
-            return list.length ? (
-              <optgroup key={label} label={label}>
-                {list.map((x) => <option key={x.id} value={x.id}>{x.artist ? `${x.artist}: ` : ''}{x.title}</option>)}
-              </optgroup>
-            ) : null;
-          })}
-        </select>
+        <Picker title="Book" none="None" value={value.bookId} onChange={(v) => onChange({ ...value, bookId: v })}
+          options={([['owned', 'My shelf'], ['wishlist', 'My wishlist'], [null, 'All other books']] as const).flatMap(([k, label]) =>
+            o.books.filter((x) => (x.shelf ?? null) === k).map((x) => ({ value: x.id, label: x.title, hint: x.artist ?? undefined, group: label })))} />
       ))}
       {row('palette', 'Palette', (
-        <select className="select" value={value.paletteId} onChange={(e) => onChange({ ...value, paletteId: e.target.value })}>
-          <option value="">None</option>
-          {o.palettes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-        </select>
+        <Picker title="Palette" none="None" value={value.paletteId} onChange={(v) => onChange({ ...value, paletteId: v })}
+          options={o.palettes.map((x) => ({ value: x.id, label: x.name }))} />
       ))}
       {row('paper', 'Paper', (
-        <select className="select" value={value.paperId} onChange={(e) => onChange({ ...value, paperId: e.target.value })}>
-          <option value="">None</option>
-          {o.papers.map((x) => <option key={x.id} value={x.id}>{x.brand ? `${x.brand} ` : ''}{x.name}</option>)}
-        </select>
+        <Picker title="Paper" none="None" value={value.paperId} onChange={(v) => onChange({ ...value, paperId: v })}
+          options={o.papers.map((x) => ({ value: x.id, label: `${x.brand ? `${x.brand} ` : ''}${x.name}` }))} />
       ))}
     </>
   );

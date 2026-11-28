@@ -10,6 +10,7 @@ import { addInspiration, deleteInspiration, kb, loadInspirations, setInspiration
 import { useProjectOptions } from '@/lib/projects';
 import { CATEGORIES, categoryLabel, tagSuggestions } from '@/lib/tags';
 import { Thumb } from './Thumb';
+import { Picker } from './Picker';
 import { Lightbox } from './Lightbox';
 import { ErrorNote, Loading, Sheet, TagInput, useAsync, useToast } from './ui';
 
@@ -254,12 +255,10 @@ function EditSheet({ it, onClose, onSaved, onDelete }: { it: Inspiration; onClos
         <label className="label"><span>Where it&apos;s from</span>
           <input className="input" value={source} onChange={(e) => setSource(e.target.value)} placeholder="@artist, Pinterest, Carla…" />
         </label>
-        <label className="label"><span>Book (if it&apos;s a page from one)</span>
-          <select className="input" value={book} onChange={(e) => setBook(e.target.value)}>
-            <option value="">None</option>
-            {(opts.data?.books ?? []).map((b) => <option key={b.id} value={b.id}>{b.shelf === 'owned' ? '★ ' : ''}{b.artist ? `${b.artist} · ` : ''}{b.title}</option>)}
-          </select>
-        </label>
+        <div className="label"><span>Book (if it&apos;s a page from one)</span>
+          <Picker title="Book" none="None" value={book} onChange={setBook}
+            options={(opts.data?.books ?? []).map((b) => ({ value: b.id, label: b.title, hint: b.artist ?? undefined, group: b.shelf === 'owned' ? 'My shelf' : b.shelf === 'wishlist' ? 'My wishlist' : 'All other books' }))} />
+        </div>
         <div className="flex flex-wrap justify-between gap-2">
           <button className="btn" onClick={onDelete}><Trash2 size={16} /> Delete</button>
           <button className="btn primary" disabled={busy} onClick={save}>Save</button>

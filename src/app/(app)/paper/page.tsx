@@ -1,4 +1,5 @@
 'use client';
+import { Picker } from '@/components/Picker';
 import { useEffect, useMemo, useState } from 'react';
 import { ImagePlus, Plus } from 'lucide-react';
 import { desaturate, isHex, mix, multiply } from '@/lib/color';
@@ -234,8 +235,8 @@ function Simulator({ data }: { data: Data }) {
       {split ? (
         <div className="grid gap-3">
           <div className="grid grid-cols-2 gap-2">
-            <select className="select" value={a} onChange={(e) => setA(e.target.value)}>{presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-            <select className="select" value={b} onChange={(e) => setB(e.target.value)}>{presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+            <Picker title="Left paper" value={a} onChange={setA} options={presets.map((p) => ({ value: p.id, label: p.name }))} />
+            <Picker title="Right paper" value={b} onChange={setB} options={presets.map((p) => ({ value: p.id, label: p.name }))} />
           </div>
           <div className="relative grid grid-cols-2 overflow-hidden rounded-[18px]" style={{ border: '3px solid var(--ink)' }}>
             <PaperSwatches preset={pa} colors={colors} flat />
@@ -365,12 +366,9 @@ function TestSheet({ data, onClose, onSaved }: { data: Data; onClose: () => void
         <label className="btn justify-self-start"><ImagePlus size={18} /> {file ? 'Photo chosen ✓' : 'Photo of the swatch'}
           <input type="file" accept="image/*" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
-        <label className="label"><span>Paper</span>
-          <select className="select" value={paperId} onChange={(e) => setPaperId(e.target.value)}>
-            <option value="">Choose…</option>
-            {data.papers.map((p) => <option key={p.id} value={p.id}>{paperName(p)}</option>)}
-          </select>
-        </label>
+        <div className="label"><span>Paper</span>
+          <Picker title="Paper" placeholder="Choose…" value={paperId} onChange={setPaperId} options={data.papers.map((p) => ({ value: p.id, label: paperName(p) }))} />
+        </div>
         <div className="label"><span>Supply</span>
           {entry ? (
             <div className="flex items-center gap-2"><Flower hex={entry.hex} size={30} stroke={2} /> <b>{entry.code}</b> {entry.line} <button className="btn small ghost" onClick={() => setEntry(null)}>Change</button></div>

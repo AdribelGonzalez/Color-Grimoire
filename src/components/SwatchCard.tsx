@@ -1,4 +1,5 @@
 'use client';
+import { Picker } from './Picker';
 // Swatch card → colors. One photo of your swatched card:
 //   1) tap bare paper (white balance), 2) fit a grid over the swatches (or tap them one by one),
 //   3) review every color next to its code, 4) save as the chart color or "how it looks on paper".
@@ -194,10 +195,8 @@ export function SwatchCard({ colors, onDone }: { colors: CatalogColor[]; onDone:
               <p className="sub text-sm">Tap a bare spot of paper. The app corrects every color so that spot becomes the paper’s real color, which removes the yellow/blue cast from lamps and the camera.</p>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="sub text-xs font-semibold">The paper is:</span>
-                <select className="select max-w-[260px]" value={paperTrue} onChange={(e) => setPaperTrue(e.target.value)}>
-                  {PRESETS.map(([h, l]) => <option key={h} value={h}>{l}</option>)}
-                  {papers.map((p) => <option key={p.name} value={p.tint_hex}>{p.name}</option>)}
-                </select>
+                <Picker title="The paper is" className="max-w-[260px]" value={paperTrue} onChange={setPaperTrue}
+                  options={[...PRESETS.map(([h, l]) => ({ value: h, label: l, group: 'Paper tones' })), ...papers.filter((p) => !PRESETS.some(([h]) => h === p.tint_hex)).map((p) => ({ value: p.tint_hex, label: p.name, group: 'My papers' }))]} />
                 {paperPhoto && <span className="chip"><b>PHOTO</b><span className="inline-block h-3 w-3 rounded-full" style={{ background: correct(paperPhoto.rgb, null), border: '1px solid var(--ink)' }} /> → <span className="inline-block h-3 w-3 rounded-full" style={{ background: paperTrue, border: '1px solid var(--ink)' }} /></span>}
               </div>
               <div className="flex gap-2">
