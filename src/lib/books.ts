@@ -23,12 +23,18 @@ export const paperNotes = (b: Pick<Book, 'paper_notes'> | null | undefined) =>
 export const BOOK_COLS = 'id, title, artist, series, year, isbn, page_count, paper_notes, cover_path, publisher, imprint, description, pub_date, source_url, editions';
 
 /** Every artist in the shared catalog, with how many books each has (for the Artist picker). */
-export async function loadArtists(): Promise<{ value: string; label: string; hint: string }[]> {
-  const { data, error } = await supabase().from('books').select('artist');
+export const loadArtists = () => loadBookValues('artist');
+
+/** Every publisher in the shared catalog (plus the two usual ones), with book counts. */
+export const loadPublishers = () => loadBookValues('publisher', ['Penguin Random House', 'Self-published']);
+
+async function loadBookValues(column: 'artist' | 'publisher', always: string[] = []): Promise<{ value: string; label: string; hint: string }[]> {
+  const { data, error } = await supabase().from('books').select(column);
   if (error) throw new Error(error.message);
-  const n = new Map<string, number>();
-  for (const r of (data ?? []) as { artist: string | null }[]) { const a = r.artist?.trim(); if (a) n.set(a, (n.get(a) ?? 0) + 1); }
-  return [...n.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([a, c]) => ({ value: a, label: a, hint: `${c} book${c > 1 ? 's' : ''}` }));
+  const n = new Map<string, number>(always.map((a) => [a, 0]));
+  for (const r of (data ?? []) as Record<string, string | null>[]) { const a = r[column]?.trim(); if (a) n.set(a, (n.get(a) ?? 0) + 1); }
+  return [...n.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([a, c]) => ({ value: a, label: a, hint: c ? `${c} book${c > 1 ? 's' : ''}` : '' }));
 }
 
 /** Put a book on my shelf (physical copy) or on my wishlist in one tap. */

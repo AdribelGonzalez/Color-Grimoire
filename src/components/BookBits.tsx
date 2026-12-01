@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { BookOpen, ClipboardPaste, Heart, ImagePlus, Link2, ScanLine, Search, TabletSmartphone, X } from 'lucide-react';
-import { fetchCover, FORMATS, loadArtists, isPRH, paperNotes as visibleNotes, setCoverFromFile, setMyBook, type Book, type BookFormat, type MyBook } from '@/lib/books';
+import { fetchCover, FORMATS, loadArtists, loadPublishers, isPRH, paperNotes as visibleNotes, setCoverFromFile, setMyBook, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { currentUserId, signedUrl, supabase } from '@/lib/supabase';
 import { Flower } from './Flower';
 import { Sheet, useAsync, useToast } from './ui';
@@ -74,6 +74,7 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
   const [title, setTitle] = useState(book?.title ?? '');
   const [artist, setArtist] = useState(book?.artist ?? '');
   const artists = useAsync(loadArtists);
+  const publishers = useAsync(loadPublishers);
   const [series, setSeries] = useState(book?.series ?? '');
   const [year, setYear] = useState(book?.year?.toString() ?? '');
   const [pages, setPages] = useState(book?.page_count?.toString() ?? '');
@@ -139,10 +140,9 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
           <label className="label"><span>Pages</span><input className="input" type="number" value={pages} onChange={(e) => setPages(e.target.value)} /></label>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <label className="label"><span>Publisher</span>
-            <input className="input" list="publishers" value={publisher} onChange={(e) => setPublisher(e.target.value)} placeholder="Self-published" />
-            <datalist id="publishers"><option value="Penguin Random House" /><option value="Self-published" /></datalist>
-          </label>
+          <div className="label"><span>Publisher</span>
+            <Picker creatable title="Publisher" none="Unknown" placeholder="Self-published" value={publisher} onChange={setPublisher} options={publishers.data ?? []} />
+          </div>
           <label className="label"><span>Imprint</span><input className="input" value={imprint} onChange={(e) => setImprint(e.target.value)} /></label>
           <label className="label"><span>Release date</span><input className="input" type="date" value={pubDate} onChange={(e) => setPubDate(e.target.value)} /></label>
           <label className="label"><span>ISBN</span><input className="input" value={isbn} onChange={(e) => setIsbn(e.target.value)} /></label>
