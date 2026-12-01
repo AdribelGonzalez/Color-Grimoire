@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { BookOpen, Download, Layers, LogOut, Moon, Sparkles, Sun, SunMoon, Tag } from 'lucide-react';
+import { BookOpen, Download, Layers, LogOut, Moon, Sparkles, Sun, SunMoon, Tag, Trophy } from 'lucide-react';
 import { buildBackup, download, stashCsv } from '@/lib/backup';
 import { storageUsage, supabase } from '@/lib/supabase';
 import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
@@ -81,6 +81,7 @@ export default function MorePage() {
           <Link href="/tags" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Tag size={26} /><b>Tags</b><span className="sub text-xs">Everything by tag, in one view</span></Link>
           <Link href="/paper" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Layers size={26} /><b>Paper lab</b><span className="sub text-xs">How colors look on your paper</span></Link>
           <Link href="/catalog" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Sparkles size={26} /><b>My sets</b><span className="sub text-xs">Mark what you own</span></Link>
+          <Link href="/finished" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Trophy size={26} /><b>Finished pages</b><span className="sub text-xs">Everything you&apos;ve colored</span></Link>
           <Link href="/books" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><BookOpen size={26} /><b>Books</b><span className="sub text-xs">Your coloring books</span></Link>
         </nav>
         <section className="card grid gap-3">
@@ -153,7 +154,7 @@ export default function MorePage() {
 }
 
 const FREE_TIER = 1024 * 1024 * 1024; // Supabase free plan: 1 GB of file storage
-const LABELS: Record<string, string> = { books: 'Book pages', projects: 'Planned pages', palettes: 'Palette images', 'paper-tests': 'Paper tests', inspiration: 'Inspiration' };
+const LABELS: Record<string, string> = { books: 'Book pages', projects: 'Planned pages', palettes: 'Palette images', 'paper-tests': 'Paper tests', inspiration: 'Inspiration', finished: 'Finished pages' };
 const mb = (b: number) => (b / 1024 / 1024).toFixed(b < 10 * 1024 * 1024 ? 1 : 0) + ' MB';
 
 function StorageCard() {

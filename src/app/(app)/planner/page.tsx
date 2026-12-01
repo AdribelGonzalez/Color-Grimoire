@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BookOpen, Check, Heart, ImagePlus, MapPin, Maximize2, Plus, Printer, Sparkles, Tag, Users } from 'lucide-react';
+import { BookOpen, Check, Heart, ImagePlus, MapPin, Maximize2, Plus, Printer, Sparkles, Tag, Trophy, Users } from 'lucide-react';
 import { compressImage } from '@/lib/image';
 import { loadBookPages, loadFavoritePages, type BookPage, type FavoritePage } from '@/lib/books';
 import { createProject, loadProjects, STATUS, useProjectOptions, type Project } from '@/lib/projects';
@@ -37,6 +37,7 @@ export default function PlannerPage() {
     <>
       <PageHead eyebrow="Page planner" title="Works in progress" lede="Plan a page from your books or a photo, drop color pins where each marker goes, and share it with your friend.">
         <button className="btn primary" onClick={() => setCreating(true)}><Plus size={18} /> New page</button>
+        <Link className="btn" href="/finished"><Trophy size={18} /> Finished pages</Link>
       </PageHead>
       <main className="wrap">
         <div className="flex flex-wrap gap-2">

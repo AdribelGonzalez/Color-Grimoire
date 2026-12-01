@@ -1,7 +1,8 @@
 'use client';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, Eye, EyeOff, ImagePlus, MapPin, PaintBucket, Printer, Send, Trash2, Users, ZoomIn, ZoomOut } from 'lucide-react';
+import Link from 'next/link';
+import { Copy, Eye, EyeOff, ImagePlus, MapPin, PaintBucket, Printer, Send, Trash2, Trophy, Users, ZoomIn, ZoomOut } from 'lucide-react';
 import { isDark, isHex } from '@/lib/color';
 import { loadStash, sortEntries, type StashEntry } from '@/lib/data';
 import { compressImage } from '@/lib/image';
@@ -13,6 +14,7 @@ import { currentUserId, downloadImage, removeImage, signedUrl, supabase, uploadI
 import { ProjectFields } from '@/components/ProjectFields';
 import { Flower } from '@/components/Flower';
 import { InspirationBoard } from '@/components/InspirationBoard';
+import { FinishedSheet } from '@/components/FinishedSheet';
 import { BackButton, ErrorNote, Loading, PageHead, PencilButton, Sheet, TagInput, useAsync, useToast } from '@/components/ui';
 import { tagSuggestions } from '@/lib/tags';
 
@@ -69,6 +71,8 @@ export default function PlannerPage() {
   const [source, setSource] = useState<'palette' | 'stash'>('stash');
   const [editing, setEditing] = useState(false);
   const [showDone, setShowDone] = useState(false);
+  // after marking a page Finished: ask for a photo of it (skippable)
+  const [finishing, setFinishing] = useState<null | 'prompt' | 'add'>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string | null; x0: number; y0: number; moved: boolean; pointer: number } | null>(null);
   // pinch-to-zoom: two fingers zoom + pan, one finger still drops / drags pins
@@ -180,7 +184,12 @@ export default function PlannerPage() {
         {mine ? (
           <div className="flex flex-wrap items-center gap-1.5">
             {STATUS.map(([s, l]) => (
-              <button key={s} className="filter" aria-pressed={project.status === s} onClick={async () => { await supabase().from('projects').update({ status: s }).eq('id', project.id); reload(); }}>{l}</button>
+              <button key={s} className="filter" aria-pressed={project.status === s} onClick={async () => {
+                const { error } = await supabase().from('projects').update({ status: s }).eq('id', project.id);
+                if (error) return toast(error.message);
+                if (s === 'finished' && project.status !== 'finished') setFinishing('prompt');
+                reload();
+              }}>{l}</button>
             ))}
             <span className="mx-1" />
             <button
@@ -194,6 +203,13 @@ export default function PlannerPage() {
             ><Users size={13} className="mr-1 inline" />{project.shared ? 'Shared with friends' : 'Share with friends'}</button>
             {project.shared && (
               <button className="filter" onClick={() => shareLink(project.title, toast)}><Send size={13} className="mr-1 inline" />Send link</button>
+            )}
+            {project.status === 'finished' && (
+              <>
+                <span className="mx-1" />
+                <button className="filter" onClick={() => setFinishing('add')}><ImagePlus size={13} className="mr-1 inline" />{data.done ? 'Add another finished photo' : 'Add finished photo'}</button>
+                <Link className="filter no-underline" href="/finished"><Trophy size={13} className="mr-1 inline" />Finished pages</Link>
+              </>
             )}
           </div>
         ) : (
@@ -415,6 +431,15 @@ export default function PlannerPage() {
           onClose={() => setEditing(false)}
           onSaved={() => { setEditing(false); reload(); }}
           onDeleted={() => router.push('/planner')}
+          onAddFinished={() => { setEditing(false); setFinishing('add'); }}
+        />
+      )}
+      {finishing && (
+        <FinishedSheet
+          prompt={finishing === 'prompt'}
+          preset={{ project_id: project.id, book_id: project.book_id, title: project.title }}
+          onClose={() => setFinishing(null)}
+          onSaved={() => { setFinishing(null); setShowDone(true); reload(); }}
         />
       )}
     </>
@@ -437,7 +462,7 @@ function UploadButton({ label, onFile }: { label: string; onFile: (f: File) => P
   );
 }
 
-function EditProject({ project, onClose, onSaved, onDeleted }: { project: Project; onClose: () => void; onSaved: () => void; onDeleted: () => void }) {
+function EditProject({ project, onClose, onSaved, onDeleted, onAddFinished }: { project: Project; onClose: () => void; onSaved: () => void; onDeleted: () => void; onAddFinished: () => void }) {
   const { data: opts, setData: setOpts } = useProjectOptions();
   const [title, setTitle] = useState(project.title);
   const [links, setLinks] = useState({ bookId: project.book_id ?? '', paletteId: project.palette_id ?? '', paperId: project.paper_id ?? '' });
@@ -457,17 +482,16 @@ function EditProject({ project, onClose, onSaved, onDeleted }: { project: Projec
     }).eq('id', project.id);
     if (error) toast(error.message); else onSaved();
   }
-  async function replace(kind: 'image_path' | 'finished_image_path', f: File) {
-    const path = await uploadImage(await compressImage(f, 2000, 0.86), 'projects', kind === 'image_path' ? 'page' : 'finished');
-    if (kind === 'finished_image_path' || ownsImage) await removeImage(project[kind]);
-    await supabase().from('projects').update({ [kind]: path, ...(kind === 'image_path' ? { book_page_id: null } : {}) }).eq('id', project.id);
+  async function replace(f: File) {
+    const path = await uploadImage(await compressImage(f, 2000, 0.86), 'projects', 'page');
+    if (ownsImage) await removeImage(project.image_path);
+    await supabase().from('projects').update({ image_path: path, book_page_id: null }).eq('id', project.id);
     toast('Photo saved');
     onSaved();
   }
   async function remove() {
-    if (!confirm(`Delete “${project.title}” and its pins?`)) return;
+    if (!confirm(`Delete “${project.title}” and its pins? Its finished photos stay in Finished pages.`)) return;
     if (ownsImage) await removeImage(project.image_path);
-    await removeImage(project.finished_image_path);
     await supabase().from('projects').delete().eq('id', project.id);
     onDeleted();
   }
@@ -479,8 +503,8 @@ function EditProject({ project, onClose, onSaved, onDeleted }: { project: Projec
         <ProjectFields opts={opts} value={links} onChange={setLinks} onOptions={(o) => setOpts(o)} />
         <label className="label"><span>Notes</span><textarea className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         <div className="flex flex-wrap gap-2">
-          <UploadButton label="Replace page image" onFile={(f) => replace('image_path', f)} />
-          <UploadButton label="Add finished photo" onFile={(f) => replace('finished_image_path', f)} />
+          <UploadButton label="Replace page image" onFile={replace} />
+          <button className="btn" type="button" onClick={onAddFinished}><Trophy size={18} /> Add finished photo</button>
         </div>
         <div className="flex flex-wrap gap-2">
           <button className="btn primary" onClick={save}>Save</button>

@@ -10,7 +10,7 @@ const TABS = [
   { href: '/', label: 'Home', icon: Home, match: (p: string) => p === '/' },
   { href: '/stash', label: 'Stash', icon: Sparkles, match: (p: string) => p.startsWith('/stash') || p.startsWith('/catalog') },
   { href: '/palettes', label: 'Palettes', icon: Palette },
-  { href: '/planner', label: 'Planner', icon: MapPin },
+  { href: '/planner', label: 'Planner', icon: MapPin, match: (p: string) => p.startsWith('/planner') || p.startsWith('/finished') },
   { href: '/books', label: 'Books', icon: BookOpen },
   { href: '/more', label: 'More', icon: Menu, match: (p: string) => p.startsWith('/more') || p.startsWith('/paper') || p.startsWith('/tags') },
 ];
