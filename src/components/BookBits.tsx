@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { BookOpen, ClipboardPaste, Heart, ImagePlus, Link2, ScanLine, Search, TabletSmartphone, X } from 'lucide-react';
-import { fetchCover, FORMATS, isPRH, setCoverFromFile, setMyBook, type Book, type BookFormat, type MyBook } from '@/lib/books';
+import { fetchCover, FORMATS, isPRH, paperNotes as visibleNotes, setCoverFromFile, setMyBook, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { currentUserId, signedUrl, supabase } from '@/lib/supabase';
 import { Flower } from './Flower';
 import { Sheet, useToast } from './ui';
@@ -76,7 +76,7 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
   const [year, setYear] = useState(book?.year?.toString() ?? '');
   const [pages, setPages] = useState(book?.page_count?.toString() ?? '');
   const [isbn, setIsbn] = useState(book?.isbn ?? '');
-  const [paperNotes, setPaperNotes] = useState(book?.paper_notes ?? '');
+  const [paperNotes, setPaperNotes] = useState(visibleNotes(book) ?? '');
   const [publisher, setPublisher] = useState(book?.publisher ?? '');
   const [imprint, setImprint] = useState(book?.imprint ?? '');
   const [pubDate, setPubDate] = useState(book?.pub_date ?? '');

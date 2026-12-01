@@ -1167,7 +1167,7 @@ insert into public.books (artist, series, title, paper_notes)
   select 'Bogiki', null, 'Hygge Corner', null
   where not exists (select 1 from public.books where title = 'Hygge Corner' and artist is not distinct from 'Bogiki');
 insert into public.books (artist, series, title, paper_notes)
-  select 'Bobbie Goods', null, 'Jobs', 'Artist/title guessed from a file name: please check.'
+  select 'Bobbie Goods', null, 'Jobs', null
   where not exists (select 1 from public.books where title = 'Jobs' and artist is not distinct from 'Bobbie Goods');
 insert into public.books (artist, series, title, paper_notes)
   select 'Hygge Artful', null, 'Fantasy Winter', null
@@ -1215,7 +1215,7 @@ insert into public.books (artist, series, title, paper_notes)
   select 'Fini Bini', null, 'Witchy Girl', null
   where not exists (select 1 from public.books where title = 'Witchy Girl' and artist is not distinct from 'Fini Bini');
 insert into public.books (artist, series, title, paper_notes)
-  select 'Cozy Fungy', null, 'Whimsy Woods', 'Artist/title guessed from a file name: please check.'
+  select 'Cozy Fungy', null, 'Whimsy Woods', null
   where not exists (select 1 from public.books where title = 'Whimsy Woods' and artist is not distinct from 'Cozy Fungy');
 insert into public.books (artist, series, title, paper_notes)
   select 'Mojidoo', null, 'Fuzzy Meowvies', null
@@ -1224,15 +1224,15 @@ insert into public.books (artist, series, title, paper_notes)
   select 'Mojidoo', null, 'Fuzzy Meowvies 2', null
   where not exists (select 1 from public.books where title = 'Fuzzy Meowvies 2' and artist is not distinct from 'Mojidoo');
 insert into public.books (artist, series, title, paper_notes)
-  select null, 'Fuzzy', 'Fuzzy Wonderland', 'Artist/title guessed from a file name: please check.'
+  select null, 'Fuzzy', 'Fuzzy Wonderland', null
   where not exists (select 1 from public.books where title = 'Fuzzy Wonderland' and artist is not distinct from null);
 insert into public.books (artist, series, title, paper_notes)
-  select null, 'Fuzzy', 'Fuzzy Friends', 'Artist/title guessed from a file name: please check.'
+  select null, 'Fuzzy', 'Fuzzy Friends', null
   where not exists (select 1 from public.books where title = 'Fuzzy Friends' and artist is not distinct from null);
 insert into public.books (artist, series, title, paper_notes)
-  select null, 'Fuzzy', 'Fuzzy Hygge', 'Artist/title guessed from a file name: please check.'
+  select null, 'Fuzzy', 'Fuzzy Hygge', null
   where not exists (select 1 from public.books where title = 'Fuzzy Hygge' and artist is not distinct from null);
 insert into public.books (artist, series, title, paper_notes)
-  select null, null, 'Cozy Nooks', 'Artist/title guessed from a file name: please check.'
+  select null, null, 'Cozy Nooks', null
   where not exists (select 1 from public.books where title = 'Cozy Nooks' and artist is not distinct from null);
 commit;
