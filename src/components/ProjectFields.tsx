@@ -4,7 +4,8 @@ import { Picker } from './Picker';
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { quickAddBook, quickAddPalette, quickAddPaper, type ProjectOptions } from '@/lib/projects';
-import { useToast } from './ui';
+import { useAsync, useToast } from './ui';
+import { loadArtists } from '@/lib/books';
 
 export interface ProjectLinks { bookId: string; paletteId: string; paperId: string }
 
@@ -20,6 +21,7 @@ export function ProjectFields({
   const [adding, setAdding] = useState<null | 'book' | 'palette' | 'paper'>(null);
   const [a, setA] = useState('');
   const [b, setB] = useState('');
+  const artists = useAsync(loadArtists);
   const [kind, setKind] = useState('coloring_book');
   const [busy, setBusy] = useState(false);
   const o = opts ?? { books: [], palettes: [], papers: [] };
@@ -66,7 +68,7 @@ export function ProjectFields({
           {key === 'book' && (
             <div className="grid grid-cols-2 gap-1.5">
               <input className="input" autoFocus placeholder="Title" value={a} onChange={(e) => setA(e.target.value)} />
-              <input className="input" placeholder="Artist (Coco Wyo…)" value={b} onChange={(e) => setB(e.target.value)} />
+              <Picker creatable title="Artist" placeholder="Artist (Coco Wyo…)" value={b} onChange={setB} options={artists.data ?? []} />
             </div>
           )}
           {key === 'palette' && <input className="input" autoFocus placeholder="Palette name" value={a} onChange={(e) => setA(e.target.value)} />}

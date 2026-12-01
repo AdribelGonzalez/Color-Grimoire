@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { BookOpen, ClipboardPaste, Heart, ImagePlus, Link2, ScanLine, Search, TabletSmartphone, X } from 'lucide-react';
-import { fetchCover, FORMATS, isPRH, paperNotes as visibleNotes, setCoverFromFile, setMyBook, type Book, type BookFormat, type MyBook } from '@/lib/books';
+import { fetchCover, FORMATS, loadArtists, isPRH, paperNotes as visibleNotes, setCoverFromFile, setMyBook, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { currentUserId, signedUrl, supabase } from '@/lib/supabase';
 import { Flower } from './Flower';
-import { Sheet, useToast } from './ui';
+import { Sheet, useAsync, useToast } from './ui';
+import { Picker } from './Picker';
 
 const ARTIST_COLORS = ['#ff97b4', '#ffe2aa', '#8ee3e0', '#b0c571', '#cdbcff', '#f7c9a4'];
 export const colorFor = (s: string | null) => ARTIST_COLORS[[...(s ?? '?')].reduce((a, c) => a + c.charCodeAt(0), 0) % ARTIST_COLORS.length];
@@ -72,6 +73,7 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
   const toast = useToast();
   const [title, setTitle] = useState(book?.title ?? '');
   const [artist, setArtist] = useState(book?.artist ?? '');
+  const artists = useAsync(loadArtists);
   const [series, setSeries] = useState(book?.series ?? '');
   const [year, setYear] = useState(book?.year?.toString() ?? '');
   const [pages, setPages] = useState(book?.page_count?.toString() ?? '');
@@ -131,7 +133,7 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
         <p className="sub text-xs">Title, artist and cover are shared with everyone. Shelf, format, Drive link and notes are just yours.</p>
         <label className="label"><span>Title</span><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <div className="grid grid-cols-2 gap-2">
-          <label className="label"><span>Artist</span><input className="input" value={artist} onChange={(e) => setArtist(e.target.value)} placeholder="Coco Wyo" /></label>
+          <div className="label"><span>Artist</span><Picker creatable title="Artist" none="Unknown" placeholder="Coco Wyo" value={artist} onChange={setArtist} options={artists.data ?? []} /></div>
           <label className="label"><span>Series</span><input className="input" value={series} onChange={(e) => setSeries(e.target.value)} /></label>
           <label className="label"><span>Year</span><input className="input" type="number" value={year} onChange={(e) => setYear(e.target.value)} /></label>
           <label className="label"><span>Pages</span><input className="input" type="number" value={pages} onChange={(e) => setPages(e.target.value)} /></label>

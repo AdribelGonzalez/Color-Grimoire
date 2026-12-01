@@ -3,11 +3,11 @@
 // more than that, tapping it opens a sheet with a search box (type "spooky" → Spooky Cutie).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
 
 export interface PickerOption { value: string; label: string; group?: string; hint?: string }
 
-export function Picker({ value, onChange, options: raw, none, placeholder = 'Choose…', title, className = '', threshold = 10 }: {
+export function Picker({ value, onChange, options: raw, none, placeholder = 'Choose…', title, className = '', threshold = 10, creatable = false }: {
   value: string;
   onChange: (v: string) => void;
   options: PickerOption[];
@@ -17,12 +17,14 @@ export function Picker({ value, onChange, options: raw, none, placeholder = 'Cho
   title?: string;
   className?: string;
   threshold?: number;
+  /** let people type a new value ("+ Add “Lulu Mayo”"); the value is then the typed text itself */
+  creatable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const options = useMemo(() => raw.filter((o, i) => raw.findIndex((x) => x.value === o.value) === i), [raw]);
   const groups = useMemo(() => [...new Set(options.map((o) => o.group ?? ''))], [options]);
 
-  if (options.length <= threshold) {
+  if (options.length <= threshold && !creatable) {
     return (
       <select className={`select ${className}`} value={value} onChange={(e) => onChange(e.target.value)} aria-label={title}>
         {none !== undefined ? <option value="">{none}</option> : !options.some((o) => o.value === value) && <option value="">{placeholder}</option>}
@@ -35,7 +37,7 @@ export function Picker({ value, onChange, options: raw, none, placeholder = 'Cho
     );
   }
 
-  const current = options.find((o) => o.value === value);
+  const current = options.find((o) => o.value === value) ?? (creatable && value ? { value, label: value } : undefined);
   return (
     <>
       <button type="button" className={`select flex items-center justify-between gap-2 text-left ${className}`} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={title}>
@@ -43,7 +45,7 @@ export function Picker({ value, onChange, options: raw, none, placeholder = 'Cho
         <span className="flex shrink-0 items-center gap-1 opacity-70"><Search size={14} /><ChevronDown size={16} /></span>
       </button>
       {open && createPortal(
-        <PickerSheet title={title ?? placeholder} value={value} options={options} none={none} onClose={() => setOpen(false)}
+        <PickerSheet title={title ?? placeholder} value={value} options={options} none={none} creatable={creatable} onClose={() => setOpen(false)}
           onPick={(v) => { onChange(v); setOpen(false); }} />,
         document.body,
       )}
@@ -51,8 +53,8 @@ export function Picker({ value, onChange, options: raw, none, placeholder = 'Cho
   );
 }
 
-function PickerSheet({ title, value, options, none, onPick, onClose }: {
-  title: string; value: string; options: PickerOption[]; none?: string; onPick: (v: string) => void; onClose: () => void;
+function PickerSheet({ title, value, options, none, creatable, onPick, onClose }: {
+  title: string; value: string; options: PickerOption[]; none?: string; creatable?: boolean; onPick: (v: string) => void; onClose: () => void;
 }) {
   const [q, setQ] = useState('');
   const input = useRef<HTMLInputElement>(null);
@@ -70,6 +72,8 @@ function PickerSheet({ title, value, options, none, onPick, onClose }: {
     return words.every((w) => hay.includes(w));
   });
   const groups = [...new Set(shown.map((o) => o.group ?? ''))];
+  const typed = q.trim().replace(/\s+/g, ' ');
+  const canAdd = creatable && typed && !options.some((o) => o.label.toLowerCase() === typed.toLowerCase());
 
   const row = (v: string, label: string, hint?: string) => (
     <li key={v || '__none'}>
@@ -90,8 +94,13 @@ function PickerSheet({ title, value, options, none, onPick, onClose }: {
         </div>
         <label className="relative mb-2 block">
           <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
-          <input ref={input} type="search" className="input" style={{ paddingLeft: 36, borderRadius: 999 }} placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && shown.length === 1) onPick(shown[0].value); }} />
+          <input ref={input} type="search" className="input" style={{ paddingLeft: 36, borderRadius: 999 }} placeholder={creatable ? 'Search or type a new one' : 'Search'} value={q} onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              e.preventDefault();
+              const exact = options.find((o) => o.label.toLowerCase() === typed.toLowerCase());
+              if (exact) onPick(exact.value); else if (shown.length === 1) onPick(shown[0].value); else if (canAdd && !shown.length) onPick(typed);
+            }} enterKeyHint={creatable ? 'done' : 'search'} />
         </label>
         <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-0">
           {none !== undefined && !words.length && row('', none)}
@@ -101,7 +110,14 @@ function PickerSheet({ title, value, options, none, onPick, onClose }: {
               <ul className="m-0 list-none p-0">{shown.filter((o) => (o.group ?? '') === g).map((o) => row(o.value, o.label, o.hint))}</ul>
             </li>
           ))}
-          {!shown.length && <li className="sub px-3 py-4 text-sm">Nothing matches “{q}”.</li>}
+          {canAdd && (
+            <li>
+              <button type="button" className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left font-semibold" style={{ border: '2px dashed var(--ink)' }} onClick={() => onPick(typed)}>
+                <Plus size={16} className="shrink-0" /> Add “{typed}”
+              </button>
+            </li>
+          )}
+          {!shown.length && !canAdd && <li className="sub px-3 py-4 text-sm">Nothing matches “{q}”.</li>}
         </ul>
       </div>
     </div>
