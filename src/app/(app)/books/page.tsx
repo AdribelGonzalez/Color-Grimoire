@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { ExternalLink, ImageDown, Plus, Search } from 'lucide-react';
-import { BOOK_COLS, findMissingCovers, FORMATS, isPRH, type Book, type BookFormat, type MyBook } from '@/lib/books';
+import { BOOK_COLS, findMissingCovers, FORMATS, isPRH, paperNotes, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { supabase } from '@/lib/supabase';
 import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
 import { ErrorNote, Loading, PageHead, PencilButton, useAsync, useToast } from '@/components/ui';
@@ -103,7 +103,7 @@ export default function BooksPage() {
                         {m?.status === 'wishlist' && <span className="filter">Wishlist</span>}
                         {n > 0 && <span className="sub text-xs">{n} page{n > 1 ? 's' : ''}</span>}
                       </div>
-                      {b.paper_notes && <p className="text-xs" style={{ color: 'var(--warn)' }}>{b.paper_notes}</p>}
+                      {paperNotes(b) && <p className="text-xs" style={{ color: 'var(--warn)' }}>{paperNotes(b)}</p>}
                       {b.pub_date && b.pub_date > new Date().toISOString().slice(0, 10) && <p className="text-xs font-semibold">Coming {new Date(b.pub_date + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</p>}
                     </Link>
                     <div className="col-span-3 -mt-1"><ShelfButtons bookId={b.id} mine={m} onChange={reload} /></div>

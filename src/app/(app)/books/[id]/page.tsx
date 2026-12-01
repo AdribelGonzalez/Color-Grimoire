@@ -3,7 +3,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { Camera, ExternalLink, FileText, MapPin, Printer, Tag, X } from 'lucide-react';
 import {
-  BOOK_COLS, importPdfPages, importPhotoPages, loadBookPages, openPdf, parseRange, renderPdfPage, setCoverFromCanvas,
+  BOOK_COLS, importPdfPages, paperNotes, importPhotoPages, loadBookPages, openPdf, parseRange, renderPdfPage, setCoverFromCanvas,
   type Book, type BookPage, type MyBook,
 } from '@/lib/books';
 import { createProject } from '@/lib/projects';
@@ -78,7 +78,7 @@ export default function BookPage() {
               {book.page_count && <><dt className="sub">Pages</dt><dd>{book.page_count}</dd></>}
               {book.editions && <><dt className="sub">Editions</dt><dd>{book.editions}</dd></>}
             </dl>
-            {book.paper_notes && <p className="text-sm" style={{ color: 'var(--warn)' }}>{book.paper_notes}</p>}
+            {paperNotes(book) && <p className="text-sm" style={{ color: 'var(--warn)' }}>{paperNotes(book)}</p>}
             <ShelfButtons bookId={book.id} mine={mine} onChange={reload} />
             {mine?.notes && <p className="text-sm">{mine.notes}</p>}
             <div className="flex flex-wrap gap-2">

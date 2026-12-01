@@ -15,6 +15,11 @@ export const isPRH = (b: Pick<Book, 'publisher'>) => /penguin|random house/i.tes
 export interface MyBook { id: string; book_id: string; status: 'owned' | 'wishlist' | 'finished'; format: BookFormat; drive_url: string | null; notes: string | null }
 export interface BookPage { id: string; book_id: string | null; page_number: number | null; title: string | null; image_path: string; source: 'pdf' | 'photo'; created_at: string; favorite: boolean }
 
+/** The seed used to put a "guessed from a file name" warning in paper_notes; it's not a real note, so hide it. */
+const GUESSED_NOTE = /^Artist\/title guessed from a file name/i;
+export const paperNotes = (b: Pick<Book, 'paper_notes'> | null | undefined) =>
+  b?.paper_notes && !GUESSED_NOTE.test(b.paper_notes) ? b.paper_notes : null;
+
 export const BOOK_COLS = 'id, title, artist, series, year, isbn, page_count, paper_notes, cover_path, publisher, imprint, description, pub_date, source_url, editions';
 
 /** Put a book on my shelf (physical copy) or on my wishlist in one tap. */

@@ -49,7 +49,7 @@ for (const p of cat.papers)
   where not exists (select 1 from public.papers where name = ${q(p.name)} and brand is not distinct from ${q(p.brand)});`);
 for (const b of cat.books)
   out.push(`insert into public.books (artist, series, title, paper_notes)
-  select ${q(b.artist)}, ${q(b.series)}, ${q(b.title)}, ${q(b.needs_check ? 'Artist/title guessed from a file name: please check.' : null)}
+  select ${q(b.artist)}, ${q(b.series)}, ${q(b.title)}, null
   where not exists (select 1 from public.books where title = ${q(b.title)} and artist is not distinct from ${q(b.artist)});`);
 out.push('commit;', '');
 writeFileSync(new URL('supabase/seed-catalog.sql', root), out.join('\n'));
