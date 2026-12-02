@@ -3,7 +3,7 @@
 // marker chips. Built to be screenshotted for videos: Screenshot view shows only the
 // sections on a clean card, and Save image draws the same card as a crisp PNG.
 import { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Camera, Check, Download, Moon, Pencil, Plus, Sun, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Camera, Check, CircleDashed, Download, Moon, Pencil, Plus, Printer, Sun, Trash2, X } from 'lucide-react';
 import type { StashEntry } from '@/lib/data';
 import { addSection, colorKey, deleteSection, loadSections, updateSection, type PageSection, type SectionColor } from '@/lib/sections';
 import { Flower } from './Flower';
@@ -233,9 +233,15 @@ const THEMES = {
 } as const;
 type ThemeName = keyof typeof THEMES;
 
-function ScreenshotView({ title, eyebrow, sections, onClose }: { title: string; eyebrow?: string; sections: PageSection[]; onClose: () => void }) {
+/** What the card shows: named groups of marker chips (page sections, or a palette's sets). */
+export type CardSection = { id: string; name: string; colors: SectionColor[] };
+
+/** Full-screen card of marker chips: screenshot it, save it as a PNG, or print it.
+ *  "Blank dots" leaves every dot empty so the printout becomes a swatch card to color in. */
+export function ScreenshotView({ title, eyebrow, sections, onClose, startBlank = false }: { title: string; eyebrow?: string; sections: CardSection[]; onClose: () => void; startBlank?: boolean }) {
   const toast = useToast();
   const [theme, setTheme] = useState<ThemeName>('day');
+  const [blank, setBlank] = useState(startBlank);
   const [showTitle, setShowTitle] = useState(true);
   const [controls, setControls] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -244,7 +250,7 @@ function ScreenshotView({ title, eyebrow, sections, onClose }: { title: string; 
   async function save() {
     setBusy(true);
     try {
-      const blob = await drawSections({ title: showTitle ? title : null, eyebrow: showTitle ? eyebrow ?? null : null, sections, theme });
+      const blob = await drawSections({ title: showTitle ? title : null, eyebrow: showTitle ? eyebrow ?? null : null, sections, theme, blank });
       const file = new File([blob], `${(title || 'colors').replace(/[^\w-]+/g, '-').toLowerCase()}-colors.png`, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
         try { await navigator.share({ files: [file], title }); } catch { /* share sheet closed */ }
@@ -260,7 +266,16 @@ function ScreenshotView({ title, eyebrow, sections, onClose }: { title: string; 
   }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-auto" style={{ background: t.ground }} onClick={() => !controls && setControls(true)}>
+    <div id="print-card" className="fixed inset-0 z-50 overflow-auto" style={{ background: t.ground }} onClick={() => !controls && setControls(true)}>
+      <style>{`
+        @page { margin: 0.4in; }
+        @media print {
+          body * { visibility: hidden !important; }
+          #print-card, #print-card * { visibility: visible !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+          #print-card { position: absolute !important; inset: 0 auto auto 0 !important; width: 100%; overflow: visible !important; background: #fff !important; }
+          #print-card .no-print { display: none !important; }
+        }
+      `}</style>
       <div className="mx-auto grid min-h-full max-w-[560px] content-center gap-4 p-4" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 16px)', paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}>
         <div className="grid gap-0 rounded-[22px] px-5 py-4" style={{ background: t.card, border: `3px solid ${t.ink}`, color: t.ink }}>
           {showTitle && (
@@ -275,7 +290,7 @@ function ScreenshotView({ title, eyebrow, sections, onClose }: { title: string; 
               <div className="flex flex-wrap gap-1.5">
                 {s.colors.map((c) => (
                   <span key={colorKey(c)} className="inline-flex items-center gap-1.5 rounded-full py-[3px] pr-2.5 pl-1.5" style={{ border: `2px solid ${t.ink}`, background: t.chip }}>
-                    <span className="inline-block h-[18px] w-[18px] rounded-full" style={{ background: c.hex, border: `1.5px solid ${t.ink}` }} />
+                    <span className={`inline-block rounded-full ${blank ? 'h-7 w-7' : 'h-[18px] w-[18px]'}`} style={{ background: blank ? t.chip : c.hex, border: `1.5px solid ${t.ink}` }} />
                     <b className="font-[family-name:var(--font-body)] text-[.95rem] leading-none font-semibold">{c.code}</b>
                   </span>
                 ))}
@@ -284,7 +299,9 @@ function ScreenshotView({ title, eyebrow, sections, onClose }: { title: string; 
           ))}
         </div>
         {controls ? (
-          <div className="flex flex-wrap justify-center gap-2" onClick={(e) => e.stopPropagation()}>
+          <div className="no-print flex flex-wrap justify-center gap-2" onClick={(e) => e.stopPropagation()}>
+            <button className="btn small" aria-pressed={blank} onClick={() => setBlank(!blank)} title="Empty dots to swatch your markers on paper"><CircleDashed size={15} /> {blank ? 'Show colors' : 'Blank dots'}</button>
+            <button className="btn small" onClick={() => { if (theme === 'night') setTheme('day'); setTimeout(() => window.print(), 60); }}><Printer size={15} /> Print</button>
             <button className="btn small" onClick={() => setTheme(theme === 'day' ? 'night' : 'day')}>{theme === 'day' ? <Moon size={15} /> : <Sun size={15} />} {theme === 'day' ? 'Night' : 'Day'}</button>
             <button className="btn small" onClick={() => setShowTitle(!showTitle)}>{showTitle ? 'Hide title' : 'Show title'}</button>
             <button className="btn small primary" disabled={busy} onClick={save}><Download size={15} /> {busy ? 'Drawing…' : 'Save image'}</button>
@@ -298,7 +315,7 @@ function ScreenshotView({ title, eyebrow, sections, onClose }: { title: string; 
 }
 
 /** Draws the sections card as a 1080px-wide PNG (fits a vertical video frame). */
-async function drawSections({ title, eyebrow, sections, theme }: { title: string | null; eyebrow: string | null; sections: PageSection[]; theme: ThemeName }): Promise<Blob> {
+async function drawSections({ title, eyebrow, sections, theme, blank }: { title: string | null; eyebrow: string | null; sections: CardSection[]; theme: ThemeName; blank?: boolean }): Promise<Blob> {
   const t = THEMES[theme];
   await document.fonts?.ready;
   const display = '"Gaegu", "Chalkboard SE", "Comic Sans MS", cursive';
@@ -364,7 +381,7 @@ async function drawSections({ title, eyebrow, sections, theme }: { title: string
       rr(cx, cy, r.w, chipH, chipH / 2); ctx.fillStyle = t.chip; ctx.fill();
       ctx.lineWidth = 4; ctx.strokeStyle = t.ink; ctx.stroke();
       ctx.beginPath(); ctx.arc(cx + 12 + dotR, cy + chipH / 2, dotR, 0, Math.PI * 2);
-      ctx.fillStyle = r.c.hex; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = blank ? t.chip : r.c.hex; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
       ctx.font = codeFont; ctx.fillStyle = t.ink; ctx.textBaseline = 'middle';
       ctx.fillText(r.c.code, cx + 12 + dotR * 2 + 14, cy + chipH / 2 + 2);
       ctx.textBaseline = 'alphabetic';
