@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Copy, Eye, EyeOff, ImagePlus, MapPin, PaintBucket, Printer, Send, Trash2, Trophy, Users, ZoomIn, ZoomOut } from 'lucide-react';
 import { isDark, isHex } from '@/lib/color';
-import { loadStash, sortEntries, type StashEntry } from '@/lib/data';
+import { loadStash, sortEntries } from '@/lib/data';
 import { compressImage } from '@/lib/image';
 import { loadLineArt, renderFills, type LineArt } from '@/lib/fill';
 import { loadPalette } from '@/lib/palettes';
@@ -12,6 +12,7 @@ import { indexEntries, nearest } from '@/lib/match';
 import { createProject, PROJECT_COLS, STATUS, useProjectOptions, type Project } from '@/lib/projects';
 import { currentUserId, downloadImage, removeImage, signedUrl, supabase, uploadImage } from '@/lib/supabase';
 import { ProjectFields } from '@/components/ProjectFields';
+import { ColorToDrop } from '@/components/ColorToDrop';
 import { Flower } from '@/components/Flower';
 import { InspirationBoard } from '@/components/InspirationBoard';
 import { FinishedSheet } from '@/components/FinishedSheet';
@@ -69,8 +70,6 @@ export default function PlannerPage() {
   const [art, setArt] = useState<LineArt | null>(null);
   const fillRef = useRef<HTMLCanvasElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [q, setQ] = useState('');
-  const [source, setSource] = useState<'palette' | 'stash'>('stash');
   const [editing, setEditing] = useState(false);
   const [showDone, setShowDone] = useState(false);
   // after marking a page Finished: ask for a photo of it (skippable)
@@ -108,7 +107,7 @@ export default function PlannerPage() {
     }
   };
 
-  useEffect(() => { if (data) { setPins(data.pins); if (data.palette?.palette_colors.length) setSource('palette'); } }, [data]);
+  useEffect(() => { if (data) setPins(data.pins); }, [data]);
   // line art for the paint-bucket fill (computed on this device)
   useEffect(() => {
     setArt(null);
@@ -118,13 +117,6 @@ export default function PlannerPage() {
     if (!art || !fillRef.current) return;
     renderFills(art, pins.filter((p) => p.fill).map((p) => ({ x: p.x, y: p.y, hex: p.hex })), fillRef.current);
   }, [art, pins, showColors]);
-
-  const brushes = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return (data?.entries ?? [])
-      .filter((e) => !s || [e.code, e.name, e.brand, e.line, ...e.tags].some((v) => v?.toLowerCase().includes(s)))
-      .slice(0, 120);
-  }, [data, q]);
 
   // Stash matches for palette colors, so a palette swatch drops a pin labeled with a real marker code.
   const paletteBrushes: Brush[] = useMemo(() => {
@@ -384,37 +376,9 @@ export default function PlannerPage() {
           </section>
 
           <aside className="grid content-start gap-4">
-            {mine && <section className="card grid gap-2 !p-3">
-              <h3 className="text-[1.4rem]">Color to drop</h3>
-              {paletteBrushes.length > 0 && (
-                <div className="flex gap-2">
-                  <button className="mode" aria-pressed={source === 'palette'} onClick={() => setSource('palette')}>Palette</button>
-                  <button className="mode" aria-pressed={source === 'stash'} onClick={() => setSource('stash')}>Stash</button>
-                </div>
-              )}
-              {source === 'palette' && paletteBrushes.length > 0 ? (
-                <div className="flex flex-wrap gap-1">
-                  {paletteBrushes.map((b) => (
-                    <button key={b.hex} className="swatch-btn" aria-pressed={brush?.hex === b.hex} style={brush?.hex === b.hex ? { borderColor: 'var(--ink)', background: 'var(--lav-soft)' } : undefined} onClick={() => setBrush(b)}>
-                      <Flower hex={b.hex} size={38} stroke={2.5} />
-                      <b className="!text-[.9rem]">{b.label}</b>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <>
-                  <input className="input" type="search" placeholder="Search code, name, tag" value={q} onChange={(e) => setQ(e.target.value)} />
-                  <div className="grid max-h-[50dvh] grid-cols-4 gap-1 overflow-auto">
-                    {brushes.map((e: StashEntry) => (
-                      <button key={e.key} className="swatch-btn" style={brush?.label === e.code && brush.hex === e.hex ? { borderColor: 'var(--ink)', background: 'var(--lav-soft)' } : undefined} onClick={() => setBrush({ hex: e.hex!, label: e.code || e.name, sub: e.line })}>
-                        <Flower hex={e.hex} size={34} stroke={2.5} tilt={e.key} />
-                        <b className="!text-[.9rem]">{e.code}</b>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </section>}
+            {mine && (
+              <ColorToDrop projectId={project.id} paletteId={project.palette_id} entries={data.entries} brush={brush} onPick={setBrush} onPaletteChange={reload} />
+            )}
             <section className="card grid gap-2 !p-3">
               <h3 className="text-[1.4rem]">Legend</h3>
               {legend.length === 0 ? <p className="sub">Pins you drop are listed here.</p> : (
