@@ -84,7 +84,7 @@ export default function PalettePage() {
             <div className="flex flex-wrap gap-2">
               <Link href={`/palettes/${p.id}/edit`} className="btn small">Edit colors & details</Link>
               <button className="btn small" onClick={() => navigator.clipboard.writeText(codes).then(() => toast('Marker list copied'))}><Copy size={16} /> Copy marker list</button>
-              <Link href={`/templates?add=palette:${p.id}`} className="btn small"><Printer size={16} /> Add to print sheet</Link>
+              <Link href={`/templates?add=palette:${p.id}`} className="btn small"><Printer size={16} /> Add to basket</Link>
             </div>
           </div>
           {data.img && (

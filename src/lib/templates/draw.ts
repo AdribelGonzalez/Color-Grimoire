@@ -6,7 +6,8 @@ import SHAPES from './shapes.json';
 export type Mode = 'bw' | 'fill' | 'both';
 export type FontKey = 'Gaegu' | 'Fredoka' | 'Mali';
 export type PaperKey = 'letter' | '9x12';
-export interface TColor { code: string; hex: string; name: string }
+/** A color on a card: its marker code, hex and name; key = which stash color it is ('c:…' or 's:…'), when known. */
+export interface TColor { code: string; hex: string; name: string; key?: string | null }
 /** What every drawing needs: print mode, code font, and which shape goes on swatch i. */
 export interface Ctx { mode: Mode; font: FontKey; assign: string[] }
 interface Font { fam: string; w: number }
@@ -62,6 +63,19 @@ const rect = (x: number, y: number, w: number, h: number, r: number, sw = 0.8, f
   `<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" rx="${r}" fill="${fill}" stroke="#000" stroke-width="${sw}"/>`;
 const labelLine = (x: number, y: number, label: string, xEnd: number, size: number) =>
   T(x, y, label, size) + dots(x + ratio(label, LABEL) * size + 4, y + 0.7, xEnd, y + 0.7);
+/** The set footer, "Set: Ohuhu · Bobbie Goods 48": small and grey, shrunk to fit maxW ("Set:" goes first if it's tight). Returns its width too. */
+function setFoot(x: number, y: number, name: string, maxW: number, anchor: 'start' | 'middle' | 'end' = 'end') {
+  let str = 'Set: ' + name;
+  if (maxW / ratio(str, LABEL) < 5) str = name;
+  const size = Math.min(6, maxW / Math.max(ratio(str, LABEL), 0.01));
+  return { svg: T(x, y, str, size, LABEL, { anchor, fill: '#555' }), w: ratio(str, LABEL) * size };
+}
+/** The bottom row of a card: a Notes line, with the set footer at the end of it when there is one. */
+function notesRow(x: number, y: number, xEnd: number, foot?: string) {
+  if (!foot) return labelLine(x, y, 'Notes', xEnd, 7);
+  const f = setFoot(xEnd, y, foot, (xEnd - x) * 0.68);
+  return labelLine(x, y, 'Notes', xEnd - f.w - 6, 7) + f.svg;
+}
 function wrapName(str: string, maxW: number, size: number, f = NAMEF): string[] {
   if (ratio(str, f) * size <= maxW) return [str];
   const words = str.split(' ');
@@ -139,7 +153,8 @@ export const PER_SHEET: Record<number, string> = { 6: '16 a sheet', 8: '16 a she
 export const sizeFor = (n: number) => SIZES.find((k) => k >= n) ?? 24;
 export const inchOf = (v: number) => (v / 72).toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
 
-export function paletteCard(size: number, slot: { title: string; colors: TColor[] } | null, ctx: Ctx): string {
+/** slot.foot: the set every color comes from, for the footer. */
+export function paletteCard(size: number, slot: { title: string; colors: (TColor | null)[]; foot?: string } | null, ctx: Ctx): string {
   const [w, h, cols, rows] = CARD_SIZES[size];
   let s = '';
   const f = FONTS[ctx.font];
@@ -168,13 +183,15 @@ export function paletteCard(size: number, slot: { title: string; colors: TColor[
     if (c) s += codeName(tx, cy, colW - sz - 8, c, Math.min(9, pitchY * 0.3), Math.min(6, 4.6 + pitchY * 0.03), ctx);
     else s += dots(tx, cy + 4.6, x0 + colW - 4, cy + 4.6);
   }
-  return s + labelLine(11, h - 11, 'Notes', w - 11, 7);
+  return s + notesRow(11, h - 11, w - 11, slot?.foot);
 }
 
 // ------------------------------------------------------------------ page palette: the planned page with its pins, and its colors (4 × 5.25 in)
 export interface PagePin { x: number; y: number; code: string; hex: string }
 export interface PageSlot {
   title: string; label: string; colors: TColor[]; pins: PagePin[];
+  /** the set every color comes from, for the footer */
+  foot?: string;
   /** line art (B&W) and the page with its fills (Filled); null while loading */
   lineUrl: string | null; fillUrl: string | null; aspect: number;
 }
@@ -202,16 +219,33 @@ export function pagePalette(slot: PageSlot, ctx: Ctx, { w = 288, h = 378, perRow
       s += T(px, py + 0.1, p.code, ps, f, { anchor: 'middle', extra: 'dominant-baseline="central"' });
     }
   }
+  if (slot.foot) s += setFoot(w / 2, h - 9, slot.foot, w - 24, 'middle').svg;
   const n = slot.colors.length;
   if (!n) return s;
   const rows = Math.ceil(n / perRow), colW = (w - 24) / perRow;
-  const top = boxTop + artH + 8, avail = h - top - 6, pitchY = avail / rows;
+  const top = boxTop + artH + 8, avail = h - top - 6 - (slot.foot ? 12 : 0), pitchY = avail / rows;
   const sz = Math.max(8, Math.min(28, pitchY - 16, colW - 4));
   for (let j = 0; j < n; j++) {
     const r = Math.floor(j / perRow), i = j % perRow, inRow = Math.min(perRow, n - r * perRow);
     const cx = w / 2 + (i - (inRow - 1) / 2) * colW, cy = top + pitchY * r + sz / 2 + 2, c = slot.colors[j];
     s += swatch(cx, cy, sz, c, j, ctx);
     if (mode !== 'fill' && c.code) s += T(cx, cy + sz / 2 + 8, c.code, fit(c.code, colW - 2, 7, f), f, { anchor: 'middle' });
+  }
+  return s;
+}
+
+/** How many spots a blank page palette can have. */
+export const PAGE_SPOTS: [number, number] = [4, 32];
+/** A blank page palette: lines for the palette and the page, a box to draw the page in (or stick a printout on), and n empty spots with a line for each code. */
+export function blankPage(n: number, ctx: Ctx, { w = 288, h = 378, perRow = 8, artH = 240 } = {}): string {
+  let s = labelLine(12, 19, 'Palette', w * 0.62, 7.8) + labelLine(w * 0.62 + 10, 19, 'Page', w - 12, 7.8);
+  s += rect(12, 27, w - 24, artH, 6, 0.8);
+  const rows = Math.ceil(n / perRow), colW = (w - 24) / perRow, top = 27 + artH + 8, pitchY = (h - top - 6) / rows;
+  const sz = Math.max(8, Math.min(26, pitchY - 14, colW - 6));
+  for (let j = 0; j < n; j++) {
+    const r = Math.floor(j / perRow), i = j % perRow, inRow = Math.min(perRow, n - r * perRow);
+    const cx = w / 2 + (i - (inRow - 1) / 2) * colW, cy = top + pitchY * r + sz / 2 + 2;
+    s += swatch(cx, cy, sz, null, j, ctx) + dots(cx - colW * 0.36, cy + sz / 2 + 7, cx + colW * 0.36, cy + sz / 2 + 7);
   }
   return s;
 }
@@ -230,7 +264,8 @@ export function blendSpots(g: BlendGroup, n: number): (TColor | null)[] {
   else g.colors.forEach((c, i) => (out[Math.round((i * (n - 1)) / (k - 1))] = c));
   return out;
 }
-export function blendCard(slot: { title: string; spots: (TColor | null)[]; pal: string; offset: number } | null, n: number, ctx: Ctx): string {
+/** slot.pal: a small label at the bottom (the palette, or the blend's card label); slot.foot: the set every color comes from, which takes its place. */
+export function blendCard(slot: { title: string; spots: (TColor | null)[]; pal: string; offset: number; foot?: string } | null, n: number, ctx: Ctx): string {
   let s = '';
   const f = FONTS[ctx.font], spots = slot?.spots ?? Array<TColor | null>(n).fill(null);
   n = spots.length;
@@ -263,8 +298,10 @@ export function blendCard(slot: { title: string; spots: (TColor | null)[]; pal: 
     else s += dots(cx - colW / 2 + 4, cy + sz / 2 + 10, cx + colW / 2 - 4, cy + sz / 2 + 10);
   });
   const rows = Math.ceil(n / cols), boxTop = cy0 + (rows - 1) * pitch + sz / 2 + below + 8;
-  s += rect(12, boxTop, 120, 341 - boxTop, 3) + labelLine(12, 361, 'No.', 58, 7.4);
-  if (slot) s += T(132, 361, slot.pal, Math.min(6, 66 / Math.max(ratio(slot.pal, LABEL), 0.01)), LABEL, { anchor: 'end', fill: '#555' });
+  // the number line, and the set (or the palette) at the end of it; a set footer gets a little more room
+  s += rect(12, boxTop, 120, 341 - boxTop, 3) + labelLine(12, 361, 'No.', slot?.foot ? 46 : 58, 7.4);
+  if (slot?.foot) s += setFoot(132, 361, slot.foot, 80).svg;
+  else if (slot) s += T(132, 361, slot.pal, Math.min(6, 66 / Math.max(ratio(slot.pal, LABEL), 0.01)), LABEL, { anchor: 'end', fill: '#555' });
   return s;
 }
 const BANDS: [string, (h: number) => boolean][] = [
@@ -326,4 +363,112 @@ export function sheetSVG(list: Placed[], paper: PaperKey, ctx: Ctx, fillGaps: bo
 export function thumbSVG(body: string, span: [number, number], h = 46): string {
   const w = span[0] * 144, hh = span[1] * 189;
   return `<svg class="tp-th" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${hh}" height="${h}" width="${n2((h * w) / hh)}">${body}<rect width="${w}" height="${hh}" fill="none" stroke="#9e9e9e" stroke-width="3"/></svg>`;
+}
+
+// ------------------------------------------------------------------ pattern cards: a made pattern (or a picture of one), with its colors
+/** What a made pattern needs to be drawn (the Patterns page's spec fits this). */
+export interface PatSpec { motif: string; layout: string; size: number; gap: number; turn: number; bg: { hex: string } | null; cols: { hex: string }[] }
+export const PATTERN_SIMPLE = ['dots', 'stripes', 'gingham', 'zigzag', 'waves', 'scales'];
+/**
+ * The pattern in a W × H box (1 unit = 1/72 in, the same as on the card); bw = outlines only, to color in.
+ * Ids come from the content (prefix "tg", like the blend bars), so a copy for the printer can rename them.
+ */
+export function patternArt(sp: PatSpec, W: number, H: number, bw: boolean): string {
+  const cols = sp.cols.filter(Boolean), N = Math.max(1, cols.length), fillOf = (i: number) => (bw ? 'none' : cols[i % N]?.hex ?? '#ddd');
+  const s = Math.max(2, sp.size), g = Math.max(0, sp.gap), M = sp.motif, cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2 + s * 2;
+  const ln = (w = 0.8) => ` stroke="#000" stroke-width="${w}"`;
+  const turn = (body: string) => `<g transform="rotate(${n2(sp.turn)} ${n2(cx)} ${n2(cy)})">${body}</g>`;
+  let o = '';
+  if (M === 'stripes') {
+    for (let x = cx - R, i = 0; x < cx + R; x += s + g, i++) o += `<rect x="${n2(x)}" y="${n2(cy - R)}" width="${n2(s)}" height="${n2(2 * R)}" fill="${fillOf(i)}"${bw ? ln() : ''}/>`;
+    return turn(o);
+  }
+  if (M === 'gingham') {
+    const p = s + Math.max(g, 1), a = bw ? 1 : 0.55, fv = fillOf(0), fh = fillOf(N > 1 ? 1 : 0);
+    for (let x = cx - R; x < cx + R; x += p) o += `<rect x="${n2(x)}" y="${n2(cy - R)}" width="${n2(s)}" height="${n2(2 * R)}" fill="${fv}" fill-opacity="${a}"${bw ? ln(0.6) : ''}/>`;
+    for (let y = cy - R; y < cy + R; y += p) o += `<rect x="${n2(cx - R)}" y="${n2(y)}" width="${n2(2 * R)}" height="${n2(s)}" fill="${fh}" fill-opacity="${a}"${bw ? ln(0.6) : ''}/>`;
+    return turn(o);
+  }
+  if (M === 'zigzag' || M === 'waves') {
+    const amp = s * 0.45, per = s * 1.5, band = Math.max(s * 0.45, 1.5), step = M === 'zigzag' ? per / 2 : per / 12;
+    const yAt = (x: number) => { const t = (((x / per) % 1) + 1) % 1; return M === 'zigzag' ? amp * (2 * (1 - Math.abs(2 * t - 1)) - 1) : amp * Math.sin(t * 2 * Math.PI); };
+    const x0 = Math.floor((cx - R) / per) * per, x1 = cx + R + step;
+    for (let y = cy - R, i = 0; y < cy + R; y += band + g, i++) {
+      const top: string[] = [], bot: string[] = [];
+      for (let x = x0; x <= x1; x += step) { top.push(`${n2(x)},${n2(y + yAt(x))}`); bot.unshift(`${n2(x)},${n2(y + band + yAt(x))}`); }
+      o += `<polygon points="${top.join(' ')} ${bot.join(' ')}" fill="${fillOf(i)}" stroke-linejoin="round"${bw ? ln() : ''}/>`;
+    }
+    return turn(o);
+  }
+  if (M === 'scales') { // drawn bottom row first, so each row overlaps the one under it
+    const r = s / 2, px = 2 * r + g * 0.5, rows: [number, number][] = [];
+    for (let y = cy - R, i = 0; y < cy + R; y += r * 0.95, i++) rows.push([y, i]);
+    rows.reverse().forEach(([y, i]) => { for (let x = cx - R + (i % 2 ? px / 2 : 0); x < cx + R; x += px) o += `<circle cx="${n2(x)}" cy="${n2(y)}" r="${n2(r)}" fill="${bw ? '#fff' : fillOf(i)}"${ln(bw ? 0.8 : 0.5)}/>`; });
+    return turn(o);
+  }
+  // dots and my shapes: one per cell, in a grid, brick, half-drop or tossed layout
+  if (M !== 'dots' && !SH.paths[M]) return '';
+  const c = s + g, k = s / 24;
+  const motif = (i: number) => (M === 'dots' ? `<circle cx="12" cy="12" r="11" fill="${fillOf(i)}"${bw ? ln(1.4) : ''}/>` : shapePaths(M, fillOf(i), STROKE));
+  const ids = Array.from({ length: N }, (_, i) => 'tgm' + hash(M + '|' + motif(i)));
+  let defs = '';
+  ids.forEach((id, i) => (defs += `<g id="${id}">${motif(i)}</g>`));
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const nr = Math.ceil(H / c) + 2, nc = Math.ceil(W / c) + 2;
+  for (let r = -1; r < nr; r++) for (let q = -1; q < nc; q++) {
+    let x = q * c + c / 2, y = r * c + c / 2, rot = sp.turn;
+    if ((sp.layout === 'brick' || sp.layout === 'tossed') && Math.abs(r) % 2) x += c / 2;
+    if (sp.layout === 'halfdrop' && Math.abs(q) % 2) y += c / 2;
+    if (sp.layout === 'tossed') { x += (rnd() - 0.5) * c * 0.3; y += (rnd() - 0.5) * c * 0.3; rot += (rnd() - 0.5) * 80; }
+    o += `<use href="#${ids[(((r + q) % N) + N) % N]}" transform="translate(${n2(x)},${n2(y)}) rotate(${n2(rot)}) scale(${k.toFixed(4)}) translate(-12,-12)"/>`;
+  }
+  return `<defs>${defs}</defs>` + o;
+}
+/** The pattern, or the picture, in a rounded box. photo: the picture's URL (undefined while it loads). */
+export function patternSwatch(spec: PatSpec | null, photo: string | null | undefined, x: number, y: number, w: number, h: number, rx: number, bw: boolean): string {
+  const id = 'tgc' + hash(`${x},${y},${w},${h},${rx}`);
+  let inner: string;
+  if (!spec) {
+    inner = photo ? `<image href="${esc(photo)}" x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" preserveAspectRatio="xMidYMid slice"/>`
+      : `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f1edf6"/>` + T(x + w / 2, y + h / 2 + 3, photo === undefined ? 'loading…' : 'picture', 9, LABEL, { anchor: 'middle', fill: '#9a90aa' });
+  } else {
+    inner = (spec.bg && !bw ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${spec.bg.hex}"/>` : '') + `<g transform="translate(${x},${y})">${patternArt(spec, w, h, bw)}</g>`;
+  }
+  return `<defs><clipPath id="${id}"><rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" rx="${rx}"/></clipPath></defs><g clip-path="url(#${id})"><rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" fill="#fff"/>${inner}</g>` + rect(x, y, w, h, rx, 0.8);
+}
+/** colors: a null is an empty spot, to swatch my own marker in and write its code. blank: an empty box to draw or stick a pattern in. */
+export interface PatternSlot { name: string; spec: PatSpec | null; photo?: string | null; colors: (TColor | null)[]; blank?: boolean; foot?: string }
+/** How many color spots a pattern card has room for. */
+export const PATTERN_SPOTS = (tall: boolean) => (tall ? 10 : 6);
+/** Pattern card: small (1 square, up to 6 colors) or tall (2 squares, up to 10). B&W prints a made pattern as outlines to color in; a picture always prints in color. */
+export function patternCard(p: PatternSlot, tall: boolean, ctx: Ctx): string {
+  const f = FONTS[ctx.font], w = 144, h = tall ? 378 : 189, bw = ctx.mode === 'bw' && !!p.spec;
+  // a small card with two rows of colors and a set footer: the pattern gives up a little height for the footer
+  const sh = tall ? 176 : p.foot && p.colors.length > 3 ? 72 : 80;
+  let s = '';
+  if (p.name) {
+    const lx = 11 + ratio('Pattern', LABEL) * 7.8 + 5;
+    s += T(11, 20.6, 'Pattern', 7.8) + dots(lx - 1, 21.3, w - 11, 21.3) + T(lx + 1, 19.4, p.name, fit(p.name, w - 13 - lx, 11.5, f), f);
+  } else s += labelLine(11, 20.6, 'Pattern', w - 11, 7.8);
+  s += p.blank ? rect(11, 28, 122, sh, 6, 0.8) : patternSwatch(p.spec, p.photo, 11, 28, 122, sh, 6, bw);
+  const cols = p.colors.slice(0, PATTERN_SPOTS(tall)), n = cols.length;
+  if (!tall) cols.forEach((c, j) => {
+    // 3 to a row; a part row sits in the middle
+    const row = Math.floor(j / 3), inRow = Math.min(3, n - row * 3), colW = 122 / 3;
+    const cx = 11 + 61 + ((j % 3) - (inRow - 1) / 2) * colW, cy = 28 + sh + 12 + row * 33;
+    s += swatch(cx, cy, 13, c, j, ctx);
+    s += c ? codeName(cx, cy + 8, colW - 4, c, 7, 4.6, ctx, ctx.mode, 'middle', true) : dots(cx - colW * 0.32, cy + 17, cx + colW * 0.32, cy + 17);
+  });
+  if (!tall) {
+    if (p.foot) s += setFoot(w / 2, h - 8, p.foot, w - 22, 'middle').svg;
+  } else {
+    cols.forEach((c, j) => {
+      const x0 = 11 + Math.floor(j / 5) * 61, cy = 28 + sh + 18 + (j % 5) * 27;
+      s += swatch(x0 + 9, cy, 17, c, j, ctx);
+      s += c ? codeName(x0 + 21, cy, 61 - 24, c, 8, 5.2, ctx) : dots(x0 + 21, cy + 4.6, x0 + 61 - 5, cy + 4.6);
+    });
+    s += notesRow(11, h - 11, w - 11, p.foot);
+  }
+  return s;
 }

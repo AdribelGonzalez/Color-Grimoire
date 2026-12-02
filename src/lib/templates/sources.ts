@@ -2,7 +2,13 @@
 // What the print templates draw from: my palettes and my page plans, read live (nothing is copied),
 // so a card on the print sheet changes when its palette changes.
 import { currentUserId, fetchAll, signedUrl, supabase } from '@/lib/supabase';
+import { isHex } from '@/lib/color';
+import { loadStash, type StashEntry } from '@/lib/data';
+import { indexEntries, nearest } from '@/lib/match';
 import { loadLineArt, renderFills } from '@/lib/fill';
+import { loadBlends, type Blend } from '@/lib/library/blends';
+import { loadPatterns, type Pattern } from '@/lib/library/patterns';
+import { loadMarkers, type Markers } from '@/lib/library/markers';
 import type { TColor } from './draw';
 
 export interface TPalette {
@@ -20,12 +26,21 @@ export interface TPlan {
   palKey: string;
   pins: TPin[];
   imagePath: string | null;
+  /** the page's colors as markers, when its palette has colors with no marker code (see asMarkers) */
+  colors?: TColor[];
 }
 export interface Sources {
   palettes: TPalette[];
   plans: TPlan[];
   pal: Map<string, TPalette>;
   plan: Map<string, TPlan>;
+  /** my Blends and Patterns libraries */
+  blends: Map<string, Blend>;
+  patterns: Map<string, Pattern>;
+  /** false when the libraries couldn't be read (e.g. their update hasn't been run in Supabase yet) */
+  libLoaded: boolean;
+  /** my markers and the sets I own, so a card can switch to the set I'm coloring with; null if they couldn't be read */
+  markers: Markers | null;
 }
 
 interface PalRow { id: string; name: string; palette_colors: { hex: string; label: string | null; position: number; source_key: string | null }[] }
@@ -56,6 +71,9 @@ async function namesFor(keys: string[]): Promise<Map<string, string>> {
 export async function loadSources(): Promise<Sources> {
   const sb = supabase();
   const me = await currentUserId();
+  // the libraries are read alongside; if they can't be, everything else still works
+  const lib = Promise.all([loadBlends(), loadPatterns()]).catch(() => null);
+  const mks = loadMarkers(true).catch(() => null);
   const [pals, projs, pins] = await Promise.all([
     sb.from('palettes').select('id, name, palette_colors(hex, label, position, source_key)').eq('user_id', me).order('updated_at', { ascending: false }),
     sb.from('projects').select('id, title, book_name, page_number, palette_id, image_path, books(title)').eq('user_id', me).order('updated_at', { ascending: false }),
@@ -77,9 +95,16 @@ export async function loadSources(): Promise<Sources> {
       code: (c.label ?? '').trim(),
       hex: c.hex,
       name: (c.source_key && names.get(c.source_key)) || (c.label ? '' : c.hex),
+      key: c.source_key,
     })),
   }));
   const pal = new Map(palettes.map((p) => [p.key, p]));
+
+  // a palette color with no marker code (from a screenshot, the color picker, a generated palette) gets
+  // one the way the planner gives it one; that needs the stash, so it's read only when some page needs it
+  const noCode = (c: TColor) => !c.code || isHex(c.code);
+  const needStash = projRows.some((r) => r.palette_id && pal.get('p:' + r.palette_id)?.colors.some(noCode));
+  const entries = needStash ? await loadStash().then((x) => x.entries).catch(() => null) : null;
 
   const pinsOf = new Map<string, PinRow[]>();
   for (const p of pins) { if (!pinsOf.has(p.project_id)) pinsOf.set(p.project_id, []); pinsOf.get(p.project_id)!.push(p); }
@@ -94,15 +119,46 @@ export async function loadSources(): Promise<Sources> {
       const seen = new Map<string, TColor>();
       for (const p of rows) {
         const k = (p.label + p.hex).toLowerCase();
-        if (!seen.has(k)) seen.set(k, { code: p.label.trim(), hex: p.hex, name: (p.stash_item_id && names.get('s:' + p.stash_item_id)) || '' });
+        if (!seen.has(k)) seen.set(k, { code: p.label.trim(), hex: p.hex, name: (p.stash_item_id && names.get('s:' + p.stash_item_id)) || '', key: p.stash_item_id ? 's:' + p.stash_item_id : null });
       }
       palKey = 'j:' + r.id;
       pal.set(palKey, { key: palKey, name: r.title, colors: [...seen.values()] });
     }
     const sub = [own ? `Planned with ${own.name}` : rows.length ? `${rows.length} pins, no palette` : 'No palette or pins yet', book && name !== r.title ? r.title : ''].filter(Boolean).join(' · ');
-    return { id: r.id, name, sub, palKey, imagePath: r.image_path, pins: rows.map((p) => ({ x: +p.x, y: +p.y, code: p.label.trim(), hex: p.hex, fill: !!p.fill })) };
+    const colors = own && entries && own.colors.some(noCode) ? asMarkers(own.colors, r.id, entries) : undefined;
+    return { id: r.id, name, sub, palKey, imagePath: r.image_path, pins: rows.map((p) => ({ x: +p.x, y: +p.y, code: p.label.trim(), hex: p.hex, fill: !!p.fill })), colors };
   });
-  return { palettes, plans, pal, plan: new Map(plans.map((p) => [p.id, p])) };
+  const [libs, markers] = await Promise.all([lib, mks]);
+  return {
+    palettes, plans, pal, plan: new Map(plans.map((p) => [p.id, p])),
+    blends: new Map((libs?.[0] ?? []).map((b) => [b.id, b])), patterns: new Map((libs?.[1] ?? []).map((p) => [p.id, p])), libLoaded: !!libs, markers,
+  };
+}
+
+// ------------------------------------------------------------------ a page's palette as markers, like the planner's "Color to drop"
+/** The supply set the planner plans this page with (ColorToDrop's SET_KEY, remembered on this device). */
+function plannerSet(projectId: string): string {
+  try { return localStorage.getItem(`cg-drop-set:${projectId}`) ?? localStorage.getItem('cg-drop-set') ?? ''; } catch { return ''; }
+}
+const setName = (e: StashEntry) => `${e.brand} ${e.line}`.trim(); // SetChooser's setKey
+
+/** Each color with no marker code becomes the closest marker from the page's set (or all my supplies),
+ *  so the card can write its code under the shape, and the code matches the pins on the page. */
+function asMarkers(colors: TColor[], projectId: string, entries: StashEntry[]): TColor[] {
+  const want = plannerSet(projectId);
+  const inSet = want && entries.some((e) => setName(e) === want) ? entries.filter((e) => setName(e) === want) : entries;
+  const idx = indexEntries(inSet);
+  const out = new Map<string, TColor>();
+  for (const c of colors) {
+    let m = c;
+    if ((!c.code || isHex(c.code)) && isHex(c.hex)) {
+      const best = nearest(idx, c.hex, 1)[0];
+      if (best) m = { code: best.e.code || best.e.name, hex: best.e.hex!, name: best.e.name, key: best.e.key };
+    }
+    const k = (m.code + m.hex).toLowerCase();
+    if (!out.has(k)) out.set(k, m); // two colors that turn into one marker show it once, like the planner
+  }
+  return [...out.values()];
 }
 
 // ------------------------------------------------------------------ page pictures: the line art, and the page with its fills

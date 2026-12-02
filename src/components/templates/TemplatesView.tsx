@@ -1,13 +1,15 @@
 'use client';
-// Templates: palette cards (6 to 24 colors), page palettes and blend cards to print, cut out and keep
-// with the markers, plus the print sheet where cards from any palette or page plan are collected.
+// Templates: the print sheet on top (a basket of cards, and the sheets they go on), then the style (what the
+// examples are shown with, print mode, code font), the swatch shapes, and the templates themselves: palette
+// cards, page palettes, blend cards and pattern cards, blank until a palette, page plan, blend or pattern is picked.
 // Built from Carla's approved mockup (templates v2).
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Flower } from '@/components/Flower';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
 import { CardPicker, PrintSheet, RoomNote, SheetPreview, SheetPrintOut, SheetToast, usePrintSheet, type PickTab } from '@/components/templates/PrintSheet';
 import {
-  CARD_SIZES, FONTS, FONT_LOADS, MODES, MY_SHAPES, PAPERS, PER_SHEET, SH, SIZES, assignShapes, assignTile, blendCard, blendGroups, blendSpots,
+  CARD_SIZES, FONTS, FONT_LOADS, MODES, MY_SHAPES, PAPERS, PATTERN_SPOTS, PER_SHEET, SH, SIZES, assignShapes, assignTile, blankPage, blendCard,
   clearMeasure, inchOf, paletteCard, shapePaths, sizeFor, svgCard, type Ctx, type FontKey, type Mode, type PaperKey,
 } from '@/lib/templates/draw';
 import { loadSources, type Sources } from '@/lib/templates/sources';
@@ -72,10 +74,17 @@ export function TemplatesView({ data = REAL }: { data?: TemplateData }) {
     return b;
   }, [cache, src, ctx, bumpArt]);
 
-  // what the template examples are shown with
-  const samplePal = (doc.sample.pal && src?.pal.get(doc.sample.pal)) || src?.palettes[0] || null;
+  // what the template examples are filled with: nothing (blank cards) until I pick a palette, a page plan,
+  // one of my blends or one of my patterns
+  const [show, setShow] = useState({ pal: '', plan: '', blend: '', pat: '' });
+  const samplePal = (show.pal && src?.pal.get(show.pal)) || null;
   const plansWithArt = src?.plans.filter((p) => p.imagePath) ?? [];
-  const samplePlan = plansWithArt.find((p) => p.id === doc.sample.plan) ?? plansWithArt[0] ?? null;
+  const samplePlan = plansWithArt.find((p) => p.id === show.plan) ?? null;
+  const sampleBlend = (show.blend && src?.blends.get(show.blend)) || null;
+  const samplePat = (show.pat && src?.patterns.get(show.pat)) || null;
+  const byName = <T extends { name: string }>(m?: Map<string, T>) => [...(m?.values() ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+  const myBlends = useMemo(() => byName(src?.blends), [src]);
+  const myPats = useMemo(() => byName(src?.patterns), [src]);
 
   const api = usePrintSheet({
     sheet: doc.sheet, setSheet, src, ctx, paper: doc.paper, fillGaps: doc.fillGaps, setFillGaps: (v) => update({ fillGaps: v }),
@@ -90,7 +99,7 @@ export function TemplatesView({ data = REAL }: { data?: TemplateData }) {
     const gone = doc.sheet.items.filter((it) => !it.kind.startsWith('blank') && !infoOf(it, src).ok);
     if (!gone.length) return;
     setSheet({ ...doc.sheet, items: doc.sheet.items.filter((it) => !gone.includes(it)) });
-    api.toast(`${gone.length === 1 ? '1 card was' : gone.length + ' cards were'} taken off the print sheet because ${gone.length === 1 ? 'its palette or page plan is' : 'their palettes or page plans are'} gone.`);
+    api.toast(`${gone.length === 1 ? '1 card was' : gone.length + ' cards were'} taken off the print sheet because what ${gone.length === 1 ? 'it was' : 'they were'} made from (a palette, page plan, blend or pattern) is gone.`);
   }, [src, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // "＋ Add to print sheet" from a palette or a page plan: /templates?add=palette:<id> or ?add=plan:<id>
@@ -114,39 +123,72 @@ export function TemplatesView({ data = REAL }: { data?: TemplateData }) {
   const colors = samplePal?.colors ?? [];
   const sampleCode = colors.find((c) => c.code)?.code ?? 'YG413';
   const fitSize = sizeFor(colors.length || 16);
-  // the "Blend cards" section shows the family with the most colors
-  const demo = samplePal ? blendGroups(samplePal).sort((a, b) => b.colors.length - a.colors.length)[0] : undefined;
+  // the two pickers (here and in the sections below show the same choice)
+  const palSelect = (none: string) => (
+    <select className="select" value={samplePal?.key ?? ''} onChange={(e) => setShow((v) => ({ ...v, pal: e.target.value }))}>
+      <option value="">{none}</option>
+      {src?.palettes.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.colors.length})</option>)}
+    </select>
+  );
+  const planSelect = (none: string) => (
+    <select className="select" value={samplePlan?.id ?? ''} onChange={(e) => setShow((v) => ({ ...v, plan: e.target.value }))}>
+      <option value="">{none}</option>
+      {plansWithArt.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+    </select>
+  );
+  const blendSelect = (none: string) => (
+    <select className="select" value={sampleBlend?.id ?? ''} onChange={(e) => setShow((v) => ({ ...v, blend: e.target.value }))}>
+      <option value="">{none}</option>
+      {myBlends.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.colors.filter(Boolean).length} colors)</option>)}
+    </select>
+  );
+  const patSelect = (none: string) => (
+    <select className="select" value={samplePat?.id ?? ''} onChange={(e) => setShow((v) => ({ ...v, pat: e.target.value }))}>
+      <option value="">{none}</option>
+      {myPats.map((p) => <option key={p.id} value={p.id}>{p.name}{p.colors.length ? ` (${p.colors.length} colors)` : ''}</option>)}
+    </select>
+  );
+  // a template example drawn like any card on the sheet
+  const card = (o: NewItem, w: number, h: number) => <H html={svgCard(w, h, body({ ...o, id: -999, pos: null }), 1.02)} />;
+  const addBtn = (o: NewItem) => <button className="btn small tp-addbtn" onClick={() => addOne(o)}>＋ Add to basket</button>;
+  // when the library is empty or couldn't be read, say why the dropdown has nothing in it
+  const libNote = (what: 'blends' | 'patterns') => {
+    if (!src) return null;
+    if (!src.libLoaded) return <p className="note mt-3">Your {what} couldn&apos;t be read just now, so the dropdown only has blank cards. If the Blends and Patterns update hasn&apos;t been run in Supabase yet, that&apos;s why.</p>;
+    if ((what === 'blends' ? src.blends.size : src.patterns.size) > 0) return null;
+    return <p className="note mt-3">No {what} yet. Make them in <Link href={`/${what}`}>{what === 'blends' ? 'Blends' : 'Patterns'}</Link> and they show up in the dropdown above.</p>;
+  };
 
   return (
     <>
       <div className="tp-screen">
-        <PageHead eyebrow="Print templates" title="Templates" lede="Palette cards, page palettes and blend cards to print, cut out and keep with your markers. Pick your shapes and style here, then collect cards on the print sheet and print them all at once." />
+        <PageHead eyebrow="Print templates" title="Templates" lede="Palette cards, page palettes, blend cards and pattern cards to print, cut out and keep with your markers. Collect cards in the basket, put them on the print sheet, and print them all at once." />
         <main className="wrap">
           {!ready || !src ? <Loading what="your templates" /> : (
             <>
+              <PrintSheet
+                api={api}
+                paperToggle={(Object.keys(PAPERS) as PaperKey[]).map((k) => <button key={k} className="mode" aria-pressed={doc.paper === k} onClick={() => update({ paper: k })}>{PAPERS[k].label}</button>)}
+                savedNote={synced === false ? <span className="sub">(Saved on this device.)</span> : null}
+              />
+
               <section className="card">
+                <h2>Shown with</h2>
                 <div className="tp-sample">
-                  <b className="font-[family-name:var(--font-display)] text-[1.3rem]">Shown with</b>
-                  {src.palettes.length ? (
-                    <label>Palette
-                      <select className="select" value={samplePal?.key ?? ''} onChange={(e) => update({ sample: { ...doc.sample, pal: e.target.value } })}>
-                        {src.palettes.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.colors.length})</option>)}
-                      </select>
-                    </label>
-                  ) : <span className="sub">No palettes yet: the examples are blank cards.</span>}
-                  {plansWithArt.length > 0 && (
-                    <label>Page plan
-                      <select className="select" value={samplePlan?.id ?? ''} onChange={(e) => update({ sample: { ...doc.sample, plan: e.target.value } })}>
-                        {plansWithArt.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                      </select>
-                    </label>
-                  )}
+                  <label>Palette {palSelect('None · blank cards')}</label>
+                  <label>Page plan {planSelect('None · blank page')}</label>
+                  {!src.palettes.length && <span className="sub">No palettes yet, so the examples are blank cards.</span>}
                 </div>
                 {colors.length > 0 && (
                   <div className="tp-strip">
                     {colors.map((c, i) => <figure key={i} title={`${c.code} · ${c.name}`}><Flower hex={c.hex} size={40} /><figcaption>{c.code || '·'}</figcaption></figure>)}
                   </div>
                 )}
+                <div className="tp-row mt-3"><b>Print as</b><div className="tp-opts">{(Object.entries(MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode" aria-pressed={style.mode === v} onClick={() => setStyle({ mode: v })}>{l}</button>)}</div></div>
+                <div className="tp-row"><b>Code font</b><div className="tp-opts">{(Object.keys(FONTS) as FontKey[]).map((k) => (
+                  <button key={k} className="mode" aria-pressed={style.font === k} onClick={() => setStyle({ font: k })}><span style={{ fontFamily: `'${k}'`, fontWeight: FONTS[k].w }}>{sampleCode}</span> {k}</button>
+                ))}</div></div>
+                <p className="sub mt-1">The palette and page plan fill in the examples below; with None they&apos;re blank cards to fill in by hand. Print as and the font are the style for the examples and for new cards you add. Each card keeps its own print mode, which you can change by tapping it on the sheet.</p>
               </section>
 
               <section className="card">
@@ -178,16 +220,11 @@ export function TemplatesView({ data = REAL }: { data?: TemplateData }) {
               </section>
 
               <section className="card">
-                <div className="tp-row"><b>Print as</b><div className="tp-opts">{(Object.entries(MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode" aria-pressed={style.mode === v} onClick={() => setStyle({ mode: v })}>{l}</button>)}</div></div>
-                <div className="tp-row"><b>Code font</b><div className="tp-opts">{(Object.keys(FONTS) as FontKey[]).map((k) => (
-                  <button key={k} className="mode" aria-pressed={style.font === k} onClick={() => setStyle({ font: k })}><span style={{ fontFamily: `'${k}'`, fontWeight: FONTS[k].w }}>{sampleCode}</span> {k}</button>
-                ))}</div></div>
-                <p className="sub mt-1">This is the style for the examples here and for new cards you add. Each card on the print sheet keeps its own print mode, which you can change in step 2.</p>
-              </section>
-
-              <section className="card">
-                <h2>Palette cards, 6 to 24 colors</h2>
-                <p className="sub">The code sits above the name, outside the shape, so it never gets lost in a dark color. All sizes share one cut grid (2 × 2.625 in squares), so any mix of them packs onto the same sheet.{samplePal ? ` ${samplePal.name} (${colors.length}) gets the outlined one; bigger sizes show its colors plus empty spots to add by hand.` : ''}</p>
+                <div className="tp-sechead">
+                  <h2>Palette cards, 6 to 24 colors</h2>
+                  <label className="tp-fillwith">Fill with {palSelect('Nothing · blank cards')}</label>
+                </div>
+                <p className="sub">The code sits above the name, outside the shape, so it never gets lost in a dark color. All sizes share one cut grid (2 × 2.625 in squares), so any mix of them packs onto the same sheet. {samplePal ? `${samplePal.name} (${colors.length}) gets the outlined one; bigger sizes show its colors plus empty spots to add by hand.` : 'These are blank, to fill in by hand. Pick a palette to fill them in.'}</p>
                 <div className="tp-sizes">
                   {SIZES.map((n) => {
                     const [w, h] = CARD_SIZES[n];
@@ -196,7 +233,7 @@ export function TemplatesView({ data = REAL }: { data?: TemplateData }) {
                       <figure key={n}>
                         <H html={svg} />
                         <figcaption><b>{n} colors</b>{inchOf(w)} × {inchOf(h)} in · {PER_SHEET[n]}<br />
-                          <button className="btn small tp-addbtn" onClick={() => addOne(samplePal ? { kind: 'card', pal: samplePal.key, size: n, mode: style.mode } : { kind: 'blankCard', size: n, mode: 'bw' })}>＋ Add to print sheet</button>
+                          <button className="btn small tp-addbtn" onClick={() => addOne(samplePal ? { kind: 'card', pal: samplePal.key, size: n, mode: style.mode } : { kind: 'blankCard', size: n, mode: 'bw' })}>＋ Add to basket</button>
                         </figcaption>
                       </figure>
                     );
@@ -205,47 +242,104 @@ export function TemplatesView({ data = REAL }: { data?: TemplateData }) {
               </section>
 
               <section className="card">
-                <h2>Page palette</h2>
-                <p className="sub">4 × 5.25 in, 4 to a Letter sheet (2 × 2). The page prints as it looks in the planner: line art with the codes where the pins are, or filled in.</p>
+                <div className="tp-sechead">
+                  <h2>Page palette</h2>
+                  <label className="tp-fillwith">Page {planSelect('Blank page palette')}</label>
+                </div>
+                <p className="sub">4 × 5.25 in, 4 to a Letter sheet (2 × 2). {samplePlan ? 'The page prints as it looks in the planner: line art with the codes where the pins are, or filled in.' : 'Blank: a box to draw the page in (or stick a printout on), and empty spots for its colors. Pick a page plan to fill it in.'}</p>
                 {samplePlan ? (
                   <div className="tp-trio">
                     {(Object.entries(MODES) as [Mode, string][]).map(([m, l]) => (
                       <figure key={m}>
                         <H html={svgCard(288, 378, drawPage(samplePlan, src, { ...ctx, mode: m }, bumpArt), 1.18)} />
                         <figcaption><b>{l}</b>{{ bw: 'Line art with the codes where the pins are; empty shapes for your markers', fill: 'The page and shapes printed in color, no codes', both: 'Colored page with the codes on it, like the planner' }[m]}<br />
-                          <button className="btn small tp-addbtn" onClick={() => addOne({ kind: 'page', plan: samplePlan.id, mode: m })}>＋ Add to print sheet</button>
+                          <button className="btn small tp-addbtn" onClick={() => addOne({ kind: 'page', plan: samplePlan.id, mode: m })}>＋ Add to basket</button>
                         </figcaption>
                       </figure>
                     ))}
                   </div>
-                ) : <p className="note mt-3">Plan a page in the Planner (with its page picture) and its page palette shows up here.</p>}
+                ) : (
+                  <div className="tp-trio">
+                    {[8, 16, 24].map((n) => (
+                      <figure key={n}>
+                        <H html={svgCard(288, 378, blankPage(n, { ...ctx, mode: 'bw' }), 1.18)} />
+                        <figcaption><b>{n} spots</b>Blank, to fill in by hand<br />
+                          <button className="btn small tp-addbtn" onClick={() => addOne({ kind: 'blankPage', n, mode: 'bw' })}>＋ Add to basket</button>
+                        </figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                )}
+                {!plansWithArt.length && <p className="note mt-3">Plan a page in the Planner (with its page picture) and you can fill this in with it.</p>}
               </section>
 
               <section className="card">
-                <h2>Blend cards, 2 to 12 colors</h2>
-                <p className="sub">A blend can be as short as 2 colors or as long as 12. The card is always one tall spot (2 × 5.25 in), so changing the count never moves anything on your sheet; past 6 colors the spots just get a little smaller. You pick the count when you add blend cards, and you can change it later on any blend card on the print sheet with − and ＋. If a color family has fewer colors than spots, its colors spread from light to dark and the empty spots between them are for in-between shades you add by hand.{demo && samplePal && <> Shown with <b>{demo.title}</b> from {samplePal.name}, which has {demo.colors.length} of them.</>}</p>
-                <div className="tp-sizes">
-                  {[2, 4, 6, 8, 10, 12].map((n) => {
-                    const k = demo?.colors.length ?? 0;
-                    const how = !demo ? `${n} empty spots` : n > k ? `its ${k} + ${n - k} empty for shades you add` : n === k ? 'every color in the family' : n === 2 ? 'just the lightest and the darkest' : `lightest to darkest, ${n - 2} in between`;
-                    const svg = svgCard(144, 378, demo ? blendCard({ title: demo.title, spots: blendSpots(demo, n), pal: demo.pal, offset: demo.offset }, n, ctx) : blendCard(null, n, ctx), 1.02);
-                    return (
-                      <figure key={n}>
-                        <H html={svg} />
-                        <figcaption><b>{n} colors</b>{how}<br />
-                          <button className="btn small tp-addbtn" onClick={() => addOne(demo && samplePal ? { kind: 'blend', pal: samplePal.key, family: demo.title, n, mode: style.mode } : { kind: 'blankBlend', n, mode: 'bw' })}>＋ Add to print sheet</button>
-                        </figcaption>
-                      </figure>
-                    );
-                  })}
+                <div className="tp-sechead">
+                  <h2>Blend cards, 2 to 12 colors</h2>
+                  <label className="tp-fillwith">Blend {blendSelect('Nothing · blank cards')}</label>
                 </div>
+                {sampleBlend ? (
+                  <>
+                    <p className="sub">{sampleBlend.name}, {sampleBlend.colors.filter(Boolean).length} colors from light to dark{sampleBlend.card_label ? ` (${sampleBlend.card_label})` : ''}. The card is one tall spot (2 × 5.25 in). Pick how it prints.</p>
+                    <div className="tp-sizes">
+                      {(Object.entries(MODES) as [Mode, string][]).map(([m, l]) => (
+                        <figure key={m}>
+                          {card({ kind: 'myBlend', ref: sampleBlend.id, mode: m }, 144, 378)}
+                          <figcaption><b>{l}</b>{{ bw: 'Empty shapes with the codes, to swatch your markers', fill: 'The colors printed in, no codes', both: 'The colors printed in, with the codes' }[m]}<br />
+                            {addBtn({ kind: 'myBlend', ref: sampleBlend.id, mode: m })}
+                          </figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="sub">A blend can be as short as 2 colors or as long as 12. The card is always one tall spot (2 × 5.25 in), so changing the count never moves anything on your sheet; past 6 colors the spots just get a little smaller. These are blank, to fill in by hand, and you can change the count later with − and ＋ on the card. Pick one of your blends to fill it in.</p>
+                    <div className="tp-sizes">
+                      {[2, 4, 6, 8, 10, 12].map((n) => (
+                        <figure key={n}>
+                          <H html={svgCard(144, 378, blendCard(null, n, ctx), 1.02)} />
+                          <figcaption><b>{n} colors</b>{n} empty spots<br />{addBtn({ kind: 'blankBlend', n, mode: 'bw' })}</figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {libNote('blends')}
               </section>
 
-              <PrintSheet
-                api={api}
-                paperToggle={(Object.keys(PAPERS) as PaperKey[]).map((k) => <button key={k} className="mode" aria-pressed={doc.paper === k} onClick={() => update({ paper: k })}>{PAPERS[k].label}</button>)}
-                savedNote={synced === false ? <span className="sub">(Saved on this device.)</span> : null}
-              />
+              <section className="card">
+                <div className="tp-sechead">
+                  <h2>Pattern cards, small or tall</h2>
+                  <label className="tp-fillwith">Pattern {patSelect('Nothing · blank cards')}</label>
+                </div>
+                <p className="sub">Small is 1 square (2 × 2.625 in, up to 6 colors); tall is 2 squares stacked (2 × 5.25 in, up to 10 colors, with a Notes line). {samplePat
+                  ? `${samplePat.name} with its own colors, or with empty color spots to swatch your markers.${samplePat.image_path ? ' The picture always prints in color.' : ' Black & white prints the pattern as outlines to color in.'}`
+                  : 'These are blank: a box to draw or stick a pattern in, and empty spots for its colors. You can change the count later with − and ＋ on the card. Pick one of your patterns to fill them in.'}</p>
+                <div className="tp-sizes">
+                  {samplePat
+                    ? ([[false, false], [true, false], [false, true], [true, true]] as const).map(([tall, empty]) => {
+                      const o: NewItem = { kind: 'pattern', ref: samplePat.id, tall, mode: style.mode, ...(empty ? { empty: true } : {}) };
+                      const more = !tall && samplePat.colors.length > PATTERN_SPOTS(false);
+                      return (
+                        <figure key={`${tall}${empty}`}>
+                          {card(o, 144, tall ? 378 : 189)}
+                          <figcaption><b>{tall ? 'Tall' : 'Small'}</b>{empty ? 'Empty color spots' : more ? `Its first ${PATTERN_SPOTS(false)} colors` : 'With its colors'}<br />{addBtn(o)}</figcaption>
+                        </figure>
+                      );
+                    })
+                    : ([[false, 3], [false, 6], [true, 6], [true, 10]] as const).map(([tall, n]) => {
+                      const o: NewItem = { kind: 'blankPattern', n, tall, mode: 'bw' };
+                      return (
+                        <figure key={`${tall}${n}`}>
+                          {card(o, 144, tall ? 378 : 189)}
+                          <figcaption><b>{tall ? 'Tall' : 'Small'}</b>{n} empty spots<br />{addBtn(o)}</figcaption>
+                        </figure>
+                      );
+                    })}
+                </div>
+                {libNote('patterns')}
+              </section>
             </>
           )}
         </main>
