@@ -2,7 +2,7 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Copy, Eye, EyeOff, ImagePlus, MapPin, PaintBucket, Printer, Send, Trash2, Trophy, Users, ZoomIn, ZoomOut } from 'lucide-react';
+import { Copy, Eye, EyeOff, ImagePlus, MapPin, PaintBucket, Printer, Send, Trash2, Trophy, Undo2, Users, ZoomIn, ZoomOut } from 'lucide-react';
 import { isDark, isHex } from '@/lib/color';
 import { loadStash, sortEntries } from '@/lib/data';
 import { compressImage } from '@/lib/image';
@@ -21,8 +21,18 @@ import { copySections, loadSections, type SectionColor } from '@/lib/sections';
 import { BackButton, ErrorNote, Loading, PageHead, PencilButton, Sheet, TagInput, useAsync, useToast } from '@/components/ui';
 import { tagSuggestions } from '@/lib/tags';
 
-interface Pin { id: string; stash_item_id: string | null; hex: string; label: string; x: number; y: number; note: string | null; fill: boolean }
+interface Pin { id: string; stash_item_id: string | null; hex: string; label: string; x: number; y: number; note: string | null; fill: boolean; created_at?: string }
 interface Brush { hex: string; label: string; sub?: string }
+const PIN_COLS = 'id, stash_item_id, hex, label, x, y, note, fill, created_at';
+
+/** One pin edit that Undo can take back. A removed pin is kept whole so it comes back exactly as it was. */
+type Edit =
+  | { kind: 'add'; pin: Pin }
+  | { kind: 'move'; id: string; label: string; from: { x: number; y: number } }
+  | { kind: 'remove'; pin: Pin; index: number };
+const MAX_UNDO = 50;
+const editPin = (e: Edit) => (e.kind === 'move' ? e.id : e.pin.id);
+const xy = (p: { x: number; y: number }) => ({ x: +p.x.toFixed(3), y: +p.y.toFixed(3) });
 
 async function load(id: string) {
   const sb = supabase();
@@ -35,7 +45,7 @@ async function load(id: string) {
   if (!project) return null;
   const p = project as unknown as Project;
   const [{ data: pins }, stash, palette, img, done, me] = await Promise.all([
-    sb.from('project_pins').select('id, stash_item_id, hex, label, x, y, note, fill').eq('project_id', id).order('created_at'),
+    sb.from('project_pins').select(PIN_COLS).eq('project_id', id).order('created_at'),
     loadStash(),
     p.palette_id ? loadPalette(p.palette_id) : Promise.resolve(null),
     signedUrl(p.image_path),
@@ -75,7 +85,7 @@ export default function PlannerPage() {
   // after marking a page Finished: ask for a photo of it (skippable)
   const [finishing, setFinishing] = useState<null | 'prompt' | 'add'>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: string | null; x0: number; y0: number; moved: boolean; pointer: number } | null>(null);
+  const drag = useRef<{ id: string | null; x0: number; y0: number; moved: boolean; pointer: number; from: { x: number; y: number } | null } | null>(null);
   // pinch-to-zoom: two fingers zoom + pan, one finger still drops / drags pins
   const viewRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState({ s: 1, x: 0, y: 0 });
@@ -108,6 +118,83 @@ export default function PlannerPage() {
   };
 
   useEffect(() => { if (data) setPins(data.pins); }, [data]);
+
+  // ---- Undo: the recent pin edits on this page, newest last ----
+  const history = useRef<Edit[]>([]);
+  const [undoCount, setUndoCount] = useState(0);
+  // Saves run one after another, so an undo is never overtaken by the edit it takes back.
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const save = <T,>(fn: () => PromiseLike<T>): Promise<T> => {
+    const p = saving.current.then(fn);
+    saving.current = p.catch(() => {});
+    return p;
+  };
+  // A just-dropped pin has a temporary id until it is saved; this maps it to the saved id.
+  const savedIds = useRef(new Map<string, string>());
+  const savedId = (pinId: string) => {
+    const real = savedIds.current.get(pinId) ?? pinId;
+    return real.startsWith('tmp-') ? null : real;
+  };
+  const remember = (e: Edit) => {
+    history.current = [...history.current.slice(1 - MAX_UNDO), e];
+    setUndoCount(history.current.length);
+  };
+  const forget = (pinId: string) => {
+    history.current = history.current.filter((h) => editPin(h) !== pinId);
+    setUndoCount(history.current.length);
+  };
+  useEffect(() => { history.current = []; savedIds.current.clear(); setUndoCount(0); }, [id]);
+
+  async function undo() {
+    if (drag.current) return; // let a drag finish first
+    const e = history.current.pop();
+    setUndoCount(history.current.length);
+    if (!e) return;
+    setSelected(null);
+    const same = (q: Pin, pinId: string) => q.id === pinId || q.id === savedIds.current.get(pinId);
+    const pins_ = () => supabase().from('project_pins');
+    let error: { message: string } | null = null;
+    if (e.kind === 'add') {
+      setPins((p) => p.filter((q) => !same(q, e.pin.id)));
+      ({ error } = await save(async () => {
+        const pid = savedId(e.pin.id);
+        return pid ? pins_().delete().eq('id', pid) : { error: null };
+      }));
+    } else if (e.kind === 'move') {
+      setPins((p) => p.map((q) => (same(q, e.id) ? { ...q, ...e.from } : q)));
+      ({ error } = await save(async () => {
+        const pid = savedId(e.id);
+        return pid ? pins_().update(xy(e.from)).eq('id', pid) : { error: null };
+      }));
+    } else {
+      // put the pin back in its old place, with its old id, so older undo steps still find it
+      setPins((p) => [...p.slice(0, e.index), e.pin, ...p.slice(e.index)]);
+      ({ error } = await save(async () => {
+        const pid = savedId(e.pin.id);
+        if (!pid) return { error: null };
+        const { id: _old, created_at, ...rest } = e.pin;
+        void _old;
+        return pins_().insert({ ...rest, ...xy(e.pin), id: pid, user_id: await currentUserId(), project_id: id, ...(created_at ? { created_at } : {}) });
+      }));
+    }
+    if (error) { toast(`Could not undo: ${error.message}`); reload(); return; }
+    const label = e.kind === 'move' ? e.label : e.pin.label;
+    toast(`Undone: ${e.kind === 'add' ? 'dropped' : e.kind === 'move' ? 'moved' : 'removed'} ${label}`);
+  }
+  // Ctrl+Z / Cmd+Z, except while typing in a box (that keeps its own undo)
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (!(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== 'z') return;
+      const t = ev.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (!history.current.length) return;
+      ev.preventDefault();
+      undo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   // line art for the paint-bucket fill (computed on this device)
   useEffect(() => {
     setArt(null);
@@ -140,25 +227,46 @@ export default function PlannerPage() {
 
   async function drop(x: number, y: number) {
     if (!brush) return toast('Pick a color first');
-    const user_id = await currentUserId();
+    const { hex, label } = brush;
     const fill = tool === 'fill';
-    const tmp: Pin = { id: 'tmp-' + Date.now(), stash_item_id: null, hex: brush.hex, label: brush.label, x, y, note: null, fill };
+    const tmp: Pin = { id: 'tmp-' + Date.now(), stash_item_id: null, hex, label, x, y, note: null, fill };
     setPins((p) => [...p, tmp]);
-    const { data: row, error } = await supabase()
-      .from('project_pins')
-      .insert({ user_id, project_id: project.id, hex: brush.hex, label: brush.label, x: +x.toFixed(3), y: +y.toFixed(3), fill })
-      .select('id, stash_item_id, hex, label, x, y, note, fill')
-      .single();
-    if (error) { toast(error.message); setPins((p) => p.filter((q) => q.id !== tmp.id)); return; }
-    setPins((p) => p.map((q) => (q.id === tmp.id ? { ...(row as Pin), x, y } : q)));
+    remember({ kind: 'add', pin: tmp });
+    const { data: row, error } = await save(async () => {
+      const res = await supabase()
+        .from('project_pins')
+        .insert({ user_id: await currentUserId(), project_id: project.id, hex, label, ...xy({ x, y }), fill })
+        .select(PIN_COLS)
+        .single();
+      // recorded before the next save runs, so a quick move/remove/undo of this pin finds it
+      if (res.data) savedIds.current.set(tmp.id, (res.data as Pin).id);
+      return res;
+    });
+    if (error) { toast(error.message); setPins((p) => p.filter((q) => q.id !== tmp.id)); forget(tmp.id); return; }
+    const saved: Pin = { ...(row as Pin), x, y };
+    setPins((p) => p.map((q) => (q.id === tmp.id ? saved : q)));
+    setSelected((s) => (s === tmp.id ? saved.id : s));
   }
-  async function movePin(pinId: string, x: number, y: number) {
-    await supabase().from('project_pins').update({ x: +x.toFixed(3), y: +y.toFixed(3) }).eq('id', pinId);
+  async function movePin(pinId: string, from: { x: number; y: number } | null, x: number, y: number) {
+    const label = pins.find((q) => q.id === pinId)?.label ?? '';
+    if (from) remember({ kind: 'move', id: pinId, label, from });
+    const { error } = await save(async () => {
+      const pid = savedId(pinId);
+      return pid ? supabase().from('project_pins').update(xy({ x, y })).eq('id', pid) : { error: null };
+    });
+    if (error) toast(error.message);
   }
   async function deletePin(pinId: string) {
+    const index = pins.findIndex((q) => q.id === pinId);
+    if (index < 0) return;
+    remember({ kind: 'remove', pin: pins[index], index });
     setPins((p) => p.filter((q) => q.id !== pinId));
     setSelected(null);
-    await supabase().from('project_pins').delete().eq('id', pinId);
+    const { error } = await save(async () => {
+      const pid = savedId(pinId);
+      return pid ? supabase().from('project_pins').delete().eq('id', pid) : { error: null };
+    });
+    if (error) toast(error.message);
   }
 
   const findEntry = (code: string, hex: string) => data.entries.find((e) => (e.code || e.name) === code && e.hex?.toLowerCase() === hex.toLowerCase());
@@ -178,6 +286,7 @@ export default function PlannerPage() {
         title={project.title}
       >
         <a className="btn small" href={`/print/project/${project.id}`}><Printer size={16} /> Print</a>
+        {mine && data.img && <a className="btn small" href={`/templates?add=plan:${project.id}`}>＋ Add to print sheet</a>}
         {mine && <PencilButton label="Edit page" onClick={() => setEditing(true)} />}
       </PageHead>
       <main className="wrap">
@@ -226,7 +335,8 @@ export default function PlannerPage() {
         )}
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <section className="card grid gap-3 !p-3">
+          {/* self-start/content-start: hug the picture instead of stretching to the legend's height */}
+          <section className="card grid content-start gap-3 self-start !p-3">
             {!data.img ? (
               <div className="empty">
                 <p>Add a photo of the blank page to start dropping pins.</p>
@@ -245,6 +355,7 @@ export default function PlannerPage() {
                       <button className="mode !text-base" aria-pressed={tool === 'pin'} onClick={() => setTool('pin')}><MapPin size={15} className="mr-1 inline" />Pin</button>
                     </div>
                   )}
+                  {mine && <button className="btn small" disabled={!undoCount} onClick={undo} title="Undo your last change (Ctrl+Z)"><Undo2 size={16} /> Undo</button>}
                   <button className="btn small" onClick={() => setShow(!show)}>{show ? <EyeOff size={16} /> : <Eye size={16} />} {show ? 'Hide pins' : 'Show pins'}</button>
                   <button className="btn small" onClick={() => setShowColors(!showColors)}>{showColors ? <EyeOff size={16} /> : <Eye size={16} />} {showColors ? 'Hide colors' : 'Show colors'}</button>
                   {data.done && <button className="btn small" onClick={() => setShowDone(!showDone)}>{showDone ? 'Show plan' : 'Show finished'}</button>}
@@ -302,7 +413,8 @@ export default function PlannerPage() {
                     if (showDone || !mine || pinching.current) return;
                     const target = (e.target as HTMLElement).closest('[data-pin]') as HTMLElement | null;
                     e.currentTarget.setPointerCapture(e.pointerId);
-                    drag.current = { id: target?.dataset.pin ?? null, x0: e.clientX, y0: e.clientY, moved: false, pointer: e.pointerId };
+                    const pin = target ? pins.find((q) => q.id === target.dataset.pin) : undefined;
+                    drag.current = { id: target?.dataset.pin ?? null, x0: e.clientX, y0: e.clientY, moved: false, pointer: e.pointerId, from: pin ? { x: pin.x, y: pin.y } : null };
                   }}
                   onPointerMove={(e) => {
                     const d = drag.current;
@@ -319,7 +431,7 @@ export default function PlannerPage() {
                     if (!d || pinching.current) return;
                     const { x, y } = pos(e);
                     if (d.id) {
-                      if (d.moved) movePin(d.id, x, y);
+                      if (d.moved) movePin(d.id, d.from, x, y);
                       else setSelected(d.id === selected ? null : d.id);
                     } else if (!d.moved) {
                       setSelected(null);
@@ -364,11 +476,12 @@ export default function PlannerPage() {
                 </div>
                 </div>
                 {sel && mine && (
-                  <div className="flex flex-wrap items-center gap-2 rounded-2xl p-2" style={{ border: '2.5px solid var(--ink)', background: 'var(--lav-soft)' }}>
-                    <Flower hex={sel.hex} size={32} stroke={2} />
-                    <b className="font-[family-name:var(--font-display)] text-lg">{sel.label}</b>
-                    <span className="sub text-xs">{sel.fill ? 'Fill: drag the label to fill a different area' : 'Drag the pin to move it'}</span>
-                    <button className="btn small ml-auto" onClick={() => deletePin(sel.id)}><Trash2 size={14} /> Remove pin</button>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-2xl px-2 py-1" style={{ border: '2.5px solid var(--ink)', background: 'var(--lav-soft)' }}>
+                    <Flower hex={sel.hex} size={24} stroke={2} />
+                    <b className="font-[family-name:var(--font-display)] text-lg leading-none">{sel.label}</b>
+                    {/* on a phone the hint drops to its own short line under the code and button */}
+                    <span className="sub order-last w-full text-xs leading-tight max-sm:!text-xs sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">{sel.fill ? 'Fill: drag the label to fill a different area' : 'Drag the pin to move it'}</span>
+                    <button className="btn small ml-auto !min-h-[28px] !py-0" onClick={() => deletePin(sel.id)}><Trash2 size={14} /> Remove pin</button>
                   </div>
                 )}
               </>

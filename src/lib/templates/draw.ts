@@ -1,0 +1,329 @@
+// Print templates: palette cards, page palettes and blend cards, drawn as SVG.
+// Ported from Carla's approved mockup (templates v2). Units are points (72 = 1 inch);
+// every card sits on a shared cut grid of 2 × 2.625 in squares (144 × 189 pt).
+import SHAPES from './shapes.json';
+
+export type Mode = 'bw' | 'fill' | 'both';
+export type FontKey = 'Gaegu' | 'Fredoka' | 'Mali';
+export type PaperKey = 'letter' | '9x12';
+export interface TColor { code: string; hex: string; name: string }
+/** What every drawing needs: print mode, code font, and which shape goes on swatch i. */
+export interface Ctx { mode: Mode; font: FontKey; assign: string[] }
+interface Font { fam: string; w: number }
+
+interface ShapeLib {
+  order: string[]; labels: Record<string, string>; paths: Record<string, string>;
+  ink: Record<string, string>; fillp: Record<string, string>; shine: Record<string, string>;
+  extra: Record<string, string>; evenodd: string[]; fromPics: string[];
+}
+export const SH = SHAPES as unknown as ShapeLib;
+/** Carla's six approved shapes come first in the library. */
+export const MY_SHAPES = SH.order.slice(0, 6);
+export const DEFAULT_SET = ['flower', 'puffy', 'seashell', 'pinwheel', 'bear', 'bubble'];
+
+export const MODES: Record<Mode, string> = { bw: 'Black & white + codes', fill: 'Filled', both: 'Filled + codes' };
+export const MODE_TXT: Record<Mode, string> = { bw: 'B&W + codes', fill: 'Filled', both: 'Filled + codes' };
+export const FONTS: Record<FontKey, Font> = { Gaegu: { fam: 'Gaegu', w: 700 }, Fredoka: { fam: 'Fredoka', w: 600 }, Mali: { fam: 'Mali', w: 600 } };
+const LABEL: Font = { fam: 'Quicksand', w: 500 }, NAMEF: Font = { fam: 'Quicksand', w: 600 }, NUMF: Font = { fam: 'Quicksand', w: 700 };
+export const PAPERS: Record<PaperKey, { label: string; w: number; h: number }> = {
+  letter: { label: 'Letter', w: 612, h: 792 },
+  '9x12': { label: '9 × 12', w: 648, h: 864 },
+};
+/** Fonts the cards use; load them before measuring text. */
+export const FONT_LOADS = ['700 20px Gaegu', '600 20px Fredoka', '600 20px Mali', '500 20px Quicksand', '600 20px Quicksand', '700 20px Quicksand'];
+
+// ------------------------------------------------------------------ helpers
+export const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+let cv: CanvasRenderingContext2D | null = null;
+const measured = new Map<string, number>();
+/** Width of a string at font size 1. */
+export function ratio(str: string, f: Font): number {
+  const k = `${f.fam}${f.w}|${str}`;
+  let r = measured.get(k);
+  if (r == null) {
+    if (!cv && typeof document !== 'undefined') cv = document.createElement('canvas').getContext('2d');
+    if (cv) { cv.font = `${f.w} 100px "${f.fam}"`; r = cv.measureText(str).width / 100; } else r = str.length * 0.55;
+    measured.set(k, r);
+  }
+  return r;
+}
+/** Forget measurements (call once the fonts have loaded). */
+export const clearMeasure = () => measured.clear();
+const fit = (str: string, maxW: number, maxSize: number, f: Font) => Math.min(maxSize, maxW / Math.max(ratio(str, f), 0.01));
+const n2 = (v: number) => +(+v).toFixed(2);
+const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + s.length; };
+interface TOpts { anchor?: string; fill?: string; extra?: string }
+function T(x: number, y: number, str: string, size: number, f: Font = LABEL, { anchor = 'start', fill = '#000', extra = '' }: TOpts = {}) {
+  return `<text x="${n2(x)}" y="${n2(y)}" font-family="${f.fam}" font-weight="${f.w}" font-size="${n2(size)}" text-anchor="${anchor}" fill="${fill}" ${extra}>${esc(str)}</text>`;
+}
+const dots = (x1: number, y1: number, x2: number, y2: number, w = 0.75) =>
+  `<line x1="${n2(x1)}" y1="${n2(y1)}" x2="${n2(x2)}" y2="${n2(y2)}" stroke="#000" stroke-width="${w}" stroke-dasharray="0 2.1" stroke-linecap="round"/>`;
+const rect = (x: number, y: number, w: number, h: number, r: number, sw = 0.8, fill = 'none') =>
+  `<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" rx="${r}" fill="${fill}" stroke="#000" stroke-width="${sw}"/>`;
+const labelLine = (x: number, y: number, label: string, xEnd: number, size: number) =>
+  T(x, y, label, size) + dots(x + ratio(label, LABEL) * size + 4, y + 0.7, xEnd, y + 0.7);
+function wrapName(str: string, maxW: number, size: number, f = NAMEF): string[] {
+  if (ratio(str, f) * size <= maxW) return [str];
+  const words = str.split(' ');
+  let a = words[0], i = 1;
+  while (i < words.length && ratio(a + ' ' + words[i], f) * size <= maxW) a += ' ' + words[i++];
+  return [a, words.slice(i).join(' ')].filter(Boolean);
+}
+function nameLines(str: string, maxW: number, size: number) { // wrap at one size; shrink only if a single word is wider than the space
+  if (!str) return { lines: [] as string[], size };
+  const lines = wrapName(str, maxW, size);
+  return { lines, size: Math.min(size, ...lines.map((l) => maxW / ratio(l, NAMEF))) };
+}
+/** CIE Lab lightness, chroma and hue of a hex color. */
+export function lab(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const x = (r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047, y = r * 0.2126 + g * 0.7152 + b * 0.0722, z = (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883;
+  const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const L = 116 * f(y) - 16, A = 500 * (f(x) - f(y)), B = 200 * (f(y) - f(z));
+  return { L, C: Math.hypot(A, B), h: ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360 };
+}
+
+// ------------------------------------------------------------------ shapes: which shape goes on swatch i
+export function assignShapes(set: string[], order: 'order' | 'random', seed: number, n = 64): string[] {
+  const use = set.filter((k) => SH.paths[k] || SH.ink[k]);
+  const pool = use.length ? use : ['flower'];
+  if (order === 'order') return Array.from({ length: n }, (_, i) => pool[i % pool.length]);
+  let s = seed * 9973 + pool.length * 31;
+  const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) {
+    let pick = pool[Math.floor(rnd() * pool.length)];
+    if (pool.length > 1) while (pick === out[i - 1]) pick = pool[Math.floor(rnd() * pool.length)];
+    out.push(pick);
+  }
+  return out;
+}
+const STROKE = 1.4; // line width in shape units (a 24-unit box): thick and soft, like the Coco Wyo palettes
+/** One shape in a 24-unit box. Shapes traced from Carla's pictures keep their black line exactly as drawn (a filled shape); color goes only inside. */
+export function shapePaths(sh: string, fill: string, sw = STROKE, ink = '#000'): string {
+  const shine = SH.shine?.[sh] && fill !== 'none' ? `<path d="${SH.shine[sh]}" fill="#fff" fill-opacity="0.6"/>` : '';
+  if (SH.ink?.[sh]) {
+    return (fill !== 'none' ? `<path d="${SH.fillp[sh]}" fill="${fill}"/>` : '') + shine + `<path d="${SH.ink[sh]}" fill="${ink}" fill-rule="evenodd"/>`;
+  }
+  return `<path d="${SH.paths[sh]}" fill="${fill}"${SH.evenodd?.includes(sh) ? ' fill-rule="evenodd"' : ''} stroke="${ink}" stroke-width="${(+sw).toFixed(3)}" stroke-linejoin="round" stroke-linecap="round"/>` +
+    shine + (SH.extra?.[sh] ? `<path d="${SH.extra[sh]}" fill="${ink}"/>` : '');
+}
+export function swatch(cx: number, cy: number, size: number, color: TColor | null | undefined, idx: number, ctx: Ctx, mode: Mode = ctx.mode) {
+  const sh = ctx.assign[idx % ctx.assign.length] ?? 'flower', k = size / 24, filled = !!color && mode !== 'bw';
+  return `<g transform="translate(${n2(cx - 12 * k)},${n2(cy - 12 * k)}) scale(${k.toFixed(4)})">${shapePaths(sh, filled ? color!.hex : 'none')}</g>`;
+}
+/** A filled swatch with its code under it, for the "which shape goes where" preview. */
+export const assignTile = (c: TColor, i: number, ctx: Ctx) =>
+  `<svg width="62" height="74" viewBox="0 0 46 55" xmlns="http://www.w3.org/2000/svg">${swatch(23, 20, 34, c, i, ctx, 'fill')}${c.code ? T(23, 51, c.code, fit(c.code, 44, 9.5, FONTS[ctx.font]), FONTS[ctx.font], { anchor: 'middle' }) : ''}</svg>`;
+/** The code (bold, cute font) with the name under it. */
+function codeName(x: number, cy: number, maxW: number, c: TColor, codeSize: number, nameSize: number, ctx: Ctx, mode: Mode = ctx.mode, anchor = 'start', top = false) {
+  const f = FONTS[ctx.font];
+  let s = '';
+  const showCode = mode !== 'fill' && !!c.code;
+  const nl = nameLines(c.name, maxW, nameSize);
+  const cs = c.code ? fit(c.code, maxW, codeSize, f) : codeSize;
+  const total = (showCode ? cs * 0.95 : 0) + nl.lines.length * nl.size * 1.15;
+  let y = top ? cy : cy - total / 2;
+  if (showCode) { y += cs * 0.8; s += T(x, y, c.code, cs, f, { anchor }); y += cs * 0.15; }
+  nl.lines.forEach((ln) => { y += nl.size * 1.1; s += T(x, y, ln, nl.size, NAMEF, { anchor }); });
+  return s;
+}
+
+// ------------------------------------------------------------------ palette cards: 6 to 24 colors
+/** width, height (pt), columns, rows. All sizes use the same 144 × 189 cut squares. */
+export const CARD_SIZES: Record<number, [number, number, number, number]> = {
+  6: [144, 189, 2, 3], 8: [144, 189, 2, 4], 10: [144, 378, 2, 5], 12: [144, 378, 2, 6], 16: [144, 378, 2, 8], 20: [288, 378, 4, 5], 24: [288, 378, 4, 6],
+};
+export const SIZES = Object.keys(CARD_SIZES).map(Number);
+export const PER_SHEET: Record<number, string> = { 6: '16 a sheet', 8: '16 a sheet', 10: '8 a sheet', 12: '8 a sheet', 16: '8 a sheet', 20: '4 a sheet', 24: '4 a sheet' };
+export const sizeFor = (n: number) => SIZES.find((k) => k >= n) ?? 24;
+export const inchOf = (v: number) => (v / 72).toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+
+export function paletteCard(size: number, slot: { title: string; colors: TColor[] } | null, ctx: Ctx): string {
+  const [w, h, cols, rows] = CARD_SIZES[size];
+  let s = '';
+  const f = FONTS[ctx.font];
+  if (slot) {
+    const lx = 11 + ratio('Palette', LABEL) * 7.8 + 5;
+    s += T(11, 20.6, 'Palette', 7.8) + dots(lx - 1, 21.3, w - 11, 21.3);
+    s += T(lx + 1, 19.4, slot.title, fit(slot.title, w - 13 - lx, 11.5, f), f);
+  } else s += labelLine(11, 20.6, 'Palette', w - 11, 7.8);
+  s += labelLine(11, 36, 'Page', w / 2 - 6, 7) + labelLine(w / 2 + 2, 36, 'Date', w - 11, 7);
+  const top = 46, bottom = h - 24, pitchY = (bottom - top) / rows, colW = (w - 22) / cols;
+  const under = pitchY >= 48; // roomy rows: shape on top, code + name under it
+  const sz = under ? Math.min(pitchY - 24, 38, colW - 18) : Math.min(pitchY - 5, 34, colW * 0.44);
+  for (let j = 0; j < cols * rows; j++) {
+    const col = Math.floor(j / rows), row = j % rows; // fill down the first column, then the next
+    const x0 = 11 + col * colW, c = slot?.colors[j];
+    if (under) {
+      const cx = x0 + colW / 2, y0 = top + pitchY * row + 1, cy = y0 + sz / 2;
+      s += swatch(cx, cy, sz, c, j, ctx);
+      if (c) s += codeName(cx, y0 + sz + 2.5, colW - 6, c, 9, 5.6, ctx, ctx.mode, 'middle', true);
+      else s += dots(cx - colW * 0.32, y0 + sz + 10, cx + colW * 0.32, y0 + sz + 10);
+      continue;
+    }
+    const cy = top + pitchY * (row + 0.5);
+    s += swatch(x0 + sz / 2 + 1, cy, sz, c, j, ctx);
+    const tx = x0 + sz + 5;
+    if (c) s += codeName(tx, cy, colW - sz - 8, c, Math.min(9, pitchY * 0.3), Math.min(6, 4.6 + pitchY * 0.03), ctx);
+    else s += dots(tx, cy + 4.6, x0 + colW - 4, cy + 4.6);
+  }
+  return s + labelLine(11, h - 11, 'Notes', w - 11, 7);
+}
+
+// ------------------------------------------------------------------ page palette: the planned page with its pins, and its colors (4 × 5.25 in)
+export interface PagePin { x: number; y: number; code: string; hex: string }
+export interface PageSlot {
+  title: string; label: string; colors: TColor[]; pins: PagePin[];
+  /** line art (B&W) and the page with its fills (Filled); null while loading */
+  lineUrl: string | null; fillUrl: string | null; aspect: number;
+}
+export function pagePalette(slot: PageSlot, ctx: Ctx, { w = 288, h = 378, perRow = 8, artH = 240 } = {}): string {
+  let s = '';
+  const f = FONTS[ctx.font], mode = ctx.mode;
+  const bw = Math.min(ratio(slot.label, LABEL) * 5.6, w * 0.45);
+  const lx = 12 + ratio('Palette', LABEL) * 7.8 + 5;
+  s += T(12, 19, 'Palette', 7.8) + dots(lx - 1, 19.7, w - 12 - bw - 6, 19.7);
+  s += T(lx + 1, 17.8, slot.title, fit(slot.title, w - 12 - bw - 8 - lx, 11, f), f) + T(w - 12, 19, slot.label, Math.min(5.6, (w * 0.45) / Math.max(ratio(slot.label, LABEL), 0.01)), LABEL, { anchor: 'end' });
+  // the page fits a box (w - 24) wide and artH tall, centered
+  const boxW = w - 24, boxTop = 27;
+  let aw = artH * slot.aspect, ah = artH;
+  if (aw > boxW) { aw = boxW; ah = boxW / slot.aspect; }
+  const ax = (w - aw) / 2, ay = boxTop + (artH - ah) / 2;
+  const url = mode === 'bw' ? slot.lineUrl : slot.fillUrl;
+  if (url) s += `<image href="${esc(url)}" x="${n2(ax)}" y="${n2(ay)}" width="${n2(aw)}" height="${n2(ah)}" preserveAspectRatio="xMidYMid meet"/>`;
+  else s += `<rect x="${n2(ax)}" y="${n2(ay)}" width="${n2(aw)}" height="${n2(ah)}" rx="6" fill="#faf8fd" stroke="#d6cfe3" stroke-width="1" stroke-dasharray="5 4"/>` + T(w / 2, ay + ah / 2, 'loading the page…', 9, LABEL, { anchor: 'middle', fill: '#9e94ad' });
+  if (mode !== 'fill' && url) { // the planner's pins, as little code tags on the page
+    const ps = 5;
+    for (const p of slot.pins) {
+      if (!p.code) continue;
+      const tw = ratio(p.code, f) * ps + 3.4, th = ps + 1.8, px = ax + (p.x / 100) * aw, py = ay + (p.y / 100) * ah;
+      s += `<rect x="${n2(px - tw / 2)}" y="${n2(py - th / 2)}" width="${n2(tw)}" height="${n2(th)}" rx="${n2(th / 2)}" fill="#fff" stroke="${mode === 'bw' ? '#000' : p.hex}" stroke-width="${mode === 'bw' ? 0.45 : 0.9}"/>`;
+      s += T(px, py + 0.1, p.code, ps, f, { anchor: 'middle', extra: 'dominant-baseline="central"' });
+    }
+  }
+  const n = slot.colors.length;
+  if (!n) return s;
+  const rows = Math.ceil(n / perRow), colW = (w - 24) / perRow;
+  const top = boxTop + artH + 8, avail = h - top - 6, pitchY = avail / rows;
+  const sz = Math.max(8, Math.min(28, pitchY - 16, colW - 4));
+  for (let j = 0; j < n; j++) {
+    const r = Math.floor(j / perRow), i = j % perRow, inRow = Math.min(perRow, n - r * perRow);
+    const cx = w / 2 + (i - (inRow - 1) / 2) * colW, cy = top + pitchY * r + sz / 2 + 2, c = slot.colors[j];
+    s += swatch(cx, cy, sz, c, j, ctx);
+    if (mode !== 'fill' && c.code) s += T(cx, cy + sz / 2 + 8, c.code, fit(c.code, colW - 2, 7, f), f, { anchor: 'middle' });
+  }
+  return s;
+}
+
+// ------------------------------------------------------------------ blend cards: 2 to 12 colors, light to dark
+// Always one tall spot (2 × 5.25 in); past 6 colors the spots get a little smaller.
+// Spots without a color stay empty, for in-between shades added by hand.
+export const BLEND_MIN = 2, BLEND_MAX = 12;
+export interface BlendGroup { title: string; colors: (TColor & { L: number })[]; offset: number; pal: string }
+export const blendN = (g: BlendGroup) => Math.max(BLEND_MIN, Math.min(BLEND_MAX, g.colors.length));
+/** A family's colors spread over n spots, lightest first. */
+export function blendSpots(g: BlendGroup, n: number): (TColor | null)[] {
+  const k = g.colors.length, out: (TColor | null)[] = Array(n).fill(null);
+  if (k >= n) for (let i = 0; i < n; i++) out[i] = g.colors[Math.round((i * (k - 1)) / (n - 1))];
+  else if (k === 1) out[0] = g.colors[0];
+  else g.colors.forEach((c, i) => (out[Math.round((i * (n - 1)) / (k - 1))] = c));
+  return out;
+}
+export function blendCard(slot: { title: string; spots: (TColor | null)[]; pal: string; offset: number } | null, n: number, ctx: Ctx): string {
+  let s = '';
+  const f = FONTS[ctx.font], spots = slot?.spots ?? Array<TColor | null>(n).fill(null);
+  n = spots.length;
+  if (slot) {
+    const lx = 36 + ratio('Blend', LABEL) * 7.8 + 5;
+    s += T(36, 20.6, 'Blend', 7.8) + dots(lx - 1, 21.3, 133, 21.3) + T(lx + 1, 19.4, slot.title, fit(slot.title, 133 - lx - 2, 10.5, f), f);
+  } else s += labelLine(36, 20.6, 'Blend', 133, 7.8);
+  const lw = ratio('Light', LABEL) * 6.6, dw = ratio('Dark', LABEL) * 6.6, ay = 39 - 6.6 * 0.33;
+  s += T(12, 39, 'Light', 6.6) + T(132, 39, 'Dark', 6.6, LABEL, { anchor: 'end' });
+  s += `<path d="M${n2(12 + lw + 3.5)},${n2(ay)} H${n2(132 - dw - 3.5)} M${n2(132 - dw - 6.1)},${n2(ay - 1.7)} L${n2(132 - dw - 3.5)},${n2(ay)} L${n2(132 - dw - 6.1)},${n2(ay + 1.7)}" fill="none" stroke="#000" stroke-width="0.45" stroke-linecap="round"/>`;
+  // the gradient bar: each color sits where its spot is, so empty spots leave room in the blend
+  const stops = spots.map((c, i) => c && `<stop offset="${(n === 1 ? 0 : i / (n - 1)).toFixed(3)}" stop-color="${c.hex}"/>`).filter(Boolean) as string[];
+  if (slot && ctx.mode !== 'bw' && stops.length) {
+    // same colors → same id, so identical bars on one page can safely share it
+    const id = 'tg' + hash(stops.join(''));
+    s += `<defs><linearGradient id="${id}" x1="0" x2="1">${stops.join('')}</linearGradient></defs>` + rect(12, 45, 120, 17, 8.5, 0.8, `url(#${id})`);
+  } else s += rect(12, 45, 120, 17, 8.5);
+  let d = 'M46,71';
+  const seg = 52 / 8;
+  for (let i = 0; i < 8; i++) d += ` Q${n2(46 + seg * (i + 0.5))},${i % 2 ? 73.4 : 68.6} ${n2(46 + seg * (i + 1))},71`;
+  s += `<path d="${d}" fill="none" stroke="#000" stroke-width="0.6" stroke-linecap="round"/>`;
+  // the numbered spots: up to 3 across while there's room, then 4 across and a little smaller
+  const cols = n <= 3 ? n : n === 4 ? 2 : n <= 6 || n === 9 ? 3 : 4, small = cols === 4;
+  const colW = small ? 30 : 40, sz = small ? 20 : 24, below = small ? 21 : 24, pitch = sz + below + 6, cy0 = 80 + sz / 2;
+  spots.forEach((c, j) => {
+    const r = Math.floor(j / cols), i = j % cols, inRow = Math.min(cols, n - r * cols);
+    const cx = 72 + (i - (inRow - 1) / 2) * colW, cy = cy0 + r * pitch;
+    s += swatch(cx, cy, sz, c, j + (slot?.offset ?? 0), ctx) + T(cx - sz / 2 - 2.3, cy - sz / 4, String(j + 1), small ? 6.2 : 7.2, NUMF, { anchor: 'end' });
+    if (c) s += codeName(cx, cy + sz / 2 + 2.5, colW - 2, c, small ? 6.6 : 7.4, small ? 4.7 : 5.2, ctx, ctx.mode, 'middle', true);
+    else s += dots(cx - colW / 2 + 4, cy + sz / 2 + 10, cx + colW / 2 - 4, cy + sz / 2 + 10);
+  });
+  const rows = Math.ceil(n / cols), boxTop = cy0 + (rows - 1) * pitch + sz / 2 + below + 8;
+  s += rect(12, boxTop, 120, 341 - boxTop, 3) + labelLine(12, 361, 'No.', 58, 7.4);
+  if (slot) s += T(132, 361, slot.pal, Math.min(6, 66 / Math.max(ratio(slot.pal, LABEL), 0.01)), LABEL, { anchor: 'end', fill: '#555' });
+  return s;
+}
+const BANDS: [string, (h: number) => boolean][] = [
+  ['Pinks & reds', (h) => h >= 330 || h < 35], ['Peaches & browns', (h) => h < 75], ['Yellows', (h) => h < 100],
+  ['Greens', (h) => h < 170], ['Blues', (h) => h < 260], ['Purples', () => true],
+];
+/** A palette's colors in families (pinks, greens, greys…), each sorted light to dark. */
+export function blendGroups(pal: { name: string; colors: TColor[] }): BlendGroup[] {
+  const groups = new Map<string, (TColor & { L: number })[]>();
+  pal.colors.forEach((c) => {
+    const { L, C, h } = lab(c.hex);
+    const name = C < 8 ? 'Greys' : BANDS.find(([, t]) => t(h))![0];
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name)!.push({ ...c, L });
+  });
+  return [...groups].map(([title, list], gi) => ({ title, colors: list.sort((a, b) => b.L - a.L), offset: gi * 5, pal: pal.name }));
+}
+
+// ------------------------------------------------------------------ sheets
+export const svgCard = (w: number, h: number, body: string, scale: number, cls = 'tp-paper') =>
+  `<svg class="${cls}" xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 ${w + 6} ${h + 6}" width="${n2((w + 6) * scale)}">${body}</svg>`;
+function cutGrid(gx: number, gy: number, cw: number, ch: number, cols: number, rows: number) {
+  let s = '';
+  const GW = cols * cw, GH = rows * ch;
+  for (let i = 0; i <= cols; i++) {
+    const x = gx + i * cw, t = Math.min(gy - 6, 9);
+    s += `<line x1="${x}" y1="${gy - 3 - t}" x2="${x}" y2="${gy - 3}" stroke="#000" stroke-width="0.4"/><line x1="${x}" y1="${gy + GH + 3}" x2="${x}" y2="${gy + GH + 3 + t}" stroke="#000" stroke-width="0.4"/>`;
+  }
+  for (let j = 0; j <= rows; j++) {
+    const y = gy + j * ch, t = Math.min(gx - 6, 14);
+    s += `<line x1="${gx - 3 - t}" y1="${y}" x2="${gx - 3}" y2="${y}" stroke="#000" stroke-width="0.4"/><line x1="${gx + GW + 3}" y1="${y}" x2="${gx + GW + 3 + t}" y2="${y}" stroke="#000" stroke-width="0.4"/>`;
+  }
+  return s;
+}
+const greyBox = (x: number, y: number, w: number, h: number) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#9e9e9e" stroke-width="0.35"/>`;
+/** The sheet's 4 × 4 grid of cut squares, centered on the paper. */
+export const gridOrigin = (paper: PaperKey) => { const { w, h } = PAPERS[paper]; return { pw: w, ph: h, gx: (w - 576) / 2, gy: (h - 756) / 2 }; };
+export interface Placed { body: string; span: [number, number]; c: number; r: number }
+/** One printed sheet: the cards where they sit, blank cards (or "free" marks) in the gaps, and cut marks. */
+export function sheetSVG(list: Placed[], paper: PaperKey, ctx: Ctx, fillGaps: boolean, showFree = false, cls = 'tp-paper'): string {
+  const { pw, ph, gx, gy } = gridOrigin(paper);
+  const g: boolean[][] = Array.from({ length: 4 }, () => Array(4).fill(false));
+  let s = '';
+  for (const { body, span, c, r } of list) {
+    for (let i = 0; i < span[0]; i++) for (let j = 0; j < span[1]; j++) if (g[r + j]) g[r + j][c + i] = true;
+    const x = gx + c * 144, y = gy + r * 189;
+    s += `<g transform="translate(${x},${y})">${body}</g>` + greyBox(x, y, span[0] * 144, span[1] * 189);
+  }
+  const blank = fillGaps ? paletteCard(8, null, { ...ctx, mode: 'bw' }) : '';
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (!g[r][c]) {
+    const x = gx + c * 144, y = gy + r * 189;
+    if (fillGaps) s += `<g transform="translate(${x},${y})">${blank}</g>` + greyBox(x, y, 144, 189);
+    else if (showFree) s += `<rect x="${x + 6}" y="${y + 6}" width="132" height="177" rx="10" fill="#faf8fd" stroke="#d6cfe3" stroke-width="1.4" stroke-dasharray="6 5"/>` + T(x + 72, y + 100, 'free', 15, LABEL, { anchor: 'middle', fill: '#bdb4cc' });
+  }
+  s += cutGrid(gx, gy, 144, 189, 4, 4);
+  return `<svg class="${cls}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${pw} ${ph}" style="aspect-ratio:${pw}/${ph}">${s}</svg>`;
+}
+/** A small picture of one card. */
+export function thumbSVG(body: string, span: [number, number], h = 46): string {
+  const w = span[0] * 144, hh = span[1] * 189;
+  return `<svg class="tp-th" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${hh}" height="${h}" width="${n2((h * w) / hh)}">${body}<rect width="${w}" height="${hh}" fill="none" stroke="#9e9e9e" stroke-width="3"/></svg>`;
+}
