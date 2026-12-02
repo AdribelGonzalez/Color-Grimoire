@@ -178,6 +178,7 @@ export default function PlannerPage() {
         title={project.title}
       >
         <a className="btn small" href={`/print/project/${project.id}`}><Printer size={16} /> Print</a>
+        {mine && data.img && <a className="btn small" href={`/templates?add=plan:${project.id}`}>＋ Add to print sheet</a>}
         {mine && <PencilButton label="Edit page" onClick={() => setEditing(true)} />}
       </PageHead>
       <main className="wrap">

@@ -212,6 +212,8 @@ a { color: var(--lav-deep); }
 .tab { display: grid; justify-items: center; gap: 1px; font-family: var(--font-display); font-weight: 700; font-size: .95rem; color: var(--ink-soft); text-decoration: none; padding: 2px 6px; border-radius: 14px; min-width: 52px; }
 .tab[aria-current="page"] { color: var(--ink); background: var(--lav-soft); }
 .app-main { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+/* seven tabs on a narrow phone: a little tighter so they all fit */
+@media (max-width: 520px) { .tab { min-width: 0; padding: 2px 3px; font-size: .82rem; } }
 @media (min-width: 900px) {
   .tabbar { top: 0; right: auto; width: 96px; flex-direction: column; justify-content: flex-start; gap: 6px; border-top: 0; border-right: 3px solid var(--ink); padding: calc(18px + env(safe-area-inset-top, 0px)) 6px 18px; }
   .tab { font-size: 1rem; padding: 8px 4px; }

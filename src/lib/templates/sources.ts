@@ -1,0 +1,151 @@
+'use client';
+// What the print templates draw from: my palettes and my page plans, read live (nothing is copied),
+// so a card on the print sheet changes when its palette changes.
+import { currentUserId, fetchAll, signedUrl, supabase } from '@/lib/supabase';
+import { loadLineArt, renderFills } from '@/lib/fill';
+import type { TColor } from './draw';
+
+export interface TPalette {
+  /** 'p:<palette id>', or 'j:<project id>' for a page plan's own colors when it has no palette */
+  key: string;
+  name: string;
+  colors: TColor[];
+}
+export interface TPin { x: number; y: number; code: string; hex: string; fill: boolean }
+export interface TPlan {
+  id: string;
+  /** "Cozy Corner · p.33", or the plan's title */
+  name: string;
+  sub: string;
+  palKey: string;
+  pins: TPin[];
+  imagePath: string | null;
+}
+export interface Sources {
+  palettes: TPalette[];
+  plans: TPlan[];
+  pal: Map<string, TPalette>;
+  plan: Map<string, TPlan>;
+}
+
+interface PalRow { id: string; name: string; palette_colors: { hex: string; label: string | null; position: number; source_key: string | null }[] }
+interface ProjRow { id: string; title: string; book_name: string | null; page_number: number | null; palette_id: string | null; image_path: string | null; books: { title: string } | null }
+interface PinRow { project_id: string; hex: string; label: string; x: number | string; y: number | string; fill: boolean | null; stash_item_id: string | null; created_at: string }
+
+const chunks = <T,>(a: T[], n = 100) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+
+/** Marker names for palette colors (source_key 'c:<catalog color>' or 's:<stash item>'). */
+async function namesFor(keys: string[]): Promise<Map<string, string>> {
+  const sb = supabase();
+  const out = new Map<string, string>();
+  const cat = [...new Set(keys.filter((k) => k.startsWith('c:')).map((k) => k.slice(2)))];
+  const own = [...new Set(keys.filter((k) => k.startsWith('s:')).map((k) => k.slice(2)))];
+  await Promise.all([
+    ...chunks(cat).map(async (ids) => {
+      const { data } = await sb.from('catalog_colors').select('id, name').in('id', ids);
+      for (const r of (data ?? []) as { id: string; name: string | null }[]) if (r.name) out.set('c:' + r.id, r.name);
+    }),
+    ...chunks(own).map(async (ids) => {
+      const { data } = await sb.from('stash_items').select('id, name').in('id', ids);
+      for (const r of (data ?? []) as { id: string; name: string | null }[]) if (r.name) out.set('s:' + r.id, r.name);
+    }),
+  ]);
+  return out;
+}
+
+export async function loadSources(): Promise<Sources> {
+  const sb = supabase();
+  const me = await currentUserId();
+  const [pals, projs, pins] = await Promise.all([
+    sb.from('palettes').select('id, name, palette_colors(hex, label, position, source_key)').eq('user_id', me).order('updated_at', { ascending: false }),
+    sb.from('projects').select('id, title, book_name, page_number, palette_id, image_path, books(title)').eq('user_id', me).order('updated_at', { ascending: false }),
+    fetchAll<PinRow>((f, t) => sb.from('project_pins').select('project_id, hex, label, x, y, fill, stash_item_id, created_at').eq('user_id', me).order('created_at').range(f, t)),
+  ]);
+  if (pals.error) throw new Error(pals.error.message);
+  if (projs.error) throw new Error(projs.error.message);
+  const palRows = (pals.data ?? []) as PalRow[];
+  const projRows = (projs.data ?? []) as unknown as ProjRow[];
+  const names = await namesFor([
+    ...palRows.flatMap((p) => p.palette_colors.map((c) => c.source_key ?? '')),
+    ...pins.map((p) => (p.stash_item_id ? 's:' + p.stash_item_id : '')),
+  ].filter(Boolean));
+
+  const palettes: TPalette[] = palRows.map((p) => ({
+    key: 'p:' + p.id,
+    name: p.name,
+    colors: [...p.palette_colors].sort((a, b) => a.position - b.position).map((c) => ({
+      code: (c.label ?? '').trim(),
+      hex: c.hex,
+      name: (c.source_key && names.get(c.source_key)) || (c.label ? '' : c.hex),
+    })),
+  }));
+  const pal = new Map(palettes.map((p) => [p.key, p]));
+
+  const pinsOf = new Map<string, PinRow[]>();
+  for (const p of pins) { if (!pinsOf.has(p.project_id)) pinsOf.set(p.project_id, []); pinsOf.get(p.project_id)!.push(p); }
+  const plans: TPlan[] = projRows.map((r) => {
+    const book = r.books?.title ?? r.book_name;
+    const name = book && r.page_number ? `${book} · p.${r.page_number}` : r.title;
+    const rows = pinsOf.get(r.id) ?? [];
+    const own = r.palette_id ? pal.get('p:' + r.palette_id) : undefined;
+    let palKey = own?.key;
+    if (!palKey) {
+      // no palette: the page's own pin colors, each once
+      const seen = new Map<string, TColor>();
+      for (const p of rows) {
+        const k = (p.label + p.hex).toLowerCase();
+        if (!seen.has(k)) seen.set(k, { code: p.label.trim(), hex: p.hex, name: (p.stash_item_id && names.get('s:' + p.stash_item_id)) || '' });
+      }
+      palKey = 'j:' + r.id;
+      pal.set(palKey, { key: palKey, name: r.title, colors: [...seen.values()] });
+    }
+    const sub = [own ? `Planned with ${own.name}` : rows.length ? `${rows.length} pins, no palette` : 'No palette or pins yet', book && name !== r.title ? r.title : ''].filter(Boolean).join(' · ');
+    return { id: r.id, name, sub, palKey, imagePath: r.image_path, pins: rows.map((p) => ({ x: +p.x, y: +p.y, code: p.label.trim(), hex: p.hex, fill: !!p.fill })) };
+  });
+  return { palettes, plans, pal, plan: new Map(plans.map((p) => [p.id, p])) };
+}
+
+// ------------------------------------------------------------------ page pictures: the line art, and the page with its fills
+export interface TArt { lineUrl: string; fillUrl: string; aspect: number }
+const arts = new Map<string, TArt | null>();
+const loading = new Map<string, Promise<TArt | null>>();
+/** Plan id + its fills, so a changed plan gets a fresh picture. */
+const artKey = (p: TPlan) => p.id + '|' + p.imagePath + '|' + p.pins.filter((x) => x.fill).map((x) => `${x.x},${x.y},${x.hex}`).join(';');
+
+async function makeArt(p: TPlan): Promise<TArt | null> {
+  // a stored picture gets a signed link; a full link (or a local one) is used as it is
+  const url = /^(https?:|blob:|data:|\/)/.test(p.imagePath ?? '') ? p.imagePath : await signedUrl(p.imagePath);
+  if (!url) return null;
+  // keep a local copy so printing still works after the signed link expires
+  const blob = await (await fetch(url)).blob();
+  const lineUrl = URL.createObjectURL(blob);
+  const img = new Image();
+  img.src = lineUrl;
+  await img.decode();
+  const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+  const fills = p.pins.filter((x) => x.fill);
+  if (!fills.length) return { lineUrl, fillUrl: lineUrl, aspect };
+  const art = await loadLineArt(lineUrl);
+  const paint = renderFills(art, fills.map((f) => ({ x: f.x, y: f.y, hex: f.hex })));
+  const c = document.createElement('canvas');
+  c.width = art.w; c.height = art.h;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, art.w, art.h);
+  g.drawImage(paint, 0, 0);
+  g.globalCompositeOperation = 'multiply'; // the lines stay on top of the colors, like in the planner
+  g.drawImage(img, 0, 0, art.w, art.h);
+  const out = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'));
+  return { lineUrl, fillUrl: out ? URL.createObjectURL(out) : lineUrl, aspect };
+}
+
+/** The plan's pictures if ready; undefined while loading (onReady fires when done); null if there's no picture. */
+export function planArt(p: TPlan, onReady: () => void): TArt | null | undefined {
+  if (!p.imagePath) return null;
+  const k = artKey(p);
+  if (arts.has(k)) return arts.get(k);
+  if (!loading.has(k)) {
+    loading.set(k, makeArt(p).catch(() => null).then((a) => { arts.set(k, a); loading.delete(k); onReady(); return a; }));
+  }
+  return undefined;
+}

@@ -3,7 +3,7 @@
 import { fetchAll, supabase } from './supabase';
 import { loadStash } from './data';
 
-const PERSONAL = ['profiles', 'owned_lines', 'stash_items', 'tools', 'my_papers', 'my_books', 'palettes', 'palette_colors', 'projects', 'project_pins', 'paper_tests', 'match_feedback', 'book_pages', 'inspirations', 'finished_pieces', 'page_sections'] as const;
+const PERSONAL = ['profiles', 'owned_lines', 'stash_items', 'tools', 'my_papers', 'my_books', 'palettes', 'palette_colors', 'projects', 'project_pins', 'paper_tests', 'match_feedback', 'book_pages', 'inspirations', 'finished_pieces', 'page_sections', 'print_sheets'] as const;
 const SHARED = ['brands', 'product_lines', 'papers', 'books', 'pair_notes'] as const;
 
 export async function buildBackup() {

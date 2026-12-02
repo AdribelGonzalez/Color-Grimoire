@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { ArrowLeft, Copy, ExternalLink, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, ExternalLink, Pencil, Printer, Trash2 } from 'lucide-react';
 import { de00, hexToLab, level } from '@/lib/color';
 import { loadStash, MEDIA, type StashEntry } from '@/lib/data';
 import { indexEntries, nearest } from '@/lib/match';
@@ -84,6 +84,7 @@ export default function PalettePage() {
             <div className="flex flex-wrap gap-2">
               <Link href={`/palettes/${p.id}/edit`} className="btn small">Edit colors & details</Link>
               <button className="btn small" onClick={() => navigator.clipboard.writeText(codes).then(() => toast('Marker list copied'))}><Copy size={16} /> Copy marker list</button>
+              <Link href={`/templates?add=palette:${p.id}`} className="btn small"><Printer size={16} /> Add to print sheet</Link>
             </div>
           </div>
           {data.img && (

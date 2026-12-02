@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
-import { Palette, Sparkles, MapPin, BookOpen, Menu, Home } from 'lucide-react';
+import { Palette, Sparkles, MapPin, BookOpen, Menu, Home, Printer } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
 
@@ -12,6 +12,7 @@ const TABS = [
   { href: '/palettes', label: 'Palettes', icon: Palette },
   { href: '/planner', label: 'Planner', icon: MapPin, match: (p: string) => p.startsWith('/planner') || p.startsWith('/finished') },
   { href: '/books', label: 'Books', icon: BookOpen },
+  { href: '/templates', label: 'Templates', icon: Printer },
   { href: '/more', label: 'More', icon: Menu, match: (p: string) => p.startsWith('/more') || p.startsWith('/paper') || p.startsWith('/tags') },
 ];
 
