@@ -2,15 +2,16 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { ArrowLeft, Copy, ExternalLink, Pencil, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Copy, ExternalLink, Pencil, Printer, Trash2 } from 'lucide-react';
 import { de00, hexToLab, level } from '@/lib/color';
 import { loadStash, MEDIA, type StashEntry } from '@/lib/data';
 import { indexEntries, nearest } from '@/lib/match';
 import { loadPalette } from '@/lib/palettes';
 import { removeImage, signedUrl, supabase } from '@/lib/supabase';
 import { Flower } from '@/components/Flower';
+import { ScreenshotView, type CardSection } from '@/components/ColorSections';
 import { Legend, MatchRow } from '@/components/Matches';
-import { SetChooser, useMatchSets } from '@/components/SetChooser';
+import { SetChooser, setKey, useMatchSets } from '@/components/SetChooser';
 import { ErrorNote, Loading, PageHead, useAsync, useToast } from '@/components/ui';
 
 async function load(id: string) {
@@ -27,6 +28,10 @@ export default function PalettePage() {
   const toast = useToast();
   const { data, error, loading } = useAsync(() => load(id), [id]);
   const [medium, setMedium] = useState<string | null>(null);
+  // "set": the palette in the sets chosen above (one marker per set). "closest": twins and dupes from everything.
+  const [view, setView] = useState<'set' | 'closest'>('set');
+  const [openDupes, setOpenDupes] = useState<Set<string>>(new Set());
+  const [card, setCard] = useState(false);
 
   const index = useMemo(() => indexEntries(data?.entries ?? []), [data]);
   const sets = useMatchSets(data?.entries);
@@ -37,14 +42,37 @@ export default function PalettePage() {
   if (!data?.palette) return <main className="wrap"><p className="empty">Palette not found.</p></main>;
   const p = data.palette;
 
-  const filter = (e: StashEntry) => (!medium || e.medium === medium) && sets.filter(e);
-  const picks = p.palette_colors.map((c) => {
-    // a color picked straight from a supply shows that supply first
+  const mediumOk = (e: StashEntry) => !medium || e.medium === medium;
+  const lab = (hex: string) => hexToLab(hex);
+
+  // Default view: for each palette color, the closest marker in each chosen set.
+  // A color picked straight from a supply keeps that supply in its own set.
+  const rows = p.palette_colors.map((c) => {
     const src = c.source_key ? index.find((x) => x.e.key === c.source_key) : undefined;
-    const rest = nearest(index, c.hex, src ? 2 : 3, filter, src?.e.key);
-    const best = src ? [{ e: src.e, de: de00(hexToLab(c.hex), src.lab) }, ...rest] : rest;
-    return { c, best, picked: !!src };
+    const perSet = sets.chosen.map((set) => {
+      if (src && setKey(src.e) === set) return { set, m: { e: src.e, de: de00(lab(c.hex), src.lab) } };
+      return { set, m: nearest(index, c.hex, 1, (e) => setKey(e) === set)[0] as { e: StashEntry; de: number } | undefined };
+    });
+    return { c, src, perSet };
   });
+  // "Closest to this color": anything in the stash, any set (twins, close matches, dupes).
+  const closest = (hex: string, exclude?: string) => nearest(index, hex, 4, mediumOk, exclude);
+  const toggleDupes = (id: string) => setOpenDupes((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  // one or two sets sit side by side; three or more stack, each line tagged with its set
+  const stacked = sets.chosen.length > 2;
+  const cols = stacked ? '44px minmax(0, 1fr) 36px' : `44px repeat(${sets.chosen.length}, minmax(0, 1fr)) 36px`;
+
+  const cardSections: CardSection[] = sets.chosen.map((set) => {
+    const seen = new Set<string>();
+    const colors = rows.flatMap(({ perSet }) => {
+      const m = perSet.find((x) => x.set === set)?.m;
+      if (!m?.e.hex || seen.has(m.e.key)) return [];
+      seen.add(m.e.key);
+      return [{ hex: m.e.hex, code: m.e.code || m.e.name, name: m.e.name || null, line: set }];
+    });
+    return { id: set, name: set, colors };
+  }).filter((x) => x.colors.length);
 
   async function deletePalette() {
     if (!confirm(`Delete “${p.name}”?`)) return;
@@ -52,9 +80,12 @@ export default function PalettePage() {
     await supabase().from('palettes').delete().eq('id', p.id);
     router.push('/palettes');
   }
-  const codes = picks
-    .map(({ c, best }) => `${c.label ?? c.hex}  →  ${best[0] ? `${best[0].e.code} ${best[0].e.name} (${best[0].e.brand} ${best[0].e.line})` : '—'}`)
-    .join('\n');
+  const codes = sets.chosen
+    .map((set) => [set, ...rows.map(({ c, perSet }) => {
+      const m = perSet.find((x) => x.set === set)?.m;
+      return `${m ? `${m.e.code} ${m.e.name}`.trim() : '—'}  (${c.label ?? c.hex})`;
+    })].join('\n'))
+    .join('\n\n');
 
   return (
     <>
@@ -84,6 +115,7 @@ export default function PalettePage() {
             <div className="flex flex-wrap gap-2">
               <Link href={`/palettes/${p.id}/edit`} className="btn small">Edit colors & details</Link>
               <button className="btn small" onClick={() => navigator.clipboard.writeText(codes).then(() => toast('Marker list copied'))}><Copy size={16} /> Copy marker list</button>
+              {cardSections.length > 0 && <button className="btn small" onClick={() => setCard(true)}><Printer size={16} /> Swatch card</button>}
             </div>
           </div>
           {data.img && (
@@ -94,36 +126,95 @@ export default function PalettePage() {
         </section>
 
         <section className="card">
-          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2>Pull from my bag</h2>
-            <span className="sub">Closest supplies in your stash</span>
+            {cardSections.length > 0 && <button className="btn small primary" onClick={() => setCard(true)}><Printer size={15} /> Swatch card</button>}
           </div>
-          <div className="mb-2"><SetChooser sets={sets.sets} chosen={sets.chosen} onChange={sets.setChosen} /></div>
-          {media.length > 1 && (
-            <div className="scroll-x mb-3">
-              <button className="filter" aria-pressed={!medium} onClick={() => setMedium(null)}>Everything</button>
-              {media.map(([m, l]) => <button key={m} className="filter" aria-pressed={medium === m} onClick={() => setMedium(medium === m ? null : m)}>{l}</button>)}
-            </div>
-          )}
-          <div className="grid gap-5">
-            {picks.map(({ c, best, picked }) => (
-              <div key={c.id} className="grid gap-2">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Flower hex={c.hex} size={48} tilt={c.id} />
-                  <span className="chip"><b>{picked ? 'PICKED' : 'TARGET'}</b>{c.label ?? c.hex}</span>
-                  {best[0] && <span className={`pill ${level(best[0].de)[1]}`}>{level(best[0].de)[2]}</span>}
+          <div className="mb-3 flex flex-wrap gap-2">
+            <button className="mode" aria-pressed={view === 'set'} onClick={() => setView('set')}>In my sets</button>
+            <button className="mode" aria-pressed={view === 'closest'} onClick={() => setView('closest')}>Closest to each color</button>
+          </div>
+
+          {view === 'set' ? (
+            <>
+              <div className="mb-3"><SetChooser sets={sets.sets} chosen={sets.chosen} onChange={sets.setChosen} label="Show markers from" /></div>
+              {sets.chosen.length === 2 && (
+                <div className="mb-1 grid gap-2 px-2" style={{ gridTemplateColumns: cols }}>
+                  <span />
+                  {sets.chosen.map((set) => <span key={set} className="sub truncate text-xs font-semibold">{set}</span>)}
                 </div>
-                {best.length ? (
-                  <ul className="m-0 grid list-none gap-2 p-0">
-                    {best.map((m) => <MatchRow key={m.e.key} target={c.hex} e={m.e} de={m.de} />)}
-                  </ul>
-                ) : <p className="sub">No supplies to match yet.</p>}
-                {best[0] && best[0].de >= 8 && <p className="note text-sm">Nothing close in your stash: wishlist material ✨</p>}
+              )}
+              <ul className="m-0 grid list-none gap-2 p-0">
+                {rows.map(({ c, src, perSet }) => (
+                  <li key={c.id} className="grid gap-2 rounded-[18px] p-2" style={{ border: '2.5px solid var(--ink)', background: 'var(--field)' }}>
+                    <div className="grid items-center gap-2" style={{ gridTemplateColumns: cols }}>
+                      <Flower hex={c.hex} size={44} tilt={c.id} />
+                      <div className={stacked ? 'grid min-w-0 gap-1.5' : 'contents'}>
+                      {perSet.map(({ set, m }) => (
+                        <div key={set} className="flex min-w-0 items-center gap-2">
+                          {m ? (
+                            <>
+                              <span className="inline-block h-6 w-6 shrink-0 rounded-full" style={{ background: m.e.hex ?? undefined, border: '2px solid var(--ink)' }} />
+                              <span className="min-w-0 leading-tight">
+                                <b className="block truncate font-[family-name:var(--font-display)] text-[1.35rem] leading-none">{m.e.code || m.e.name}</b>
+                                <span className="sub block truncate text-xs">{m.e.name}{m.de >= 5 ? ` · ${level(m.de)[2]}` : ''}</span>
+                              </span>
+                            </>
+                          ) : <span className="sub text-xs">—</span>}
+                          {stacked && <span className="sub ml-auto shrink-0 truncate text-[10px]">{set}</span>}
+                        </div>
+                      ))}
+                      </div>
+                      <button className="btn small icon" aria-label={`Closest to ${c.label ?? c.hex}`} title="Closest to this color (twins and dupes)" aria-expanded={openDupes.has(c.id)} onClick={() => toggleDupes(c.id)}>
+                        {openDupes.has(c.id) ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                      </button>
+                    </div>
+                    {openDupes.has(c.id) && (
+                      <div className="grid gap-1.5">
+                        <span className="sub text-xs font-semibold">Closest to this color, from all my supplies:</span>
+                        <ul className="m-0 grid list-none gap-2 p-0">
+                          {(src ? [{ e: src.e, de: de00(lab(c.hex), src.lab) }, ...closest(c.hex, src.e.key).slice(0, 3)] : closest(c.hex)).map((m) => <MatchRow key={m.e.key} target={c.hex} e={m.e} de={m.de} />)}
+                        </ul>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="sub mt-2 text-xs">Tap the arrow on a color to see twins and dupes from any set.</p>
+            </>
+          ) : (
+            <>
+              {media.length > 1 && (
+                <div className="scroll-x mb-3">
+                  <button className="filter" aria-pressed={!medium} onClick={() => setMedium(null)}>Everything</button>
+                  {media.map(([m, l]) => <button key={m} className="filter" aria-pressed={medium === m} onClick={() => setMedium(medium === m ? null : m)}>{l}</button>)}
+                </div>
+              )}
+              <div className="grid gap-5">
+                {rows.map(({ c, src }) => {
+                  const best = src && mediumOk(src.e) ? [{ e: src.e, de: de00(lab(c.hex), src.lab) }, ...closest(c.hex, src.e.key).slice(0, 2)] : closest(c.hex).slice(0, 3);
+                  return (
+                    <div key={c.id} className="grid gap-2">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <Flower hex={c.hex} size={48} tilt={c.id} />
+                        <span className="chip"><b>{src ? 'PICKED' : 'TARGET'}</b>{c.label ?? c.hex}</span>
+                        {best[0] && <span className={`pill ${level(best[0].de)[1]}`}>{level(best[0].de)[2]}</span>}
+                      </div>
+                      {best.length ? (
+                        <ul className="m-0 grid list-none gap-2 p-0">
+                          {best.map((m) => <MatchRow key={m.e.key} target={c.hex} e={m.e} de={m.de} />)}
+                        </ul>
+                      ) : <p className="sub">No supplies to match yet.</p>}
+                      {best[0] && best[0].de >= 8 && <p className="note text-sm">Nothing close in your stash: wishlist material ✨</p>}
+                    </div>
+                  );
+                })}
               </div>
-            ))}
-          </div>
-          <Legend />
+              <Legend />
+            </>
+          )}
         </section>
+        {card && <ScreenshotView title={p.name} eyebrow="Palette swatch card" sections={cardSections} onClose={() => setCard(false)} />}
         <button className="btn small ghost justify-self-start" onClick={deletePalette}><Trash2 size={16} /> Delete palette</button>
       </main>
     </>
