@@ -3,7 +3,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { Camera, ExternalLink, FileText, MapPin, Printer, Tag, X } from 'lucide-react';
 import {
-  BOOK_COLS, importPdfPages, paperNotes, importPhotoPages, loadBookPages, openPdf, parseRange, renderPdfPage, setCoverFromCanvas,
+  BOOK_COLS, importPdfPages, MY_BOOK_COLS, myFormats, paperNotes, importPhotoPages, loadBookPages, openPdf, parseRange, renderPdfPage, setCoverFromCanvas,
   type Book, type BookPage, type MyBook,
 } from '@/lib/books';
 import { createProject } from '@/lib/projects';
@@ -19,11 +19,15 @@ async function load(id: string) {
   const sb = supabase();
   const [{ data: book, error }, { data: mine }, pages] = await Promise.all([
     sb.from('books').select(BOOK_COLS).eq('id', id).maybeSingle(),
-    sb.from('my_books').select('id, book_id, status, format, drive_url, notes').eq('book_id', id).maybeSingle(),
+    sb.from('my_books').select(MY_BOOK_COLS).eq('book_id', id).maybeSingle(),
     loadBookPages(id),
   ]);
   if (error) throw new Error(error.message);
-  return { book: book as Book | null, mine: (mine as MyBook | null) ?? null, pages };
+  // the paper the printed book is made of, for "Printed on"
+  const paperId = (book as Book | null)?.paper_id;
+  const { data: paper } = paperId ? await sb.from('papers').select('name, brand').eq('id', paperId).maybeSingle() : { data: null };
+  const paperName = paper ? `${paper.brand ? `${paper.brand} ` : ''}${paper.name}` : null;
+  return { book: book as Book | null, mine: (mine as MyBook | null) ?? null, pages, paperName };
 }
 
 export default function BookPage() {
@@ -39,7 +43,7 @@ export default function BookPage() {
   if (loading && !data) return <main className="wrap"><Loading what="this book" /></main>;
   if (error) return <main className="wrap"><ErrorNote error={error} /></main>;
   if (!data?.book) return <main className="wrap"><p className="empty">Book not found.</p></main>;
-  const { book, mine, pages } = data;
+  const { book, mine, pages, paperName } = data;
 
   async function plan(p: BookPage) {
     try {
@@ -65,7 +69,7 @@ export default function BookPage() {
           <Cover book={book} width={96} />
           <div className="grid min-w-0 flex-1 gap-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              {mine && mine.status !== 'wishlist' ? <FormatBadge format={mine.format} /> : <span className="sub">{mine ? 'On your wishlist' : 'Not on your shelf'}</span>}
+              {mine && mine.status !== 'wishlist' ? myFormats(mine).map((f) => <FormatBadge key={f} format={f} />) : <span className="sub">{mine ? 'On your wishlist' : 'Not on your shelf'}</span>}
               <PublisherBadge book={book} />
               {mine?.status === 'finished' && <span className="filter" aria-pressed>Finished ✓</span>}
               <span className="sub text-sm">{pages.length} page{pages.length === 1 ? '' : 's'} added</span>
@@ -76,6 +80,7 @@ export default function BookPage() {
               {book.pub_date && <><dt className="sub">Released</dt><dd>{new Date(book.pub_date + 'T12:00').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</dd></>}
               {book.isbn && <><dt className="sub">ISBN</dt><dd className="tabular-nums">{book.isbn}</dd></>}
               {book.page_count && <><dt className="sub">Pages</dt><dd>{book.page_count}</dd></>}
+              {paperName && <><dt className="sub">Printed on</dt><dd>{paperName}</dd></>}
               {book.editions && <><dt className="sub">Editions</dt><dd>{book.editions}</dd></>}
             </dl>
             {paperNotes(book) && <p className="text-sm" style={{ color: 'var(--warn)' }}>{paperNotes(book)}</p>}

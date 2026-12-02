@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { ExternalLink, ImageDown, Plus, Search } from 'lucide-react';
-import { BOOK_COLS, findMissingCovers, FORMATS, isPRH, paperNotes, type Book, type BookFormat, type MyBook } from '@/lib/books';
+import { BOOK_COLS, findMissingCovers, FORMATS, isPRH, MY_BOOK_COLS, myFormats, paperNotes, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { supabase } from '@/lib/supabase';
 import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
 import { ErrorNote, Loading, PageHead, PencilButton, useAsync, useToast } from '@/components/ui';
@@ -11,7 +11,7 @@ async function load() {
   const sb = supabase();
   const [books, mine, pages] = await Promise.all([
     sb.from('books').select(BOOK_COLS).order('artist').order('title'),
-    sb.from('my_books').select('id, book_id, status, format, drive_url, notes'),
+    sb.from('my_books').select(MY_BOOK_COLS),
     sb.from('book_pages').select('book_id'),
   ]);
   if (books.error) throw new Error(books.error.message);
@@ -45,7 +45,7 @@ export default function BooksPage() {
     const m = mineBy.get(b.id);
     const shelf = show === 'all' || (show === 'mine' ? m && m.status !== 'wishlist' : m?.status === 'wishlist');
     const pubOk = !pub || (pub === 'prh' ? isPRH(b) : !isPRH(b));
-    return shelf && pubOk && (!format || m?.format === format) && (!artist || (b.artist ?? 'Unknown') === artist) &&
+    return shelf && pubOk && (!format || (!!m && myFormats(m).includes(format))) && (!artist || (b.artist ?? 'Unknown') === artist) &&
       (!s || [b.title, b.artist, b.series].some((v) => v?.toLowerCase().includes(s)));
   });
   return (
@@ -97,7 +97,7 @@ export default function BooksPage() {
                       <b className="block font-[family-name:var(--font-display)] text-[1.35rem] leading-tight">{b.title}</b>
                       <span className="sub text-sm">{[b.artist, b.series].filter(Boolean).join(' · ') || 'Artist unknown'}</span>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        {m && m.status !== 'wishlist' && <FormatBadge format={m.format} />}
+                        {m && m.status !== 'wishlist' && myFormats(m).map((f) => <FormatBadge key={f} format={f} />)}
                         <PublisherBadge book={b} />
                         {m?.status === 'finished' && <span className="filter" aria-pressed>Finished ✓</span>}
                         {m?.status === 'wishlist' && <span className="filter">Wishlist</span>}

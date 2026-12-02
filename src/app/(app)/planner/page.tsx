@@ -12,7 +12,7 @@ import { Lightbox } from '@/components/Lightbox';
 import { HeartButton } from '@/components/HeartButton';
 import { InspirationBoard } from '@/components/InspirationBoard';
 import { TagsSheet } from '@/components/TagsSheet';
-import { ProjectFields, type ProjectLinks } from '@/components/ProjectFields';
+import { colorOnFor, ProjectFields, type ProjectLinks } from '@/components/ProjectFields';
 import { ErrorNote, Loading, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
 
 export default function PlannerPage() {
@@ -95,7 +95,7 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const { data: opts, setData: setOpts } = useProjectOptions();
   const [title, setTitle] = useState('');
-  const [links, setLinks] = useState<ProjectLinks>({ bookId: '', paletteId: '', paperId: '' });
+  const [links, setLinks] = useState<ProjectLinks>({ bookId: '', paletteId: '', paperId: '', colorOn: '' });
   const [from, setFrom] = useState<'book' | 'photo'>('book');
   const [file, setFile] = useState<File | null>(null);
   const [page, setPage] = useState<BookPage | null>(null);
@@ -113,7 +113,7 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
       const image_path = from === 'book' ? page?.image_path ?? null : file ? await uploadImage(await compressImage(file, 2000, 0.86), 'projects', 'page') : null;
       const id = await createProject({
         title: name, book_id: links.bookId || null, palette_id: links.paletteId || null, paper_id: links.paperId || null,
-        image_path, book_page_id: from === 'book' ? page?.id ?? null : null, page_number: from === 'book' ? page?.page_number ?? null : null,
+        color_on: colorOnFor(links, opts), image_path, book_page_id: from === 'book' ? page?.id ?? null : null, page_number: from === 'book' ? page?.page_number ?? null : null,
       });
       router.push(`/planner/${id}`);
     } catch (err) {

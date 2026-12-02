@@ -8,11 +8,21 @@ export const FORMATS: [BookFormat, string][] = [['physical', 'Physical'], ['scan
 export interface Book {
   id: string; title: string; artist: string | null; series: string | null; year: number | null; isbn: string | null;
   page_count: number | null; paper_notes: string | null; cover_path: string | null;
+  /** the paper the printed book is made of (shared); null = unknown */
+  paper_id: string | null;
   publisher: string | null; imprint: string | null; description: string | null; pub_date: string | null;
   source_url: string | null; editions: string | null;
 }
 export const isPRH = (b: Pick<Book, 'publisher'>) => /penguin|random house/i.test(b.publisher ?? '');
-export interface MyBook { id: string; book_id: string; status: 'owned' | 'wishlist' | 'finished'; format: BookFormat; drive_url: string | null; notes: string | null }
+export interface MyBook {
+  id: string; book_id: string; status: 'owned' | 'wishlist' | 'finished';
+  /** the main copy; formats = every copy I have (physical and digital, say) */
+  format: BookFormat; formats?: BookFormat[]; drive_url: string | null; notes: string | null;
+}
+/** Every copy I have of a book, in the usual order (physical, scanned, digital). */
+export const myFormats = (m: Pick<MyBook, 'format' | 'formats'>): BookFormat[] =>
+  m.formats?.length ? FORMATS.map(([f]) => f).filter((f) => m.formats!.includes(f)) : [m.format];
+export const MY_BOOK_COLS = 'id, book_id, status, format, formats, drive_url, notes';
 export interface BookPage { id: string; book_id: string | null; page_number: number | null; title: string | null; image_path: string; source: 'pdf' | 'photo'; created_at: string; favorite: boolean }
 
 /** The seed used to put a "guessed from a file name" warning in paper_notes; it's not a real note, so hide it. */
@@ -20,7 +30,7 @@ const GUESSED_NOTE = /^Artist\/title guessed from a file name/i;
 export const paperNotes = (b: Pick<Book, 'paper_notes'> | null | undefined) =>
   b?.paper_notes && !GUESSED_NOTE.test(b.paper_notes) ? b.paper_notes : null;
 
-export const BOOK_COLS = 'id, title, artist, series, year, isbn, page_count, paper_notes, cover_path, publisher, imprint, description, pub_date, source_url, editions';
+export const BOOK_COLS = 'id, title, artist, series, year, isbn, page_count, paper_notes, paper_id, cover_path, publisher, imprint, description, pub_date, source_url, editions';
 
 /** Every artist in the shared catalog, with how many books each has (for the Artist picker). */
 export const loadArtists = () => loadBookValues('artist');
@@ -43,8 +53,8 @@ export async function setMyBook(bookId: string, status: MyBook['status'] | null,
   if (!status) { await supabase().from('my_books').delete().eq('book_id', bookId).eq('user_id', me); return; }
   const { data } = await supabase().from('my_books').select('id').eq('book_id', bookId).eq('user_id', me).maybeSingle();
   const { error } = data
-    ? await supabase().from('my_books').update({ status, ...(status === 'owned' ? { format } : {}) }).eq('id', data.id)
-    : await supabase().from('my_books').insert({ user_id: me, book_id: bookId, status, format });
+    ? await supabase().from('my_books').update({ status, ...(status === 'owned' ? { format, formats: [format] } : {}) }).eq('id', data.id)
+    : await supabase().from('my_books').insert({ user_id: me, book_id: bookId, status, format, formats: [format] });
   if (error) throw new Error(error.message);
 }
 

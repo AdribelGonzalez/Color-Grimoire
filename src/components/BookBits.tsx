@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { BookOpen, ClipboardPaste, Heart, ImagePlus, Link2, ScanLine, Search, TabletSmartphone, X } from 'lucide-react';
-import { fetchCover, FORMATS, loadArtists, loadPublishers, isPRH, paperNotes as visibleNotes, setCoverFromFile, setMyBook, type Book, type BookFormat, type MyBook } from '@/lib/books';
+import { fetchCover, FORMATS, loadArtists, loadPublishers, isPRH, myFormats, paperNotes as visibleNotes, setCoverFromFile, setMyBook, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { currentUserId, signedUrl, supabase } from '@/lib/supabase';
 import { Flower } from './Flower';
 import { Sheet, useAsync, useToast } from './ui';
@@ -69,6 +69,16 @@ export function Cover({ book, width = 52 }: { book: Pick<Book, 'id' | 'cover_pat
   return <img src={url} alt="" loading="lazy" className="shrink-0 rounded-lg object-cover" style={{ width, height: h, border: '2px solid var(--ink)', boxShadow: '0 3px 0 var(--shadow)' }} />;
 }
 
+/** Papers a printed book can be made of: book papers first (Random House, standard coloring book paper, cardstock pages…). */
+async function loadBookPaperChoices() {
+  const { data, error } = await supabase().from('papers').select('id, name, brand, kind, notes').order('name');
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as { id: string; name: string; brand: string | null; kind: string | null; notes: string | null }[];
+  const opt = (p: (typeof rows)[number], group: string) => ({ value: p.id, label: `${p.brand ? `${p.brand} ` : ''}${p.name}`, hint: p.notes ?? undefined, group });
+  return [...rows.filter((p) => p.kind === 'coloring_book').map((p) => opt(p, 'Book papers')), ...rows.filter((p) => p.kind !== 'coloring_book').map((p) => opt(p, 'Other papers'))];
+}
+const isId = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
 export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null; mine: MyBook | null; onClose: () => void; onSaved: (id: string) => void }) {
   const toast = useToast();
   const [title, setTitle] = useState(book?.title ?? '');
@@ -80,6 +90,8 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
   const [pages, setPages] = useState(book?.page_count?.toString() ?? '');
   const [isbn, setIsbn] = useState(book?.isbn ?? '');
   const [paperNotes, setPaperNotes] = useState(visibleNotes(book) ?? '');
+  const [paper, setPaper] = useState(book?.paper_id ?? '');
+  const papers = useAsync(loadBookPaperChoices);
   const [publisher, setPublisher] = useState(book?.publisher ?? '');
   const [imprint, setImprint] = useState(book?.imprint ?? '');
   const [pubDate, setPubDate] = useState(book?.pub_date ?? '');
@@ -87,7 +99,10 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
   const [editions, setEditions] = useState(book?.editions ?? '');
   const [sourceUrl, setSourceUrl] = useState(book?.source_url ?? '');
   const [status, setStatus] = useState<MyBook['status'] | ''>(mine?.status ?? (book ? '' : 'owned'));
-  const [format, setFormat] = useState<BookFormat>(mine?.format ?? 'physical');
+  const [formats, setFormats] = useState<BookFormat[]>(mine ? myFormats(mine) : ['physical']);
+  // tap to add or remove a copy; always keep at least one
+  const toggleFormat = (f: BookFormat) => setFormats((cur) =>
+    cur.includes(f) ? (cur.length > 1 ? cur.filter((x) => x !== f) : cur) : FORMATS.map(([x]) => x).filter((x) => x === f || cur.includes(x)));
   const [drive, setDrive] = useState(mine?.drive_url ?? '');
   const [notes, setNotes] = useState(mine?.notes ?? '');
   const [cover, setCover] = useState<Blob | null>(null);
@@ -97,9 +112,16 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
     if (!title.trim()) return toast('Title is needed');
     setBusy(true);
     try {
+      // a paper typed in that isn't in the list yet becomes a new book paper everyone can pick
+      let paper_id: string | null = paper.trim() || null;
+      if (paper_id && !isId(paper_id)) {
+        const { data, error } = await supabase().from('papers').insert({ name: paper_id, kind: 'coloring_book', created_by: await currentUserId() }).select('id').single();
+        if (error) throw new Error(error.message);
+        paper_id = data.id as string;
+      }
       const row = {
         title: title.trim(), artist: artist.trim() || null, series: series.trim() || null, year: year ? +year : pubDate ? +pubDate.slice(0, 4) : null,
-        page_count: pages ? +pages : null, isbn: isbn.trim() || null, paper_notes: paperNotes.trim() || null,
+        page_count: pages ? +pages : null, isbn: isbn.trim() || null, paper_notes: paperNotes.trim() || null, paper_id,
         publisher: publisher.trim() || null, imprint: imprint.trim() || null, pub_date: pubDate || null, description: description.trim() || null,
         editions: editions.trim() || null, source_url: sourceUrl.trim() || null,
       };
@@ -115,7 +137,7 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
       if (cover) await setCoverFromFile(id!, cover);
       if (!status && mine) await supabase().from('my_books').delete().eq('id', mine.id);
       else if (status) {
-        const personal = { status, format, drive_url: drive.trim() || null, notes: notes.trim() || null };
+        const personal = { status, format: formats[0] ?? 'physical', formats, drive_url: drive.trim() || null, notes: notes.trim() || null };
         if (mine) await supabase().from('my_books').update(personal).eq('id', mine.id);
         else await supabase().from('my_books').insert({ user_id: await currentUserId(), book_id: id, ...personal });
       }
@@ -131,7 +153,7 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
   return (
     <Sheet title={book ? 'Edit book' : 'Add a book'} onClose={onClose}>
       <div className="grid gap-3">
-        <p className="sub text-xs">Title, artist and cover are shared with everyone. Shelf, format, Drive link and notes are just yours.</p>
+        <p className="sub text-xs">Title, artist and cover are shared with everyone. Shelf, copies, Drive link and notes are just yours.</p>
         <label className="label"><span>Title</span><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <div className="grid grid-cols-2 gap-2">
           <div className="label"><span>Artist</span><Picker creatable title="Artist" none="Unknown" placeholder="Coco Wyo" value={artist} onChange={setArtist} options={artists.data ?? []} /></div>
@@ -151,6 +173,9 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
         <label className="label"><span>Editions</span><textarea className="textarea" style={{ minHeight: '3rem' }} value={editions} onChange={(e) => setEditions(e.target.value)} placeholder="Spiral-bound · Self-published paperback, 40 pages" /></label>
         <label className="label"><span>Link (shop or publisher page)</span><input className="input" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} /></label>
         <CoverPicker current={book?.cover_path ?? null} value={cover} onChange={setCover} isbn={isbn} page={sourceUrl} />
+        <div className="label"><span>Printed on (the physical book&apos;s paper)</span>
+          <Picker creatable title="Printed on" none="Unknown" placeholder="Unknown" value={paper} onChange={setPaper} options={papers.data ?? []} />
+        </div>
         <label className="label"><span>Paper notes (shared)</span><textarea className="textarea" value={paperNotes} onChange={(e) => setPaperNotes(e.target.value)} placeholder="Single-sided, thin; alcohol bleeds through" /></label>
         <hr style={{ border: 0, borderTop: '2.5px dashed var(--ink)' }} />
         <label className="label"><span>On my shelf?</span>
@@ -160,10 +185,10 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
         </label>
         {status && (
           <>
-            <div className="label"><span>My copy is</span>
+            <div className="label"><span>My copies (tap every one you have)</span>
               <div className="flex flex-wrap gap-1.5">
                 {FORMATS.map(([f]) => (
-                  <button key={f} type="button" className="filter" aria-pressed={format === f} onClick={() => setFormat(f)}><FormatBadge format={f} /></button>
+                  <button key={f} type="button" className="filter" aria-pressed={formats.includes(f)} onClick={() => toggleFormat(f)}><FormatBadge format={f} /></button>
                 ))}
               </div>
             </div>

@@ -11,7 +11,7 @@ import { loadPalette } from '@/lib/palettes';
 import { indexEntries, nearest } from '@/lib/match';
 import { createProject, PROJECT_COLS, STATUS, useProjectOptions, type Project } from '@/lib/projects';
 import { currentUserId, downloadImage, removeImage, signedUrl, supabase, uploadImage } from '@/lib/supabase';
-import { ProjectFields } from '@/components/ProjectFields';
+import { colorOnFor, ProjectFields, type ProjectLinks } from '@/components/ProjectFields';
 import { ColorToDrop } from '@/components/ColorToDrop';
 import { Flower } from '@/components/Flower';
 import { InspirationBoard } from '@/components/InspirationBoard';
@@ -446,7 +446,7 @@ function UploadButton({ label, onFile }: { label: string; onFile: (f: File) => P
 function EditProject({ project, onClose, onSaved, onDeleted, onAddFinished }: { project: Project; onClose: () => void; onSaved: () => void; onDeleted: () => void; onAddFinished: () => void }) {
   const { data: opts, setData: setOpts } = useProjectOptions();
   const [title, setTitle] = useState(project.title);
-  const [links, setLinks] = useState({ bookId: project.book_id ?? '', paletteId: project.palette_id ?? '', paperId: project.paper_id ?? '' });
+  const [links, setLinks] = useState<ProjectLinks>({ bookId: project.book_id ?? '', paletteId: project.palette_id ?? '', paperId: project.paper_id ?? '', colorOn: project.color_on ?? '' });
   const [notes, setNotes] = useState(project.notes ?? '');
   const [tags, setTagList] = useState<string[] | null>(null); // null until loaded (and if update 015 isn't run yet)
   useEffect(() => {
@@ -458,7 +458,7 @@ function EditProject({ project, onClose, onSaved, onDeleted, onAddFinished }: { 
   const ownsImage = !project.book_page_id;
   async function save() {
     const { error } = await supabase().from('projects').update({
-      title: title.trim() || project.title, book_id: links.bookId || null, palette_id: links.paletteId || null, paper_id: links.paperId || null, notes: notes.trim() || null,
+      title: title.trim() || project.title, book_id: links.bookId || null, palette_id: links.paletteId || null, paper_id: links.paperId || null, color_on: colorOnFor(links, opts), notes: notes.trim() || null,
       ...(tags ? { tags: [...new Set(tags)] } : {}),
     }).eq('id', project.id);
     if (error) toast(error.message); else onSaved();
