@@ -16,6 +16,8 @@ import { ColorToDrop } from '@/components/ColorToDrop';
 import { Flower } from '@/components/Flower';
 import { InspirationBoard } from '@/components/InspirationBoard';
 import { FinishedSheet } from '@/components/FinishedSheet';
+import { ColorSections } from '@/components/ColorSections';
+import { copySections, loadSections, type SectionColor } from '@/lib/sections';
 import { BackButton, ErrorNote, Loading, PageHead, PencilButton, Sheet, TagInput, useAsync, useToast } from '@/components/ui';
 import { tagSuggestions } from '@/lib/tags';
 
@@ -159,6 +161,12 @@ export default function PlannerPage() {
     await supabase().from('project_pins').delete().eq('id', pinId);
   }
 
+  const findEntry = (code: string, hex: string) => data.entries.find((e) => (e.code || e.name) === code && e.hex?.toLowerCase() === hex.toLowerCase());
+  const asColor = (code: string, hex: string): SectionColor => {
+    const e = findEntry(code, hex);
+    return { hex, code, name: e?.name || null, line: e ? `${e.brand} ${e.line}`.trim() : null };
+  };
+  const eyebrow = `${project.books ? `${project.books.artist ?? ''} · ${project.books.title}` : 'Page planner'}${project.page_number ? ` · p.${project.page_number}` : ''}`;
   const legend = [...new Map(pins.map((p) => [p.label + p.hex, p])).values()].map((p) => ({ ...p, count: pins.filter((q) => q.label === p.label && q.hex === p.hex).length }));
   const sel = pins.find((p) => p.id === selected) ?? null;
 
@@ -166,7 +174,7 @@ export default function PlannerPage() {
     <>
       <PageHead
         back={{ href: '/planner', label: 'Pages' }}
-        eyebrow={`${project.books ? `${project.books.artist ?? ''} · ${project.books.title}` : 'Page planner'}${project.page_number ? ` · p.${project.page_number}` : ''}`}
+        eyebrow={eyebrow}
         title={project.title}
       >
         <a className="btn small" href={`/print/project/${project.id}`}><Printer size={16} /> Print</a>
@@ -387,6 +395,15 @@ export default function PlannerPage() {
             </section>
           </aside>
         </div>
+        <ColorSections
+          projectId={project.id}
+          title={project.title}
+          eyebrow={project.books ? eyebrow : undefined}
+          readOnly={!mine}
+          pinColors={legend.map((l) => asColor(l.label, l.hex))}
+          paletteColors={paletteBrushes.filter((b) => isHex(b.hex)).map((b) => asColor(b.label, b.hex))}
+          entries={data.entries}
+        />
         <InspirationBoard projectId={project.id} readOnly={!mine} />
       </main>
       {editing && (
@@ -500,5 +517,7 @@ async function copyToMine(project: Project, pins: Pin[]): Promise<string> {
     const { error } = await supabase().from('project_pins').insert(pins.map((p) => ({ user_id, project_id: id, hex: p.hex, label: p.label, x: p.x, y: p.y, note: p.note, fill: p.fill })));
     if (error) throw new Error(error.message);
   }
+  const sections = await loadSections(project.id).catch(() => null);
+  if (sections?.length) await copySections(sections, id);
   return id;
 }
