@@ -1,0 +1,147 @@
+'use client';
+// "Color to drop" in the planner: pick which supplies to plan with (one set, or everything),
+// and a palette whose colors sit in a quick-pick box, each turned into the closest marker
+// from the chosen supplies.
+import { useEffect, useMemo, useState } from 'react';
+import { isHex } from '@/lib/color';
+import { mediumLabel, type StashEntry } from '@/lib/data';
+import { indexEntries, nearest } from '@/lib/match';
+import { loadPalettes } from '@/lib/palettes';
+import { supabase } from '@/lib/supabase';
+import { Flower } from './Flower';
+import { Picker, type PickerOption } from './Picker';
+import { setKey } from './SetChooser';
+import { useAsync, useToast } from './ui';
+
+export interface DropBrush { hex: string; label: string; sub?: string }
+
+/** the supply set to plan with, remembered per page (new pages start with the last one used) */
+const SET_KEY = 'cg-drop-set';
+const readSet = (projectId: string) => {
+  try { return localStorage.getItem(`${SET_KEY}:${projectId}`) ?? localStorage.getItem(SET_KEY) ?? ''; } catch { return ''; }
+};
+const ALL_CAP = 300; // "All my supplies" can be 1000+ flowers: show this many and let search narrow it
+
+export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPaletteChange }: {
+  projectId: string;
+  paletteId: string | null;
+  entries: StashEntry[];
+  brush: DropBrush | null;
+  onPick: (b: DropBrush) => void;
+  /** after the page's palette is changed here (so the rest of the page can reload it) */
+  onPaletteChange?: () => void;
+}) {
+  const toast = useToast();
+  // read straight from localStorage: the planner only renders this after its data loads in the browser
+  const [set, setSet] = useState(() => readSet(projectId));
+  const [pal, setPal] = useState(paletteId ?? '');
+  useEffect(() => setPal(paletteId ?? ''), [paletteId]);
+  const [q, setQ] = useState('');
+  const palettes = useAsync(() => loadPalettes());
+
+  const sets = useMemo(() => {
+    const by = new Map<string, { medium: string; n: number }>();
+    for (const e of entries) {
+      const k = setKey(e);
+      if (!k) continue;
+      const s = by.get(k);
+      if (s) s.n++; else by.set(k, { medium: e.medium, n: 1 });
+    }
+    return by;
+  }, [entries]);
+  const chosen = set && sets.has(set) ? set : ''; // a remembered set I no longer own falls back to everything
+  const setOptions: PickerOption[] = useMemo(
+    () => [...sets].map(([k, s]) => ({ value: k, label: k, group: mediumLabel(s.medium), hint: `${s.n} colors` }))
+      .sort((a, b) => (a.group ?? '').localeCompare(b.group ?? '') || a.label.localeCompare(b.label)),
+    [sets],
+  );
+  function pickSet(v: string) {
+    setSet(v);
+    try { localStorage.setItem(`${SET_KEY}:${projectId}`, v); localStorage.setItem(SET_KEY, v); } catch {}
+  }
+
+  const inSet = useMemo(() => (chosen ? entries.filter((e) => setKey(e) === chosen) : entries), [entries, chosen]);
+  const found = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return s ? inSet.filter((e) => [e.code, e.altCode, e.name, e.brand, e.line, ...e.tags].some((v) => v?.toLowerCase().includes(s))) : inSet;
+  }, [inSet, q]);
+  const shown = chosen ? found : found.slice(0, ALL_CAP);
+
+  // the palette's colors as markers from the chosen supplies: the exact supply a color was
+  // picked from when it's in the set, otherwise the closest one
+  const palette = palettes.data?.find((p) => p.id === pal) ?? null;
+  const paletteBrushes = useMemo(() => {
+    if (!palette) return [];
+    const idx = indexEntries(inSet);
+    const byKey = new Map(inSet.map((e) => [e.key, e]));
+    const out = new Map<string, DropBrush & { from: string; far: boolean }>();
+    for (const c of palette.palette_colors) {
+      if (!isHex(c.hex)) continue;
+      const exact = c.source_key ? byKey.get(c.source_key) : undefined;
+      const best = exact ? { e: exact, de: 0 } : nearest(idx, c.hex, 1)[0];
+      const b = best
+        ? { hex: best.e.hex!, label: best.e.code || best.e.name, sub: best.e.line, from: c.hex, far: best.de >= 8 }
+        : { hex: c.hex, label: c.label || c.hex, from: c.hex, far: false };
+      if (!out.has(b.label + b.hex)) out.set(b.label + b.hex, b);
+    }
+    return [...out.values()];
+  }, [palette, inSet]);
+
+  async function pickPalette(id: string) {
+    setPal(id);
+    const { error } = await supabase().from('projects').update({ palette_id: id || null }).eq('id', projectId);
+    if (error) { toast(error.message); setPal(paletteId ?? ''); return; }
+    onPaletteChange?.();
+  }
+
+  const isOn = (b: { hex: string | null; label: string }) => brush?.hex === b.hex && brush.label === b.label;
+
+  return (
+    <section className="card grid gap-2 !p-3">
+      <h3 className="text-[1.4rem]">Color to drop</h3>
+      <div className="grid gap-2">
+        <div className="label min-w-0"><span>Colors from</span>
+          <Picker title="Colors from" none="All my supplies" value={chosen} onChange={pickSet} options={setOptions} />
+        </div>
+        <div className="label min-w-0"><span>Palette</span>
+          <Picker title="Palette" none="No palette" value={pal} onChange={pickPalette}
+            options={(palettes.data ?? []).map((p) => ({ value: p.id, label: p.name, hint: `${p.palette_colors.length} colors` }))} />
+        </div>
+      </div>
+
+      {palette && (
+        <div className="grid gap-1 rounded-2xl p-2" style={{ border: '2px solid var(--ink)', background: 'var(--lav-soft)' }}>
+          <span className="sub text-xs font-semibold">{palette.name}{chosen ? ` · closest in ${chosen}` : ''}</span>
+          {paletteBrushes.length ? (
+            <div className="flex flex-wrap gap-0.5">
+              {paletteBrushes.map((b) => (
+                <button key={b.label + b.hex} className="swatch-btn relative" aria-pressed={isOn(b)}
+                  title={b.far ? `The palette color ${b.from} isn't close to anything in ${chosen || 'your supplies'}; ${b.label} is the nearest` : b.sub}
+                  style={isOn(b) ? { borderColor: 'var(--ink)', background: 'var(--card)' } : undefined}
+                  onClick={() => onPick({ hex: b.hex, label: b.label, sub: b.sub })}>
+                  <Flower hex={b.hex} size={38} stroke={2.5} />
+                  <b className="!text-[.9rem]">{b.label}</b>
+                  {b.far && <span className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full" style={{ background: b.from, border: '1.5px solid var(--ink)' }} />}
+                </button>
+              ))}
+            </div>
+          ) : <p className="sub text-sm">This palette has no colors yet.</p>}
+        </div>
+      )}
+
+      <input className="input" type="search" placeholder="Search code, name, tag" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="grid max-h-[50dvh] grid-cols-4 gap-1 overflow-auto">
+        {shown.map((e) => (
+          <button key={e.key} className="swatch-btn" aria-pressed={isOn({ hex: e.hex, label: e.code || e.name })}
+            style={isOn({ hex: e.hex, label: e.code || e.name }) ? { borderColor: 'var(--ink)', background: 'var(--lav-soft)' } : undefined}
+            onClick={() => onPick({ hex: e.hex!, label: e.code || e.name, sub: e.line })}>
+            <Flower hex={e.hex} size={34} stroke={2.5} tilt={e.key} />
+            <b className="!text-[.9rem]">{e.code}</b>
+          </button>
+        ))}
+      </div>
+      {!shown.length && <p className="sub text-sm">{q ? `Nothing matches “${q}”${chosen ? ` in ${chosen}` : ''}.` : 'No colors here yet.'}</p>}
+      {shown.length < found.length && <p className="sub text-xs">Showing {shown.length} of {found.length}. Search, or pick one set above.</p>}
+    </section>
+  );
+}
