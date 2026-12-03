@@ -64,11 +64,11 @@ export function BlendsView() {
 
   return (
     <>
-      <PageHead eyebrow="Your library" title="Blends" lede="Every blend you save, in one place. Make your own from any of your markers with the blend maker, or save one of a palette's color families. Each one can go on the print sheet as a blend card, and if you edit a blend, its cards change too." />
+      <PageHead eyebrow="Your library" title="Blends" />
       <main className="wrap">
         <section className="card grid gap-2">
           <div className="lb-head">
-            <div><h2>Blend library</h2><p className="sub">Light on the left, dark on the right. 2 to 12 spots, and a spot can stay empty for a shade you add by hand.</p></div>
+            <div><h2>Blend library</h2></div>
             <button className="btn primary" disabled={!m || missingTable} onClick={() => setMaker({ blend: null })}>＋ Make a blend</button>
           </div>
           {markers.error && <ErrorNote error={markers.error} />}

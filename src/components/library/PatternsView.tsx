@@ -110,7 +110,7 @@ export function PatternsView() {
 
   return (
     <>
-      <PageHead eyebrow="Your library" title="Patterns" lede="Patterns you've drawn, saved from online, or made here. Each one keeps the colors in it, matched to your closest markers, so you can print it as a pattern card or turn it into a palette." />
+      <PageHead eyebrow="Your library" title="Patterns" />
       <main className="wrap">
         <section className="card grid gap-2">
           <div className="lb-head">
@@ -122,11 +122,6 @@ export function PatternsView() {
           </div>
           {markers.error && <ErrorNote error={markers.error} />}
           {m && <SetBar sets={m.sets} cw={cw} setCw={setCw} />}
-          <div className="lb-ways">
-            <div><b>✏️ You drew it</b>Take a photo of it with your phone, or scan it. Then drag the square onto the part with the pattern; the app finds its colors and matches each one to your closest marker.</div>
-            <div><b>🌐 You saw it online</b>Save the picture or screenshot it, then add it the same way (on a computer you can also paste it). Paste the link in too, so you can find it again. Most sites, like Pinterest and Instagram, don&apos;t let other apps take pictures straight from a link, so saving it first always works.</div>
-            <div><b>🧩 Make one here</b>For simple repeats: dots, stripes, gingham, zigzags, waves, scales, or any of your shapes. These can also print in black &amp; white, as a pattern to color in.</div>
-          </div>
           {(friends.length > 0 || whose === 'shared') && <MineOrShared value={whose} onChange={setWhose} count={friends.length} />}
           {whose === 'shared' ? (
             !friends.length ? <p className="sub">Nothing shared with you yet. Your friend&apos;s patterns show up here.</p> : (
@@ -343,12 +338,7 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
         <b style={{ fontFamily: 'var(--font-display)', fontSize: '1.6rem' }}>{p ? 'Loading your picture…' : 'Drop a picture here'}</b>
         {!p && <>
           <label className="btn primary">Take or choose a photo<input type="file" accept="image/*" hidden onChange={(e) => { const file = e.target.files?.[0]; if (file) open(file, file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ')); }} /></label>
-          <span className="sub">On a phone this opens your camera or your photos. On a computer you can also paste a picture you copied (Ctrl + V).</span>
         </>}
-      </div>
-      <div className="lb-ways">
-        <div><b>✏️ A pattern you drew</b>Take the photo from straight above, in daylight, with the pattern filling most of the picture.</div>
-        <div><b>🌐 One you saw online</b>Save the picture or screenshot it, then add it here. You&apos;ll paste its link in the next step.</div>
       </div>
     </>
   ) : (

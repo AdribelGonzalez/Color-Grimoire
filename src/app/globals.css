@@ -81,6 +81,8 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { min-height: 100%; }
+/* nothing may push the page sideways (an iPhone then zooms out and everything shifts) */
+html, body { overflow-x: clip; }
 body {
   margin: 0;
   background-color: var(--ground);

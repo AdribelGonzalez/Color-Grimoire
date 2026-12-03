@@ -122,7 +122,7 @@ export default function HomePage() {
                   <Thumb path={data.hero.finished_image_path ?? data.hero.image_path} ratio="aspect-[4/5]" />
                 </Link>
                 <div className="grid content-start gap-2">
-                  <p className="eyebrow !m-0">Pick up where you left off</p>
+                  <p className="eyebrow !m-0 break-words">Pick up where you left off</p>
                   <h2 className="text-[clamp(1.5rem,5vw,2rem)] leading-none">{data.hero.title}</h2>
                   <p className="sub text-sm">
                     {data.hero.books ? `${data.hero.books.artist ? `${data.hero.books.artist} · ` : ''}${data.hero.books.title}` : data.hero.book_name ?? ''}
@@ -133,7 +133,7 @@ export default function HomePage() {
                     {when(data.hero) && <span className="filter">{when(data.hero)}</span>}
                   </div>
                   {data.heroColors.length > 0 && (
-                    <div className="flex gap-1" aria-label="Palette">
+                    <div className="flex flex-wrap gap-1" aria-label="Palette">
                       {data.heroColors.slice(0, 10).map((h, i) => <Flower key={`${h}${i}`} hex={h} size={30} stroke={2} />)}
                     </div>
                   )}
@@ -169,7 +169,7 @@ export default function HomePage() {
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
                   <h2 className="text-[1.7rem]"><Heart size={20} className="mr-1 inline" />Your next page is waiting</h2>
-                  <p className="sub text-sm">{data.favorites.length ? 'Pages you saved for later. Tap one to start coloring.' : 'Hit the heart on any book page to save it for later: it lands here.'}</p>
+                  {!data.favorites.length && <p className="sub text-sm">Tap the heart on any book page to save it here.</p>}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {data.favorites.length > 1 && <button className="btn small" onClick={() => pickRandom()}><Dices size={15} /> Surprise me</button>}
@@ -202,7 +202,7 @@ export default function HomePage() {
               {data.palettes.length ? (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {data.palettes.map((p) => (
-                    <Link key={p.id} href={`/palettes/${p.id}`} className="grid gap-1.5 rounded-2xl p-2.5 no-underline" style={{ color: 'var(--ink)', border: '2.5px solid var(--ink)', background: 'var(--paper, #fff)' }}>
+                    <Link key={p.id} href={`/palettes/${p.id}`} className="grid gap-1.5 rounded-2xl p-2.5 no-underline" style={{ color: 'var(--ink)', border: '2.5px solid var(--ink)', background: 'var(--field)' }}>
                       <b className="font-[family-name:var(--font-display)] text-lg leading-none">{p.name}</b>
                       <div className="flex h-6 overflow-hidden rounded-full" style={{ border: '2px solid var(--ink)' }}>
                         {p.palette_colors.slice(0, 12).map((c) => <span key={c.id} className="flex-1" style={{ background: c.hex }} />)}

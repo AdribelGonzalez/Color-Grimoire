@@ -58,7 +58,7 @@ export function SetBar({ sets, cw, setCw }: { sets: MSet[]; cw: ColoringWith; se
       <button className="filter" aria-pressed={!st} onClick={() => setCw({ id: 'all' })}>All my markers</button>
       {sets.map((s) => <button key={s.id} className="filter" aria-pressed={cw.id === s.id} title={s.name} onClick={() => setCw({ id: s.id })}>{s.short}</button>)}
       {st ? <label className="lb-hidechk"><input type="checkbox" checked={cw.hide} onChange={(e) => setCw({ hide: e.target.checked })} /> Hide the ones that need other markers</label>
-        : sets.length ? <span className="sub">Pick a set to see first what you can make with just those markers.</span>
+        : sets.length ? null
           : <span className="sub">Mark the sets you own in <Link href="/catalog">My sets</Link> to pick one here.</span>}
     </div>
   );
