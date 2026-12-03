@@ -13,6 +13,7 @@ import { currentUserId, removeImage, signedUrl, supabase } from '@/lib/supabase'
 import { Flower } from '@/components/Flower';
 import { ScreenshotView, type CardSection } from '@/components/ColorSections';
 import { Legend, MatchRow } from '@/components/Matches';
+import { SwatchSheet } from '@/components/SwatchSheet';
 import { SetChooser, inSet, useMatchSets } from '@/components/SetChooser';
 import { ErrorNote, Loading, PageHead, useAsync, useToast } from '@/components/ui';
 
@@ -30,16 +31,18 @@ export default function PalettePage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();
-  const { data, error, loading, setData } = useAsync(() => load(id), [id]);
+  const { data, error, loading, setData, reload } = useAsync(() => load(id), [id]);
   const [copying, setCopying] = useState(false);
   const [medium, setMedium] = useState<string | null>(null);
   // "set": the palette in the sets chosen above (one marker per set). "closest": twins and dupes from everything.
   const [view, setView] = useState<'set' | 'closest'>('set');
   const [openDupes, setOpenDupes] = useState<Set<string>>(new Set());
   const [card, setCard] = useState(false);
+  const [swatch, setSwatch] = useState<StashEntry | null>(null);
 
   const index = useMemo(() => indexEntries(data?.entries ?? []), [data]);
   const sets = useMatchSets(data?.entries);
+  const allTags = useMemo(() => [...new Set((data?.entries ?? []).flatMap((e) => e.tags))].sort(), [data]);
   const media = useMemo(() => MEDIA.filter(([m]) => index.some((x) => x.e.medium === m)), [index]);
 
   if (loading && !data) return <main className="wrap"><Loading what="this palette" /></main>;
@@ -176,13 +179,13 @@ export default function PalettePage() {
                       {perSet.map(({ set, m }) => (
                         <div key={set} className="flex min-w-0 items-center gap-2">
                           {m ? (
-                            <>
+                            <button type="button" className="flex min-w-0 items-center gap-2 text-left" onClick={() => setSwatch(m.e)}>
                               <span className="inline-block h-6 w-6 shrink-0 rounded-full" style={{ background: m.e.hex ?? undefined, border: '2px solid var(--ink)' }} />
                               <span className="min-w-0 leading-tight">
                                 <b className="block truncate font-[family-name:var(--font-display)] text-[1.35rem] leading-none">{m.e.code || m.e.name}</b>
                                 <span className="sub block truncate text-xs">{m.e.name}{m.de >= 5 ? ` · ${level(m.de)[2]}` : ''}</span>
                               </span>
-                            </>
+                            </button>
                           ) : <span className="sub text-xs">—</span>}
                           {stacked && <span className="sub ml-auto min-w-0 max-w-[48%] truncate text-right text-[10px]" title={set}>{set}</span>}
                         </div>
@@ -196,7 +199,7 @@ export default function PalettePage() {
                       <div className="grid gap-1.5">
                         <span className="sub text-xs font-semibold">Closest to this color, from all my supplies:</span>
                         <ul className="m-0 grid list-none gap-2 p-0">
-                          {(src ? [{ e: src.e, de: de00(lab(c.hex), src.lab) }, ...closest(c.hex, src.e.key).slice(0, 3)] : closest(c.hex)).map((m) => <MatchRow key={m.e.key} target={c.hex} e={m.e} de={m.de} />)}
+                          {(src ? [{ e: src.e, de: de00(lab(c.hex), src.lab) }, ...closest(c.hex, src.e.key).slice(0, 3)] : closest(c.hex)).map((m) => <MatchRow key={m.e.key} target={c.hex} e={m.e} de={m.de} onOpen={setSwatch} />)}
                         </ul>
                       </div>
                     )}
@@ -225,7 +228,7 @@ export default function PalettePage() {
                       </div>
                       {best.length ? (
                         <ul className="m-0 grid list-none gap-2 p-0">
-                          {best.map((m) => <MatchRow key={m.e.key} target={c.hex} e={m.e} de={m.de} />)}
+                          {best.map((m) => <MatchRow key={m.e.key} target={c.hex} e={m.e} de={m.de} onOpen={setSwatch} />)}
                         </ul>
                       ) : <p className="sub">No supplies to match yet.</p>}
                       {best[0] && best[0].de >= 8 && <p className="note text-sm">Nothing close in your stash: wishlist material ✨</p>}
@@ -237,6 +240,7 @@ export default function PalettePage() {
             </>
           )}
         </section>
+        {swatch && <SwatchSheet key={swatch.key} entry={swatch} index={index} allTags={allTags} onClose={() => setSwatch(null)} onOpen={setSwatch} onSaved={() => { setSwatch(null); reload(); }} />}
         {card && <ScreenshotView title={p.name} eyebrow="Palette swatch card" sections={cardSections} onClose={() => setCard(false)} />}
         {data.mine && <button className="btn small ghost justify-self-start" onClick={deletePalette}><Trash2 size={16} /> Delete palette</button>}
       </main>
