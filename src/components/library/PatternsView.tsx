@@ -17,13 +17,13 @@ import {
   FROM, FROM_TXT, LAYOUTS, PTAGS, SIMPLE, clampCrop, copyPattern, loadFriendPatterns, cropCanvas, deletePattern, dims, forgetPicture, loadPatterns, matchAll, photoColors, photoUrl,
   restorePattern, savePattern, setPatternColors, squareBlob, wholeCrop, type Crop, type Found, type PFrom, type PSpec, type Pattern, type Pick,
 } from '@/lib/library/patterns';
-import { closeness, dE, labOf, loadMarkers, missingOf, plain, swapToSet, tableMissing, useColoringWith, type LColor, type Markers, type MSet } from '@/lib/library/markers';
+import { closeness, dE, labOf, loadMarkers, missingOf, plain, swapToSet, tableMissing, useColoringWith, type LColor, type Marker, type Markers, type MSet } from '@/lib/library/markers';
 import type { Lab } from '@/lib/color';
 import type { FromFriend } from '@/lib/sharing';
 import { FromTag, MineOrShared, ShareSwitch } from '@/components/Share';
 import { BySet, CardSvg, ColBtn, LibModal, ModeChips, NeedsUpdate, SetBadge, SetBar, Spots, SrcChips, addCard, colId, poolOf, useCardStyle, useToastBar, type Toast } from './common';
 
-type Maker = { kind: 'pic'; p: Pattern | null } | { kind: 'make'; p: Pattern | null; spec?: PSpec; name?: string; src?: string; was?: Record<string, string> };
+type Maker = { kind: 'pic'; p: Pattern | null } | { kind: 'make'; p: Pattern | null; spec?: PSpec; name?: string; src?: string; was?: Record<string, string>; pal?: string };
 const shortLink = (u: string) => { const s = u.replace(/^https?:\/\/(www\.)?/, ''); return s.length > 28 ? s.slice(0, 28) + '…' : s; };
 const motifName = (k: string) => SIMPLE.find((x) => x[0] === k)?.[1] ?? SH.labels?.[k] ?? k;
 
@@ -51,7 +51,7 @@ export function PatternsView() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (q.has('picture')) setMaker({ kind: 'pic', p: null });
-    else if (q.has('make')) setMaker({ kind: 'make', p: null });
+    else if (q.has('make')) setMaker({ kind: 'make', p: null, pal: q.get('palette') || undefined });
     if (q.size) history.replaceState(null, '', window.location.pathname);
   }, []);
 
@@ -221,7 +221,14 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
   const wrapRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; cx: number; cy: number; k: number } | null>(null);
   const [dragging, setDragging] = useState(false);
-  const pool = set?.list ?? m.pool;
+  // match the picture's colors to my markers, or to one of my saved palettes
+  const [matchPal, setMatchPal] = useState('');
+  const pool: Marker[] = useMemo(() => {
+    if (!matchPal) return set?.list ?? m.pool;
+    return poolOf(m, 'p:' + matchPal).map((c, i) => ('lab' in c ? (c as Marker) : { ...c, key: c.key ?? `pal:${i}:${c.hex}`, lab: labOf(c), line: null, brand: '' }));
+  }, [matchPal, set, m]);
+  const palName = matchPal ? m.palettes.find((x) => x.id === matchPal)?.name ?? 'the palette' : '';
+  const match = (fl: Found[], snap: boolean) => matchAll(fl, snap, pool).map((c) => (c && c.key?.startsWith('pal:') ? { ...c, key: null } : c));
   // colors typed in by code, like on palettes (kept after the ones found in the picture)
   const [typed, setTyped] = useState<LColor[]>([]);
   const [typing, setTyping] = useState(false);
@@ -254,7 +261,7 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
       skip.current = true; // keep the saved colors until something changes
       const fl = p.found.map((f) => ({ ...f, lab: labOf(f) }));
       setFound(fl);
-      setPicks(p.colors.length >= fl.length ? p.colors.slice(0, fl.length).map((c, i) => ({ ...c, exact: !c.key, d: dE(fl[i].lab, labOf(c)) })) : matchAll(fl, true, pool));
+      setPicks(p.colors.length >= fl.length ? p.colors.slice(0, fl.length).map((c, i) => ({ ...c, exact: !c.key, d: dE(fl[i].lab, labOf(c)) })) : match(fl, true));
       if (p.colors.length > fl.length) setTyped(p.colors.slice(fl.length));
       setShot(u);
       fetch(u).then((r) => r.blob()).then((b) => open(b, '', true));
@@ -271,11 +278,11 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
       setShot(cv.toDataURL('image/jpeg', 0.85));
       const fl = photoColors(cv, k, opt.white, opt.black);
       setFound(fl);
-      setPicks(matchAll(fl, opt.snap, pool));
+      setPicks(match(fl, opt.snap));
       setOff(new Set());
     }, 150);
     return () => clearTimeout(h);
-  }, [img, crop, k, opt, dragging]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [img, crop, k, opt, dragging, pool]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // paste a picture (Ctrl + V)
   useEffect(() => {
@@ -355,14 +362,25 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
         <input type="range" min={15} max={100} value={pct} onChange={(e) => { if (img && crop) { setNewPhoto(true); setCrop(clampCrop(img, { ...crop, side: (+e.target.value / 100) * minSide })); } }} />
         <span>{pct}%</span></label>
       {!p && <div className="lb-row"><button className="btn small" onClick={() => { setImg(null); setView(null); setFound([]); setPicks([]); setShot(null); }}>Use a different picture</button></div>}
-      <h3>2. The colors in it <span className="sub">each one matched to your closest marker{set ? ` in ${set.short} (you can change the set on the page)` : ''}</span></h3>
+      <h3>2. The colors in it <span className="sub">{matchPal ? `each one matched to the closest color in ${palName}` : `each one matched to your closest marker${set ? ` in ${set.short} (you can change the set on the page)` : ''}`}</span></h3>
+      {m.palettes.length > 0 && (
+        <div className="lb-row">
+          <label className="text-sm">🎨 Match to{' '}
+            <select value={matchPal} onChange={(e) => { setMatchPal(e.target.value); if (e.target.value && !opt.snap) setOpt({ ...opt, snap: true }); }}>
+              <option value="">{set ? `my ${set.short} markers` : `all my ${m.what}`}</option>
+              {m.palettes.map((x) => <option key={x.id} value={x.id}>palette: {x.name} · {x.colors.length}</option>)}
+            </select>
+          </label>
+          {matchPal && <span className="sub text-sm">Each palette color is used once, so a picture with more colors than the palette keeps only its closest ones.</span>}
+        </div>
+      )}
       <div className="tp-chips"><span className="sub">Find up to:</span>
         {[3, 4, 5, 6, 7, 8].map((n) => <button key={n} className="filter" aria-pressed={k === n} onClick={() => setK(n)}>{n}</button>)}
         <span className="sub">colors · found {found.length}</span></div>
       <div className="lb-row" style={{ fontSize: '.85rem' }}>
         <label><input type="checkbox" checked={opt.white} onChange={(e) => setOpt({ ...opt, white: e.target.checked })} /> Leave out the white paper</label>
         <label><input type="checkbox" checked={opt.black} onChange={(e) => setOpt({ ...opt, black: e.target.checked })} /> Leave out black lines</label>
-        <label><input type="checkbox" checked={opt.snap} onChange={(e) => setOpt({ ...opt, snap: e.target.checked })} /> Use my closest markers{set ? <> in <b>{set.short}</b></> : ''} (off = the exact colors from the picture)</label>
+        <label><input type="checkbox" checked={opt.snap} onChange={(e) => setOpt({ ...opt, snap: e.target.checked })} /> {matchPal ? <>Use the closest colors in <b>{palName}</b></> : <>Use my closest markers{set ? <> in <b>{set.short}</b></> : ''}</>} (off = the exact colors from the picture)</label>
       </div>
       <div className="lb-picols">
         {found.length ? found.map((f, i) => {
@@ -441,11 +459,13 @@ function PatternMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete }:
   onClose: () => void; onSaved: (p: Pattern, add: boolean, tall: boolean) => void; onDelete: (p: Pattern) => void;
 }) {
   const p = start.p;
-  const [src, setSrc] = useState(start.src ?? (set ? 's:' + set.id : 'all'));
+  const startPal = start.pal && m.palettes.some((x) => x.id === start.pal) ? start.pal : null;
+  const [src, setSrc] = useState(start.src ?? (startPal ? 'p:' + startPal : set ? 's:' + set.id : 'all'));
   const [spec, setSpec] = useState<PSpec>(() => {
     if (start.spec) return start.spec;
     if (p?.spec) return { ...p.spec, cols: [...p.spec.cols] };
     const pool = poolOf(m, src);
+    if (startPal && pool.length) return { motif: 'dots', layout: 'brick', size: 14, gap: 9, turn: 0, bg: null, cols: pool.slice(0, 3).map(plain) };
     return { motif: 'dots', layout: 'brick', size: 14, gap: 9, turn: 0, bg: null, cols: [pool[Math.floor(pool.length * 0.15)], pool[Math.floor(pool.length * 0.55)]].filter(Boolean).map(plain) };
   });
   const [slot, setSlot] = useState(0);
@@ -456,6 +476,21 @@ function PatternMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete }:
   const [was] = useState<Record<string, string>>(start.was ?? {});
   const [busy, setBusy] = useState(false);
   const up = (x: Partial<PSpec>) => setSpec((s) => ({ ...s, ...x }));
+  // pull in a saved palette: its colors fill the spots, and the colors to pick from become that palette
+  const [pal, setPal] = useState<{ id: string; at: number } | null>(startPal ? { id: startPal, at: 0 } : null);
+  const palCols = (id: string) => poolOf(m, 'p:' + id).filter((c, i, a) => a.findIndex((x) => colId(x) === colId(c)) === i);
+  const n = Math.max(1, spec.cols.length);
+  function pullPalette(id: string, at = 0, count = 3) {
+    const cols = palCols(id);
+    if (!cols.length) return;
+    const take = Math.min(count, cols.length);
+    up({ cols: Array.from({ length: take }, (_, i) => plain(cols[(at + i) % cols.length])) });
+    setSrc('p:' + id);
+    setSlot(0);
+    setPal({ id, at });
+  }
+  const palNow = pal ? m.palettes.find((x) => x.id === pal.id) ?? null : null;
+  const palLen = pal ? palCols(pal.id).length : 0;
 
   const cellish = !SIMPLE.some(([k]) => k === spec.motif) || spec.motif === 'dots';
   const auto = `${spec.cols[0]?.name || spec.cols[0]?.code || 'Plain'} ${motifName(spec.motif).toLowerCase()}`;
@@ -496,6 +531,18 @@ function PatternMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete }:
             <input type="range" min={a} max={b} value={spec[k]} onChange={(e) => up({ [k]: +e.target.value })} /><span>{spec[k]}{k === 'turn' ? '°' : ''}</span></label>
         ))}</div>
         <h3>Colors <span className="sub">tap a spot, then tap a marker below</span></h3>
+        {m.palettes.length > 0 && (
+          <div className="lb-row">
+            <label className="text-sm">🎨 Use one of my palettes{' '}
+              <select value={pal?.id ?? ''} onChange={(e) => { if (e.target.value) pullPalette(e.target.value); else setPal(null); }}>
+                <option value="">Pick a palette…</option>
+                {m.palettes.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.colors.length}</option>)}
+              </select>
+            </label>
+            {pal && palLen > n && <button className="btn small" title="The next colors of this palette" onClick={() => pullPalette(pal.id, (pal.at + n) % palLen, n)}>↻ Next {n} colors</button>}
+            {palNow && <span className="sub text-sm">{palLen > n ? `${palNow.name} has ${palLen} colors. Tap a spot and pick any of them below, or try the next ones.` : `The spots now use ${palNow.name}.`}</span>}
+          </div>
+        )}
         <div className="lb-slots">
           {slotBtn(-1, spec.bg, 'Background')}
           {spec.cols.map((c, i) => slotBtn(i, c, `Color ${i + 1}`))}
