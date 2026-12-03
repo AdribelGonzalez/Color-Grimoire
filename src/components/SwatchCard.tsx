@@ -37,7 +37,7 @@ export function SwatchCard({ colors, onDone }: { colors: CatalogColor[]; onDone:
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<CatalogColor | null>(null);
-  const [target, setTarget] = useState<'chart' | 'paper'>(colors.filter((c) => !c.hex).length > colors.length / 2 ? 'chart' : 'paper');
+  const target = 'chart' as 'chart' | 'paper'; // on-paper colors are hidden for now
   const [busy, setBusy] = useState(false);
   const drag = useRef<{ kind: 'new' | keyof Quad; from?: Pt } | null>(null);
 
@@ -264,17 +264,10 @@ export function SwatchCard({ colors, onDone }: { colors: CatalogColor[]; onDone:
 
           {step === 'review' && (
             <div className="grid gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="sub text-xs font-semibold">Save as:</span>
-                <button type="button" className="filter" aria-pressed={target === 'chart'} onClick={() => setTarget('chart')}>Chart color</button>
-                <button type="button" className="filter" aria-pressed={target === 'paper'} onClick={() => setTarget('paper')}>How it looks on paper</button>
-                <span className="sub text-xs">{target === 'chart' ? 'For sets with no published colors (Arrtx, Gansai Tambi…).' : 'Keeps the brand’s chart color and adds your real swatch next to it.'}</span>
-              </div>
-              <p className="sub text-sm">Left half = your swatch, right half = what’s saved now. Tap a flower to fine-tune it, or untick to leave it out.</p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                 {sampled.map((s) => {
                   const off = excluded.has(s.color.id);
-                  const current = target === 'chart' ? s.color.hex : s.color.paper_hex ?? s.color.hex;
+                  const current = target === 'chart' ? s.color.hex : s.color.hex;
                   return (
                     <div key={s.color.id} className="flex items-center gap-2 rounded-2xl p-1.5" style={{ border: '2px solid var(--ink)', background: 'var(--field)', opacity: off ? 0.45 : 1 }}>
                       <button type="button" onClick={() => setEditing(s.color)} aria-label={`Fine-tune ${s.color.code}`}>
