@@ -41,15 +41,29 @@ export default function BooksPage() {
     reload();
   }
   const mineBy = useMemo(() => new Map((data?.mine ?? []).map((m) => [m.book_id, m])), [data]);
-  const artists = useMemo(() => [...new Set((data?.books ?? []).map((b) => b.artist ?? 'Unknown'))].sort(), [data]);
-  const shown = (data?.books ?? []).filter((b) => {
-    const s = q.trim().toLowerCase();
+  const artistOf = (b: Book) => b.artist ?? 'Unknown';
+  const pubOf = (b: Book): 'prh' | 'self' => (isPRH(b) ? 'prh' : 'self');
+  const formatsOf = (b: Book) => { const m = mineBy.get(b.id); return m ? myFormats(m) : []; };
+  // the books on the shelf I'm looking at (My shelf, Wishlist or All books)
+  const shelf = (data?.books ?? []).filter((b) => {
     const m = mineBy.get(b.id);
-    const shelf = show === 'all' || (show === 'mine' ? m && m.status !== 'wishlist' : m?.status === 'wishlist');
-    const pubOk = !pub || (pub === 'prh' ? isPRH(b) : !isPRH(b));
-    return shelf && pubOk && (!format || (!!m && myFormats(m).includes(format))) && (!artist || (b.artist ?? 'Unknown') === artist) &&
-      (!s || [b.title, b.artist, b.series].some((v) => v?.toLowerCase().includes(s)));
+    return show === 'all' || (show === 'mine' ? !!m && m.status !== 'wishlist' : m?.status === 'wishlist');
   });
+  const fits = (b: Book, skip?: 'pub' | 'format' | 'artist') =>
+    (skip === 'pub' || !pub || pubOf(b) === pub) && (skip === 'format' || !format || formatsOf(b).includes(format)) && (skip === 'artist' || !artist || artistOf(b) === artist);
+  const s = q.trim().toLowerCase();
+  const shown = shelf.filter((b) => fits(b) && (!s || [b.title, b.artist, b.series].some((v) => v?.toLowerCase().includes(s))));
+  // Filter chips: only what's on this shelf and fits the other filters I've picked (the picked one always
+  // stays, so it can be cleared). A row with a single choice on this shelf filters nothing, so it hides.
+  const choices = <T,>(of: (b: Book) => T[], skip: 'pub' | 'format' | 'artist', picked: T | null) => {
+    const all = new Set(shelf.flatMap(of)), here = new Set(shelf.filter((b) => fits(b, skip)).flatMap(of));
+    if (picked != null) here.add(picked);
+    return { here, row: all.size > 1 || picked != null };
+  };
+  const pubs = choices((b) => [pubOf(b)], 'pub', pub);
+  const formats = choices(formatsOf, 'format', format);
+  const artistChoice = choices((b) => [artistOf(b)], 'artist', artist);
+  const artists = [...artistChoice.here].sort((a, b) => a.localeCompare(b));
   return (
     <>
       <PageHead eyebrow="Library" title="Coloring books" lede="Your books with their pages, ready to plan and print. Titles and covers are shared; your Drive links and pages stay private.">
@@ -77,19 +91,25 @@ export default function BooksPage() {
               </label>
               <span className="ml-auto"><ViewToggle value={view} onChange={setView} /></span>
             </div>
-            <div className="scroll-x">
-              <button className="filter" aria-pressed={!pub} onClick={() => setPub(null)}>All publishers</button>
-              <button className="filter" aria-pressed={pub === 'prh'} onClick={() => setPub(pub === 'prh' ? null : 'prh')}>Penguin Random House</button>
-              <button className="filter" aria-pressed={pub === 'self'} onClick={() => setPub(pub === 'self' ? null : 'self')}>Self-published & others</button>
-            </div>
-            <div className="scroll-x">
-              <button className="filter" aria-pressed={!format} onClick={() => setFormat(null)}>All formats</button>
-              {FORMATS.map(([f]) => <button key={f} className="filter" aria-pressed={format === f} onClick={() => setFormat(format === f ? null : f)}><FormatBadge format={f} /></button>)}
-            </div>
-            <div className="scroll-x">
-              <button className="filter" aria-pressed={!artist} onClick={() => setArtist(null)}>All artists</button>
-              {artists.map((a) => <button key={a} className="filter" aria-pressed={artist === a} onClick={() => setArtist(artist === a ? null : a)}>{a}</button>)}
-            </div>
+            {pubs.row && (
+              <div className="scroll-x">
+                <button className="filter" aria-pressed={!pub} onClick={() => setPub(null)}>All publishers</button>
+                {pubs.here.has('prh') && <button className="filter" aria-pressed={pub === 'prh'} onClick={() => setPub(pub === 'prh' ? null : 'prh')}>Penguin Random House</button>}
+                {pubs.here.has('self') && <button className="filter" aria-pressed={pub === 'self'} onClick={() => setPub(pub === 'self' ? null : 'self')}>Self-published & others</button>}
+              </div>
+            )}
+            {formats.row && (
+              <div className="scroll-x">
+                <button className="filter" aria-pressed={!format} onClick={() => setFormat(null)}>All formats</button>
+                {FORMATS.filter(([f]) => formats.here.has(f)).map(([f]) => <button key={f} className="filter" aria-pressed={format === f} onClick={() => setFormat(format === f ? null : f)}><FormatBadge format={f} /></button>)}
+              </div>
+            )}
+            {artistChoice.row && (
+              <div className="scroll-x">
+                <button className="filter" aria-pressed={!artist} onClick={() => setArtist(null)}>All artists</button>
+                {artists.map((a) => <button key={a} className="filter" aria-pressed={artist === a} onClick={() => setArtist(artist === a ? null : a)}>{a}</button>)}
+              </div>
+            )}
             {shown.length === 0 && <p className="empty">No books here yet.</p>}
             {view === 'grid' ? (
               <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4 lg:grid-cols-6">

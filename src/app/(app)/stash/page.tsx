@@ -12,6 +12,9 @@ import { AddSupplySheet } from '@/components/AddSupplySheet';
 import { MediumIcon } from '@/components/MediumIcon';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
 
+const lineOf = (e: StashEntry) => `${e.brand} ${e.line}`.trim();
+type Facet = 'fam' | 'medium' | 'line' | 'tag' | 'needs';
+
 export default function StashPage() {
   const { data, error, loading, reload } = useAsync(loadStash);
   const [q, setQ] = useState('');
@@ -34,25 +37,40 @@ export default function StashPage() {
   const entries = useMemo(() => (data?.entries ?? []).slice().sort(sortEntries), [data]);
   const index = useMemo(() => indexEntries(entries), [entries]);
   const allTags = useMemo(() => [...new Set(entries.flatMap((e) => e.tags))].sort(), [entries]);
-  const lines = useMemo(() => [...new Set(entries.map((e) => `${e.brand} ${e.line}`.trim()))].sort(), [entries]);
-  const media = useMemo(() => MEDIA.filter(([m]) => entries.some((e) => e.medium === m)), [entries]);
 
-  const shown = useMemo(() => {
+  // Each filter row only offers what's in my stash and fits the other filters I've picked (pick Acrylic
+  // marker and only acrylic sets, colors and tags are left). The picked chip always stays so it can be cleared.
+  const { shown, fams, media, mediaRow, lines, linesRow, tags, needCount } = useMemo(() => {
+    const fits = (e: StashEntry, skip?: Facet) =>
+      (skip === 'fam' || !fam || e.family === fam) &&
+      (skip === 'medium' || !medium || e.medium === medium) &&
+      (skip === 'line' || !lineKey || lineOf(e) === lineKey) &&
+      (skip === 'tag' || !tag || e.tags.includes(tag)) &&
+      (skip === 'needs' || !needs || !isHex(e.hex));
+    const here = <T,>(skip: Facet, of: (e: StashEntry) => T[], picked: T | null) => {
+      const s = new Set(entries.filter((e) => fits(e, skip)).flatMap(of));
+      if (picked != null) s.add(picked);
+      return s;
+    };
     const s = q.trim().toLowerCase();
-    return entries.filter(
-      (e) =>
-        (!fam || e.family === fam) &&
-        (!medium || e.medium === medium) &&
-        (!lineKey || `${e.brand} ${e.line}`.trim() === lineKey) &&
-        (!tag || e.tags.includes(tag)) &&
-        (!needs || !isHex(e.hex)) &&
-        (!s || [e.code, e.altCode, e.name, e.brand, e.line, e.hex, ...e.tags].some((v) => v?.toLowerCase().includes(s))),
-    );
+    const famsHere = here('fam', (e) => (e.family ? [e.family] : []), fam);
+    const mediaHere = here('medium', (e) => [e.medium], medium);
+    const linesHere = here('line', (e) => [lineOf(e)], lineKey);
+    return {
+      shown: entries.filter((e) => fits(e) && (!s || [e.code, e.altCode, e.name, e.brand, e.line, e.hex, ...e.tags].some((v) => v?.toLowerCase().includes(s)))),
+      fams: FAMILIES.filter(([f]) => famsHere.has(f)),
+      media: MEDIA.filter(([m]) => mediaHere.has(m)),
+      mediaRow: new Set(entries.map((e) => e.medium)).size > 1 || !!medium,
+      lines: [...linesHere].sort(),
+      linesRow: new Set(entries.map(lineOf)).size > 1 || !!lineKey,
+      tags: [...here('tag', (e) => e.tags, tag)].sort(),
+      needCount: entries.filter((e) => fits(e, 'needs') && !isHex(e.hex)).length,
+    };
   }, [entries, q, fam, medium, lineKey, tag, needs]);
 
   const grouped = useMemo(() => {
     const g = new Map<string, StashEntry[]>();
-    const keyOf = (e: StashEntry) => (view.group === 'set' ? `${e.brand} ${e.line}`.trim() || 'Other' : isHex(e.hex) ? e.family ?? 'unsorted' : 'needs');
+    const keyOf = (e: StashEntry) => (view.group === 'set' ? lineOf(e) || 'Other' : isHex(e.hex) ? e.family ?? 'unsorted' : 'needs');
     for (const e of shown) {
       const k = keyOf(e);
       if (!g.has(k)) g.set(k, []);
@@ -64,7 +82,6 @@ export default function StashPage() {
   }, [shown, view.group]);
 
   const targetHex = normalizeHex(target);
-  const needCount = entries.filter((e) => !isHex(e.hex)).length;
 
   return (
     <>
@@ -119,17 +136,17 @@ export default function StashPage() {
               </label>
               <div className="scroll-x">
                 <button className="filter" aria-pressed={!fam} onClick={() => setFam(null)}>All colors</button>
-                {FAMILIES.filter(([f]) => entries.some((e) => e.family === f)).map(([f, l]) => (
+                {fams.map(([f, l]) => (
                   <button key={f} className="filter" aria-pressed={fam === f} onClick={() => setFam(fam === f ? null : f)}>{l}</button>
                 ))}
               </div>
-              {media.length > 1 && (
+              {mediaRow && (
                 <div className="scroll-x">
                   <button className="filter" aria-pressed={!medium} onClick={() => setMedium(null)}>All media</button>
                   {media.map(([m, l]) => <button key={m} className="filter inline-flex items-center gap-1" aria-pressed={medium === m} onClick={() => setMedium(medium === m ? null : m)}><MediumIcon medium={m} size={16} title={false} />{l}</button>)}
                 </div>
               )}
-              {lines.length > 1 && (
+              {linesRow && (
                 <div className="scroll-x">
                   <button className="filter" aria-pressed={!lineKey} onClick={() => setLineKey(null)}>All sets</button>
                   {lines.map((l) => <button key={l} className="filter" aria-pressed={lineKey === l} onClick={() => setLineKey(lineKey === l ? null : l)}>{l}</button>)}
@@ -143,10 +160,10 @@ export default function StashPage() {
                 <button className="filter" aria-pressed={view.group === 'family'} onClick={() => setViewOpt({ group: 'family' })}>Color</button>
                 <button className="filter" aria-pressed={view.group === 'set'} onClick={() => setViewOpt({ group: 'set' })}>Set</button>
               </div>
-              {(allTags.length > 0 || needCount > 0) && (
+              {(tags.length > 0 || needCount > 0 || needs) && (
                 <div className="scroll-x">
-                  {needCount > 0 && <button className="filter" aria-pressed={needs} onClick={() => setNeeds(!needs)}>Needs a swatch ({needCount})</button>}
-                  {allTags.map((t) => <button key={t} className="filter" aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}>#{t}</button>)}
+                  {(needCount > 0 || needs) && <button className="filter" aria-pressed={needs} onClick={() => setNeeds(!needs)}>Needs a swatch ({needCount})</button>}
+                  {tags.map((t) => <button key={t} className="filter" aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}>#{t}</button>)}
                 </div>
               )}
             </div>

@@ -21,6 +21,8 @@ import { Legend, MatchesByMedium } from '@/components/Matches';
 import { SwatchSheet } from '@/components/SwatchSheet';
 import { Lightbox } from '@/components/Lightbox';
 import { Thumb } from '@/components/Thumb';
+import { inSet, type MSet } from '@/lib/library/markers';
+import { inkOn, type Preset } from '@/lib/paper';
 
 /** owned: "brand|CODE" of every marker I have (a code is the same marker in any set of its brand) */
 interface Stash { entries: StashEntry[]; index: Indexed[]; lines: Map<string, Line>; tags: string[]; owned: Set<string> }
@@ -57,9 +59,13 @@ function hit(tok: string, codes: (string | null | undefined)[], words: (string |
 const isUrl = (s: string | null | undefined) => !!s && /^https?:\/\//i.test(s.trim());
 const SWATCHES = 24;
 
-export function SessionFind({ src, insp, has, onAdd, onCard }: {
+export function SessionFind({ src, insp, using, paper, has, onAdd, onCard }: {
   src: Sources;
   insp: Inspiration[];
+  /** the sets I'm coloring with, as one (null: everything I own): suggestions only come from them */
+  using: MSet | null;
+  /** the paper I'm coloring on: colors are drawn as they look on it (matching uses the real colors) */
+  paper: Preset | null;
   has: (t: SKind, id: string) => boolean;
   onAdd: (t: SKind, id: string) => void;
   /** show a palette, blend or pattern card big */
@@ -87,6 +93,9 @@ export function SessionFind({ src, insp, has, onAdd, onCard }: {
   const hex = hexOf(query);
   const toks = useMemo(() => (hex ? [] : query.toLowerCase().split(/[\s,]+/).filter(Boolean)), [query, hex]);
   const showing = open && !!query;
+  const index = useMemo(() => (!stash ? [] : using ? stash.index.filter((x) => using.keys.has(x.e.key)) : stash.index), [stash, using]);
+  const show = useCallback((h: string) => (paper ? inkOn(h, paper) : h), [paper]);
+  const uses = useCallback((e: StashEntry) => !using || inSet({ key: e.key, code: e.code, hex: e.hex ?? '', name: e.name }, using), [using]);
 
   // tapping anywhere else folds the results away (not while a card, photo or swatch is open over them)
   useEffect(() => {
@@ -110,7 +119,8 @@ export function SessionFind({ src, insp, has, onAdd, onCard }: {
     if (!stash || !toks.length) return [];
     const seen = new Set<string>();
     const out: { e: StashEntry; score: number }[] = [];
-    for (const e of stash.entries) {
+    const order = using ? [...stash.entries.filter(uses), ...stash.entries.filter((e) => !uses(e))] : stash.entries;
+    for (const e of order) {
       if (!toks.every((t) => hit(t, [e.code, e.altCode], [e.name, e.brand, e.line, ...e.tags]))) continue;
       const k = `${e.brand}|${normCode(e.code)}|${e.hex}`; // the same marker in two sets of one brand shows once
       if (seen.has(k)) continue;
@@ -120,7 +130,15 @@ export function SessionFind({ src, insp, has, onAdd, onCard }: {
       out.push({ e, score });
     }
     return out.sort((a, b) => a.score - b.score).map((x) => x.e);
-  }, [stash, toks]);
+  }, [stash, toks, using, uses]);
+  // with sets picked: the matches in them, and the rest of my stash goes with "not in what I'm using"
+  const inUse = useMemo(() => swatches.filter(uses), [swatches, uses]);
+  const outside = useMemo(() => {
+    if (!using) return [] as Other[];
+    const seen = new Set(inUse.map((e) => `${low(e.brand)}|${normCode(e.code)}`));
+    return swatches.filter((e) => !uses(e) && isHex(e.hex) && !seen.has(`${low(e.brand)}|${normCode(e.code)}`))
+      .map((e) => ({ id: e.key, code: e.code || e.name, alt: e.altCode, name: e.code ? e.name : '', hex: e.hex!.toLowerCase(), brand: e.brand, line: e.line }));
+  }, [swatches, inUse, uses, using]);
 
   // any brand's colors with that code or name (asked of the catalog a moment after typing stops)
   useEffect(() => {
@@ -150,7 +168,7 @@ export function SessionFind({ src, insp, has, onAdd, onCard }: {
     }, 280);
     return () => { live = false; clearTimeout(timer); };
   }, [stash, toks, query]);
-  const othersNow = others.q === query ? others.list : [];
+  const othersNow = useMemo(() => [...outside, ...(others.q === query ? others.list : [])].slice(0, 16), [outside, others, query]);
   const othersBusy = !!stash && toks.length > 0 && others.q !== query;
 
   // tutorials and inspiration photos
@@ -171,7 +189,7 @@ export function SessionFind({ src, insp, has, onAdd, onCard }: {
     return out.slice(0, 20);
   }, [src, toks]);
 
-  const nothing = !hex && stash && !othersBusy && !swatches.length && !othersNow.length && !photos.length && !lib.length;
+  const nothing = !hex && stash && !othersBusy && !inUse.length && !othersNow.length && !photos.length && !lib.length;
   const pickHex = hex ?? '#cdbcff';
 
   return (
@@ -208,37 +226,43 @@ export function SessionFind({ src, insp, has, onAdd, onCard }: {
         <div className="ss-found" role="region" aria-label="What I found">
           {stashErr && <p className="sub">Couldn&apos;t open your stash: {stashErr}</p>}
           {!stash && !stashErr && <p className="sub">Opening your stash…</p>}
+          {(using || paper) && (
+            <p className="sub ss-fnote">
+              {using ? <>Suggesting from <b>{using.short}</b>. </> : null}
+              {paper ? <>Colors shown on <b>{paper.name}</b>.</> : null}
+            </p>
+          )}
 
           {hex && stash && (
             <section className="ss-fsec">
-              <div className="flex flex-wrap items-center gap-3"><Flower hex={hex} size={56} face /><span className="chip"><b>LOOKING FOR</b>{hex}</span></div>
-              <MatchesByMedium index={stash.index} hex={hex} onOpen={setSwatch} />
+              <div className="flex flex-wrap items-center gap-3"><Flower hex={show(hex)} size={56} face /><span className="chip"><b>LOOKING FOR</b>{hex}</span></div>
+              <MatchesByMedium index={index} hex={hex} onOpen={setSwatch} show={show} />
               <Legend />
             </section>
           )}
 
-          {swatches.length > 0 && (
+          {inUse.length > 0 && (
             <section className="ss-fsec">
-              <h3>In your stash <small className="sub">{swatches.length}</small></h3>
+              <h3>{using ? 'In what you’re coloring with' : 'In your stash'} <small className="sub">{inUse.length}</small></h3>
               <div className="swatch-grid">
-                {swatches.slice(0, SWATCHES).map((e) => (
+                {inUse.slice(0, SWATCHES).map((e) => (
                   <button key={e.key} type="button" className="swatch-btn" onClick={() => setSwatch(e)} title={`${e.label}${e.name ? ' · ' + e.name : ''}`}>
-                    <Flower hex={e.hex} size={42} stroke={2.5} tilt={e.key} />
+                    <Flower hex={e.hex && show(e.hex)} size={42} stroke={2.5} tilt={e.key} />
                     <b>{e.code || '—'}</b>
                     <small>{e.name || e.line}</small>
                   </button>
                 ))}
               </div>
-              <p className="sub text-xs">{swatches.length > SWATCHES ? `Showing ${SWATCHES}. Type more of the code to narrow it down. ` : ''}Tap one to see its twins in your other sets.</p>
+              <p className="sub text-xs">{inUse.length > SWATCHES ? `Showing ${SWATCHES}. Type more of the code to narrow it down. ` : ''}Tap one to see its twins in your other sets.</p>
             </section>
           )}
 
           {othersNow.length > 0 && stash && (
             <section className="ss-fsec">
-              <h3>Not in your stash</h3>
-              <p className="sub -mt-1 text-xs">Other sets and brands, with your closest match. Tap one for more.</p>
+              <h3>{using ? 'Not in what you’re coloring with' : 'Not in your stash'}</h3>
+              <p className="sub -mt-1 text-xs">{using ? 'Your other sets and other brands, each with your closest in what you’re coloring with.' : 'Other sets and brands, with your closest match.'} Tap one for more.</p>
               <ul className="ss-others">
-                {othersNow.map((o) => <OtherRow key={o.id} o={o} index={stash.index} onOpen={setSwatch} />)}
+                {othersNow.map((o) => <OtherRow key={o.id} o={o} index={index} onOpen={setSwatch} show={show} />)}
               </ul>
               <Legend />
             </section>
@@ -276,7 +300,7 @@ export function SessionFind({ src, insp, has, onAdd, onCard }: {
             </section>
           )}
 
-          {othersBusy && !hex && !swatches.length && !photos.length && !lib.length && <p className="sub">Looking…</p>}
+          {othersBusy && !hex && !inUse.length && !outside.length && !photos.length && !lib.length && <p className="sub">Looking…</p>}
           {nothing && <p className="sub">Nothing matches “{query}”. Try a hex like #c8a48f, a marker code like R20, or a word from a tutorial&apos;s note.</p>}
         </div>
       )}
@@ -309,14 +333,14 @@ export function SessionFind({ src, insp, has, onAdd, onCard }: {
 }
 
 /** Another brand's color, with my closest match; tap for the closest in each kind of supply. */
-function OtherRow({ o, index, onOpen }: { o: Other; index: Indexed[]; onOpen: (e: StashEntry) => void }) {
+function OtherRow({ o, index, onOpen, show }: { o: Other; index: Indexed[]; onOpen: (e: StashEntry) => void; show: (hex: string) => string }) {
   const [more, setMore] = useState(false);
   const best = useMemo(() => nearest(index, o.hex, 1)[0], [index, o.hex]);
   const lv = best ? level(best.de) : null;
   return (
     <li className="ss-other">
       <button type="button" className="ss-otherrow" aria-expanded={more} onClick={() => setMore(!more)}>
-        <Flower hex={o.hex} size={44} />
+        <Flower hex={show(o.hex)} size={44} />
         <span className="min-w-0">
           <b>{o.code}</b>{o.alt && <small className="sub"> old {o.alt}</small>}
           <small className="sub block">{[o.name, `${o.brand} ${o.line}`.trim()].filter(Boolean).join(' · ')}</small>
@@ -327,7 +351,7 @@ function OtherRow({ o, index, onOpen }: { o: Other; index: Indexed[]; onOpen: (e
           )}
         </span>
       </button>
-      {more && <div className="mt-2"><MatchesByMedium index={index} hex={o.hex} onOpen={onOpen} /></div>}
+      {more && <div className="mt-2"><MatchesByMedium index={index} hex={o.hex} onOpen={onOpen} show={show} /></div>}
     </li>
   );
 }

@@ -16,10 +16,10 @@ const TABS: { href: string; label: string; icon: typeof Home; match?: (p: string
   { href: '/palettes', label: 'Palettes', icon: Palette },
   { href: '/planner', label: 'Planner', icon: MapPin, match: (p: string) => p.startsWith('/planner') || p.startsWith('/finished') },
   { href: '/books', label: 'Books', icon: BookOpen },
-  { href: '/templates', label: 'Templates', icon: Printer, wideOnly: true },
   { href: '/patterns', label: 'Patterns', icon: Shapes },
   { href: '/blends', label: 'Blends', icon: Blend, wideOnly: true },
   { href: '/sessions', label: 'Sessions', icon: Paintbrush, wideOnly: true },
+  { href: '/templates', label: 'Templates', icon: Printer, wideOnly: true },
   { href: '/more', label: 'More', icon: Menu, match: (p: string, wide: boolean) => p.startsWith('/more') || p.startsWith('/paper') || p.startsWith('/tags') || (!wide && LIB(p)) },
 ];
 

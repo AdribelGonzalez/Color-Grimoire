@@ -6,10 +6,13 @@ import SHAPES from './shapes.json';
 export type Mode = 'bw' | 'fill' | 'both';
 export type FontKey = 'Gaegu' | 'Fredoka' | 'Mali';
 export type PaperKey = 'letter' | '9x12';
-/** A color on a card: its marker code, hex and name; key = which stash color it is ('c:…' or 's:…'), when known. */
-export interface TColor { code: string; hex: string; name: string; key?: string | null }
-/** What every drawing needs: print mode, code font, and which shape goes on swatch i. */
-export interface Ctx { mode: Mode; font: FontKey; assign: string[] }
+/** A color on a card: its marker code, hex and name; key = which stash color it is ('c:…' or 's:…'), when known.
+ *  match: set when the color stands in for a planned color the chosen set doesn't have: how close it is. */
+export interface TColor { code: string; hex: string; name: string; key?: string | null; match?: Match }
+export type Match = 'twin' | 'close' | 'far';
+/** What every drawing needs: print mode, code font, and which shape goes on swatch i. On screen (coloring
+ *  sessions) also: `badges` (a dot on each stand-in color, see Match) and `paper` (colors as they look on it). */
+export interface Ctx { mode: Mode; font: FontKey; assign: string[]; badges?: boolean; paper?: { paper: string; desat: number } | null }
 interface Font { fam: string; w: number }
 
 interface ShapeLib {
@@ -122,9 +125,14 @@ export function shapePaths(sh: string, fill: string, sw = STROKE, ink = '#000'):
   return `<path d="${SH.paths[sh]}" fill="${fill}"${SH.evenodd?.includes(sh) ? ' fill-rule="evenodd"' : ''} stroke="${ink}" stroke-width="${(+sw).toFixed(3)}" stroke-linejoin="round" stroke-linecap="round"/>` +
     shine + (SH.extra?.[sh] ? `<path d="${SH.extra[sh]}" fill="${ink}"/>` : '');
 }
+/** The dot colors match the Twin / Close / Stand-in pills. */
+export const MATCH_FILL: Record<Match, string> = { twin: '#bdf2ee', close: '#ffeab3', far: '#ffd1de' };
 export function swatch(cx: number, cy: number, size: number, color: TColor | null | undefined, idx: number, ctx: Ctx, mode: Mode = ctx.mode) {
   const sh = ctx.assign[idx % ctx.assign.length] ?? 'flower', k = size / 24, filled = !!color && mode !== 'bw';
-  return `<g transform="translate(${n2(cx - 12 * k)},${n2(cy - 12 * k)}) scale(${k.toFixed(4)})">${shapePaths(sh, filled ? color!.hex : 'none')}</g>`;
+  const dot = ctx.badges && color?.match
+    ? `<circle cx="${n2(cx + 9.5 * k)}" cy="${n2(cy - 9.5 * k)}" r="${n2(Math.max(2.6, 3.6 * k))}" fill="${MATCH_FILL[color.match]}" stroke="#000" stroke-width="${n2(Math.max(0.6, 0.8 * k))}"><title>${color.match === 'twin' ? 'Twin' : color.match === 'close' ? 'Close' : 'Stand-in'}</title></circle>`
+    : '';
+  return `<g transform="translate(${n2(cx - 12 * k)},${n2(cy - 12 * k)}) scale(${k.toFixed(4)})">${shapePaths(sh, filled ? color!.hex : 'none')}</g>${dot}`;
 }
 /** A filled swatch with its code under it, for the "which shape goes where" preview. */
 export const assignTile = (c: TColor, i: number, ctx: Ctx) =>

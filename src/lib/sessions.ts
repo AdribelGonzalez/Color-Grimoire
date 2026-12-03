@@ -12,7 +12,13 @@ export interface SItem { t: SKind; id: string }
 export interface SPrefs {
   /** how the cards show: filled + codes (default), black & white + codes, or filled */
   mode?: Mode;
-  /** the marker set I'm coloring with (a set id), or none = the colors as they were planned */
+  /** the sets I'm coloring with (set ids; markers, acrylics, pens… together), or none = the colors as they were
+   *  planned. Cards switch every color those sets don't have to my closest one in them, and the look-up bar
+   *  only suggests from them. */
+  sets?: string[];
+  /** the paper I'm coloring on (a Paper lab preset or paper id), or none = colors as on the chart */
+  paper?: string | null;
+  /** before sessions took several sets: the one set */
   set?: string | null;
 }
 export interface ColoringSession {
@@ -47,7 +53,11 @@ function clean(r: Partial<ColoringSession> & { id: string }): ColoringSession {
     name: String(r.name ?? '').trim() || 'Coloring session',
     project_id: r.project_id ?? null,
     items,
-    prefs: { mode: p.mode === 'bw' || p.mode === 'fill' ? p.mode : 'both', set: typeof p.set === 'string' && p.set ? p.set : null },
+    prefs: {
+      mode: p.mode === 'bw' || p.mode === 'fill' ? p.mode : 'both',
+      sets: Array.isArray(p.sets) ? [...new Set(p.sets.filter((x): x is string => typeof x === 'string' && !!x))] : typeof p.set === 'string' && p.set ? [p.set] : [],
+      paper: typeof p.paper === 'string' && p.paper ? p.paper : null,
+    },
     notes: r.notes ?? null,
     opened_at: r.opened_at ?? null,
     created_at: r.created_at ?? new Date().toISOString(),

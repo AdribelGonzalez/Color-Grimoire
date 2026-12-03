@@ -5,11 +5,13 @@ import { ownerNames } from '@/lib/sharing';
 import { currentUserId, supabase } from '@/lib/supabase';
 import {
   BLEND_MAX, BLEND_MIN, CARD_SIZES, DEFAULT_SET, FONTS, MODES, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SH, blankPage, blendCard, blendGroups, blendN, blendSpots, pagePalette, paletteCard, patternCard,
-  type BlendGroup, type Ctx, type FontKey, type Mode, type PaperKey, type PatSpec, type TColor,
+  type BlendGroup, type Ctx, type FontKey, type Match, type Mode, type PaperKey, type PatSpec, type TColor,
 } from './draw';
+import { de00, hexToLab, level } from '@/lib/color';
+import { inkOn } from '@/lib/paper';
 import { planArt, type Sources, type TPalette, type TPlan } from './sources';
 import { photoUrl } from '@/lib/library/patterns';
-import { missingOf, setOf, swapToSet, type LColor, type MSet } from '@/lib/library/markers';
+import { combineSets, missingOf, setOf, swapToSet, type LColor, type MSet } from '@/lib/library/markers';
 
 export type Span = [number, number];
 export interface Pos { s: number; c: number; r: number }
@@ -41,8 +43,9 @@ export interface Item {
   tall?: boolean;
   /** pattern card: the color spots left empty, to swatch my own markers in */
   empty?: boolean;
-  /** the set I'm coloring this card with (a set id from "I'm coloring with"): every color the set doesn't
-   *  have becomes my closest marker in it. None = the colors as they were planned. */
+  /** the set I'm coloring this card with (a set id from "I'm coloring with"; a coloring session can give
+   *  several, comma-separated): every color the set doesn't have becomes my closest marker in it. None = the
+   *  colors as they were planned. */
   set?: string;
 }
 export type NewItem = Omit<Item, 'id' | 'pos'>;
@@ -174,11 +177,11 @@ export function drawItem(it: Item, src: Sources | null, ctx: Ctx, onArt: () => v
   const pal = it.pal ? src?.pal.get(it.pal) : undefined;
   switch (it.kind) {
     case 'card':
-      return paletteCard(it.size ?? 8, pal ? { title: pal.name, ...forSet(pal.colors.slice(0, it.size), it, src) } : null, c);
+      return paletteCard(it.size ?? 8, pal ? { title: pal.name, ...forSet(pal.colors.slice(0, it.size), it, src, c) } : null, c);
     case 'blend': {
       const g = groupOf(pal, it.family);
       if (!g) return blendCard(null, it.n ?? 5, c);
-      const { colors, foot } = forSet(blendSpots(g, it.n ?? blendN(g)), it, src);
+      const { colors, foot } = forSet(blendSpots(g, it.n ?? blendN(g)), it, src, c);
       return blendCard({ title: g.title, spots: colors, pal: g.pal, offset: g.offset, foot }, 0, c);
     }
     case 'page': {
@@ -193,17 +196,17 @@ export function drawItem(it: Item, src: Sources | null, ctx: Ctx, onArt: () => v
     case 'myBlend': {
       const b = it.ref ? src?.blends.get(it.ref) : undefined;
       if (!b) return blendCard(null, 5, c);
-      const { colors, foot } = forSet(b.colors, it, src);
+      const { colors, foot } = forSet(b.colors, it, src, c);
       return blendCard({ title: b.name, spots: colors, pal: b.card_label || 'My blend', offset: 0, foot }, 0, c);
     }
     case 'pattern': {
       const p = it.ref ? src?.patterns.get(it.ref) : undefined;
       if (!p) return patternCard({ name: '', spec: null, photo: null, colors: [] }, !!it.tall, c);
-      const { colors, foot } = forSet(p.colors, it, src);
-      // the made pattern's own colors switch too, so Filled prints it in the set's markers
+      const { colors, foot } = forSet(p.colors, it, src, c);
+      // the made pattern's own colors switch too, so Filled prints it in the set's markers (and on screen, on the paper)
       const to = new Map(p.colors.map((x, i) => [x?.hex.toLowerCase() ?? '', colors[i]]));
-      const sw = (x: { hex: string }) => to.get(x.hex.toLowerCase()) ?? x;
-      const spec: PatSpec | null = p.spec && it.set ? { ...p.spec, bg: p.spec.bg && sw(p.spec.bg), cols: p.spec.cols.map(sw) } : p.spec;
+      const sw = <T extends { hex: string }>(x: T): T => (to.get(x.hex.toLowerCase()) as T | undefined) ?? (c.paper ? { ...x, hex: inkOn(x.hex, c.paper) } : x);
+      const spec: PatSpec | null = p.spec && (it.set || c.paper) ? { ...p.spec, bg: p.spec.bg && sw(p.spec.bg), cols: p.spec.cols.map(sw) } : p.spec;
       return patternCard({ name: p.name, spec, photo: photoUrl(p.image_path, onArt), colors: it.empty ? colors.map(() => null) : colors, foot: it.empty ? undefined : foot }, !!it.tall, c);
     }
     case 'blankPage':
@@ -228,6 +231,9 @@ export function drawPage(plan: TPlan, src: Sources, ctx: Ctx, onArt: () => void,
   }
   const all = [...colors, ...page.pins.filter((p) => p.code).map((p) => ({ code: p.code, hex: p.hex, name: '' }))].map(asL);
   const one = want && !missingOf(all, want).length ? want : src.markers ? setOf(all, src.markers.sets) : null;
+  // on screen: a dot on each stand-in color, and everything as it looks on the paper
+  colors = onScreen((plan.colors ?? pp?.colors ?? []).slice(0, 32), colors, ctx) as TColor[];
+  if (ctx.paper) page = { ...page, pins: page.pins.map((p) => ({ ...p, hex: inkOn(p.hex, ctx.paper!) })) };
   const art = planArt(page, onArt);
   return pagePalette({
     title: pp?.name ?? plan.name, label: plan.name, colors,
@@ -238,21 +244,44 @@ export function drawPage(plan: TPlan, src: Sources, ctx: Ctx, onArt: () => void,
 // ------------------------------------------------------------------ the set a card is colored with
 /** Card kinds whose colors can switch to a set. */
 export const takesSet = (k: Kind) => k === 'card' || k === 'blend' || k === 'page' || k === 'myBlend' || k === 'pattern';
-/** The set a card switches to, if I still have it. */
-export const setFor = (it: Pick<Item, 'set'>, src: Sources | null): MSet | null => (it.set && src?.markers?.sets.find((s) => s.id === it.set)) || null;
+/** The set a card switches to, if I still have it (several sets, comma-separated, work as one). */
+export function setFor(it: Pick<Item, 'set'>, src: Sources | null): MSet | null {
+  const sets = src?.markers?.sets;
+  if (!it.set || !sets) return null;
+  const ids = it.set.split(',');
+  return combineSets(sets.filter((s) => ids.includes(s.id)));
+}
 /** A set's name for the card footer: "Ohuhu · Bobbie Goods 48" (the brand once). */
 export const setLabel = (s: MSet) => (s.brand && !s.short.toLowerCase().includes(s.brand.toLowerCase()) ? `${s.brand} · ${s.short}` : s.short);
 /** A card color as the libraries keep one (key null when unknown). */
 export const asL = (c: TColor | LColor | null): LColor | null => c && { key: c.key ?? null, code: c.code, hex: c.hex, name: c.name };
 /** A card's colors with its set: each one the set doesn't have becomes my closest marker in it. Plus the
  *  footer: the one set every color comes from, if there is one (the card's own set first). */
-export function forSet(cols: (TColor | LColor | null)[], it: Pick<Item, 'set'>, src: Sources | null): { colors: (TColor | null)[]; foot?: string } {
+export function forSet(cols: (TColor | LColor | null)[], it: Pick<Item, 'set'>, src: Sources | null, ctx?: Ctx): { colors: (TColor | null)[]; foot?: string } {
   const sets = src?.markers?.sets;
-  if (!sets) return { colors: cols };
+  if (!sets) return { colors: onScreen(cols, cols, ctx) };
   const want = setFor(it, src);
   const out = want ? swapToSet(cols.map(asL), want).cols : cols.map(asL);
   const one = want && !missingOf(out, want).length ? want : setOf(out, sets);
-  return { colors: out, foot: one ? setLabel(one) : undefined };
+  return { colors: onScreen(cols, out, ctx), foot: one ? setLabel(one) : undefined };
+}
+/** How close a stand-in is to the color it replaces, in the three steps of the Twin / Close / Stand-in pills. */
+export function matchOf(was: string, now: string): Match {
+  const cls = level(de00(hexToLab(was), hexToLab(now)))[1];
+  return cls === 'twin' ? 'twin' : cls === 'vclose' || cls === 'close' ? 'close' : 'far';
+}
+/** On screen only (ctx.badges / ctx.paper): mark each color that changed from the planned one, and show every
+ *  color as it looks on the chosen paper. Print sheets pass neither, so they're unchanged. */
+function onScreen(was: (TColor | LColor | null)[], now: (TColor | LColor | null)[], ctx?: Ctx): (TColor | null)[] {
+  if (!ctx?.badges && !ctx?.paper) return now;
+  return now.map((c, i) => {
+    if (!c) return c;
+    const o = was[i];
+    let t: TColor = c;
+    if (ctx.badges && o && (o.hex.toLowerCase() !== c.hex.toLowerCase() || o.code !== c.code)) t = { ...t, match: matchOf(o.hex, c.hex) };
+    if (ctx.paper) t = { ...t, hex: inkOn(t.hex, ctx.paper) };
+    return t;
+  });
 }
 
 // ------------------------------------------------------------------ saved between visits (with my account, and on this device)

@@ -10,8 +10,9 @@ import { currentUserId, supabase } from '@/lib/supabase';
 /** A color as a blend or pattern keeps it: which stash color it is (null for an exact color from a picture), plus code, hex and name. */
 export interface LColor { key: string | null; code: string; hex: string; name: string }
 export interface Marker extends LColor { key: string; lab: Lab; line: string | null; brand: string }
-/** A set I own, e.g. "Ohuhu Honolulu B 48 × Bobbie Goods", shown as "Bobbie Goods 48". */
-export interface MSet { id: string; name: string; short: string; brand: string; keys: Set<string>; codes: Set<string>; list: Marker[] }
+/** A set I own, e.g. "Ohuhu Honolulu B 48 × Bobbie Goods", shown as "Bobbie Goods 48". `parts`: the sets a
+ *  combined set is made of (a coloring session can use several at once, see combineSets). */
+export interface MSet { id: string; name: string; short: string; brand: string; medium: string; keys: Set<string>; codes: Set<string>; list: Marker[]; parts?: MSet[] }
 export interface LPalette { id: string; name: string; colors: LColor[] }
 export interface Markers {
   pool: Marker[];
@@ -62,7 +63,7 @@ async function build(): Promise<Markers> {
     .filter((o) => o.status !== 'wishlist' && lineById.has(o.line_id))
     .map((o) => {
       const l = lineById.get(o.line_id)!, list = all.filter((m) => m.line === o.line_id);
-      return { id: o.line_id, name: lineLabel(l), short: shortSetName(l), brand: l.brands?.name ?? '', keys: new Set(list.map((m) => m.key)), codes: new Set(list.map((m) => normCode(m.code))), list };
+      return { id: o.line_id, name: lineLabel(l), short: shortSetName(l), brand: l.brands?.name ?? '', medium: l.medium, keys: new Set(list.map((m) => m.key)), codes: new Set(list.map((m) => normCode(m.code))), list };
     })
     .filter((s) => s.list.length >= 2)
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -110,10 +111,33 @@ export function between(a: LColor | null, b: LColor | null, used: Set<string>, p
 
 /** Is this color one of the set's markers? The same stash color, or the same code from the same brand (a typed-in code counts too). */
 export function inSet(c: LColor, s: MSet): boolean {
+  if (s.parts) return s.parts.some((p) => inSet(c, p));
   if (c.key && s.keys.has(c.key)) return true;
   if (!c.code || isHex(c.code) || !s.codes.has(normCode(c.code))) return false;
   const b = c.key ? brandOfKey.get(c.key) : undefined;
   return !b || !s.brand || b === s.brand;
+}
+/** Several sets used together, as one: a color counts as in it when any of them has it, and a missing color
+ *  becomes my closest marker in any of them. One set stays itself. */
+const combos = new Map<string, MSet>();
+export function combineSets(parts: MSet[]): MSet | null {
+  if (parts.length < 2) return parts[0] ?? null;
+  const id = parts.map((p) => p.id).sort().join(',');
+  const hit = combos.get(id);
+  if (hit && hit.parts!.every((p, i) => p === parts[i])) return hit;
+  const seen = new Set<string>(), list = parts.flatMap((p) => p.list).filter((m) => (seen.has(m.key) ? false : (seen.add(m.key), true)));
+  const brands = [...new Set(parts.map((p) => p.brand))];
+  const s: MSet = {
+    id, parts, list,
+    name: parts.map((p) => p.name).join(' + '),
+    short: parts.map((p) => p.short).join(' + '),
+    brand: brands.length === 1 ? brands[0] : '',
+    medium: [...new Set(parts.map((p) => p.medium))].join(','),
+    keys: new Set(list.map((m) => m.key)),
+    codes: new Set(list.map((m) => normCode(m.code))),
+  };
+  combos.set(id, s);
+  return s;
 }
 export const missingOf = (cols: (LColor | null)[], s: MSet) => cols.filter((c): c is LColor => !!c && !inSet(c, s));
 /** The set every color comes from, if there is one. */

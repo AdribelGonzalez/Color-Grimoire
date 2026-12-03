@@ -7,11 +7,14 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, MapPin, Plus, Search, Sun, SunDim, Trash2, X } from 'lucide-react';
+import { Brush, Check, ChevronDown, ChevronLeft, ChevronRight, MapPin, Plus, Search, Sun, SunDim, Trash2, X } from 'lucide-react';
 import { deleteSession, KINDS, loadSession, SESSIONS_UPDATE, updateSession, type ColoringSession, type SessionPatch, type SItem, type SKind } from '@/lib/sessions';
 import { loadSources, type Sources } from '@/lib/templates/sources';
 import { DEFAULT_STYLE, drawItem, loadSaved, type NewItem, type Style } from '@/lib/templates/sheet';
-import { assignShapes, CARD_SIZES, clearMeasure, FONT_LOADS, MODES, PATTERN_SPOTS, sizeFor, svgCard, type Ctx, type Mode } from '@/lib/templates/draw';
+import { assignShapes, CARD_SIZES, clearMeasure, FONT_LOADS, MATCH_FILL, MODES, PATTERN_SPOTS, sizeFor, svgCard, type Ctx, type Match, type Mode } from '@/lib/templates/draw';
+import { combineSets, type MSet } from '@/lib/library/markers';
+import { loadPaperPresets, PRESETS } from '@/lib/paper';
+import { MEDIA, mediumLabel } from '@/lib/data';
 import { loadInspirations, type Inspiration } from '@/lib/inspiration';
 import { Lightbox } from '@/components/Lightbox';
 import { Thumb } from '@/components/Thumb';
@@ -59,14 +62,18 @@ function cardOf(x: SItem, src: Sources, mode: Mode, set: string | null): Card | 
 }
 
 async function loadAll(id: string) {
-  const [one, src, style, insp] = await Promise.all([
+  const [one, src, style, insp, papers] = await Promise.all([
     loadSession(id),
     loadSources(),
     loadSaved().then((x) => x.saved.style).catch(() => DEFAULT_STYLE),
     loadInspirations().catch(() => [] as Inspiration[]),
+    loadPaperPresets().catch(() => PRESETS),
   ]);
-  return { ...one, src, style, insp };
+  return { ...one, src, style, insp, papers };
 }
+
+/** Short paper names for the phone's top bar. */
+const PAPER_SHORT: Record<string, string> = { white: 'White', cream: 'Cream', tooth: 'Textured' };
 
 /** Keep the screen from dimming while the session is open (where the browser can). */
 function useWakeLock(on: boolean) {
@@ -90,6 +97,7 @@ export function SessionView({ id }: { id: string }) {
   const [adding, setAdding] = useState<SKind | null>(null);
   const [view, setView] = useState<number | null>(null);
   const [peek, setPeek] = useState<Card | null>(null); // a card found with the look-up bar, shown big
+  const [menu, setMenu] = useState<'sets' | 'paper' | null>(null);
   const [photo, setPhoto] = useState<number | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
   const [artV, setArtV] = useState(0);
@@ -126,8 +134,16 @@ export function SessionView({ id }: { id: string }) {
   const src = data?.src ?? null;
   const style: Style = data?.style ?? DEFAULT_STYLE;
   const mode: Mode = s?.prefs.mode ?? 'both';
-  const set = s?.prefs.set ?? null;
-  const ctx: Ctx = useMemo(() => ({ mode, font: style.font, assign: assignShapes(style.set, style.order, style.seed) }), [mode, style]);
+  // the sets I'm coloring with (as one) and the paper: cards switch to them and the look-up bar suggests from them
+  const allSets = useMemo(() => src?.markers?.sets ?? [], [src]);
+  const chosen = useMemo(() => allSets.filter((x) => s?.prefs.sets?.includes(x.id)), [allSets, s?.prefs.sets]);
+  const set = chosen.length ? chosen.map((x) => x.id).join(',') : null;
+  const using = useMemo(() => combineSets(chosen), [chosen]);
+  const paper = (data?.papers ?? PRESETS).find((p) => p.id === s?.prefs.paper) ?? null;
+  const ctx: Ctx = useMemo(
+    () => ({ mode, font: style.font, assign: assignShapes(style.set, style.order, style.seed), badges: true, paper: paper && { paper: paper.paper, desat: paper.desat } }),
+    [mode, style, paper],
+  );
   const insp = useMemo(() => new Map((data?.insp ?? []).map((i) => [i.id, i])), [data]);
 
   // every card in the session, in section order (the big viewer steps through these)
@@ -140,7 +156,11 @@ export function SessionView({ id }: { id: string }) {
   const svgOf = useCallback((c: Card, big = false) => {
     const k = c.key + (big ? ':big' : '');
     let out = cache.get(k);
-    if (out == null) { out = svgCard(c.w, c.h, drawItem({ ...c.o, id: -1, pos: null }, src, ctx, bump), big ? 5 : 1, big ? 'tp-paper' : 'tp-paper ss-paper'); cache.set(k, out); }
+    if (out == null) {
+      out = svgCard(c.w, c.h, drawItem({ ...c.o, id: -1, pos: null }, src, ctx, bump), big ? 5 : 1, big ? 'tp-paper' : 'tp-paper ss-paper');
+      if (ctx.paper) out = out.replace('<svg ', `<svg style="background:${ctx.paper.paper}" `); // the card on the paper too
+      cache.set(k, out);
+    }
     return out;
   }, [cache, src, ctx, bump]);
 
@@ -164,7 +184,6 @@ export function SessionView({ id }: { id: string }) {
     if (fresh.length) toast(`Added ${fresh.length}`);
   };
   const jump = (k: SKind) => document.getElementById(`ss-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const sets = src.markers?.sets ?? [];
 
   return (
     <>
@@ -185,19 +204,70 @@ export function SessionView({ id }: { id: string }) {
           <SessionFind
             src={src}
             insp={data.insp}
+            using={using}
+            paper={paper}
             has={(t, i) => s.items.some((x) => x.t === t && x.id === i)}
             onAdd={(t, i) => add(t, [i])}
             onCard={(t, i) => { const c = cardOf({ t, id: i }, src, mode, set); if (c) setPeek(c); }}
           />
-          {(shown.length > 1 || editing) && (
-            <nav className="ss-jump" aria-label="Jump to">
-              {shown.map((sec) => {
-                const n = s.items.filter((x) => x.t === sec.k).length;
-                return <button key={sec.k} className="filter" onClick={() => jump(sec.k)}>{sec.jump}{n ? ` · ${n}` : ''}</button>;
-              })}
-            </nav>
-          )}
+          <div className="ss-toprow">
+            {(shown.length > 1 || editing) && (
+              <nav className="ss-jump" aria-label="Jump to">
+                {shown.map((sec) => {
+                  const n = s.items.filter((x) => x.t === sec.k).length;
+                  return <button key={sec.k} className="filter" onClick={() => jump(sec.k)}>{sec.jump}{n ? ` · ${n}` : ''}</button>;
+                })}
+              </nav>
+            )}
+            <div className="ss-picks">
+              <Drop
+                open={menu === 'sets'}
+                onToggle={() => setMenu(menu === 'sets' ? null : 'sets')}
+                onClose={() => setMenu(null)}
+                title="What I'm coloring with"
+                icon={<Brush size={15} />}
+                long={chosen.length ? chosen.map((x) => x.short).join(' + ') : 'Coloring with…'}
+                short={chosen.length ? (chosen.length === 1 ? '1 set' : `${chosen.length} sets`) : 'Sets'}
+                on={chosen.length > 0}
+              >
+                <SetsMenu sets={allSets} picked={s.prefs.sets ?? []} onChange={(ids) => save({ prefs: { ...s.prefs, sets: ids } })} />
+              </Drop>
+              <Drop
+                open={menu === 'paper'}
+                onToggle={() => setMenu(menu === 'paper' ? null : 'paper')}
+                onClose={() => setMenu(null)}
+                title="The paper I'm coloring on"
+                icon={<span className="ss-paperdot" style={{ background: paper?.paper ?? '#fff' }} />}
+                long={paper ? paper.name : 'Paper'}
+                short={paper ? PAPER_SHORT[paper.id] ?? paper.name : 'Paper'}
+                on={!!paper}
+              >
+                <div className="ss-menulist">
+                  <button type="button" className="ss-opt" aria-pressed={!paper} onClick={() => { save({ prefs: { ...s.prefs, paper: null } }); setMenu(null); }}>
+                    <span className="ss-paperdot" style={{ background: 'conic-gradient(#f08a8a, #f5c46b, #9fd99a, #8ec9f0, #b49cf0, #f08a8a)' }} />
+                    <span className="min-w-0"><b>As on the chart</b><small className="sub block">The colors as the brand shows them</small></span>
+                    <span className="tp-check" aria-hidden>{!paper ? '✓' : ''}</span>
+                  </button>
+                  {(data.papers ?? PRESETS).map((p) => (
+                    <button key={p.id} type="button" className="ss-opt" aria-pressed={paper?.id === p.id} onClick={() => { save({ prefs: { ...s.prefs, paper: p.id } }); setMenu(null); }}>
+                      <span className="ss-paperdot" style={{ background: p.paper }} />
+                      <span className="min-w-0"><b>{p.name}</b></span>
+                      <span className="tp-check" aria-hidden>{paper?.id === p.id ? '✓' : ''}</span>
+                    </button>
+                  ))}
+                  <p className="sub text-xs">A preview of how the ink sits on that paper. Add your own papers, with their color, in <Link href="/paper">the Paper lab</Link>.</p>
+                </div>
+              </Drop>
+            </div>
+          </div>
         </div>
+
+        {chosen.length > 0 && (
+          <p className="ss-legend">
+            <span>Colors {chosen.length > 1 ? 'these sets don’t' : 'this set doesn’t'} have show your closest one, with a dot:</span>
+            {(['twin', 'close', 'far'] as Match[]).map((m) => <span key={m} className="ss-legdot"><i style={{ background: MATCH_FILL[m] }} />{m === 'twin' ? 'Twin' : m === 'close' ? 'Close' : 'Stand-in'}</span>)}
+          </p>
+        )}
 
         {editing && (
           <section className="card ss-settings">
@@ -210,15 +280,6 @@ export function SessionView({ id }: { id: string }) {
                 {(['both', 'fill', 'bw'] as Mode[]).map((m) => <button key={m} className="mode tp-mode-sm" aria-pressed={mode === m} onClick={() => save({ prefs: { ...s.prefs, mode: m } })}>{MODES[m]}</button>)}
               </div>
             </div>
-            {sets.length > 0 && (
-              <label className="label"><span>I&apos;m coloring with</span>
-                <select className="select" value={set ?? ''} onChange={(e) => save({ prefs: { ...s.prefs, set: e.target.value || null } })}>
-                  <option value="">The colors as planned</option>
-                  {sets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                </select>
-                <small className="sub">Every color that set doesn&apos;t have becomes your closest marker in it.</small>
-              </label>
-            )}
             <div className="flex flex-wrap gap-2">
               <button className="btn small ghost" onClick={async () => {
                 if (!confirm(`Delete the session “${s.name}”? Your palettes, blends, patterns and photos stay where they are.`)) return;
@@ -296,6 +357,77 @@ export function SessionView({ id }: { id: string }) {
         <Lightbox items={photos.map((p) => ({ id: p.id, path: p.image_path, caption: p.note || p.source || 'Inspiration' }))} index={photo} onIndex={setPhoto} onClose={() => setPhoto(null)} />
       )}
     </>
+  );
+}
+
+/** A button in the top bar that opens a list under the bar; tapping anywhere else closes it. */
+function Drop({ open, onToggle, onClose, title, icon, long, short, on, children }: {
+  open: boolean; onToggle: () => void; onClose: () => void; title: string; icon: React.ReactNode; long: string; short: string; on: boolean; children: React.ReactNode;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('pointerdown', down);
+    window.addEventListener('keydown', key);
+    return () => { document.removeEventListener('pointerdown', down); window.removeEventListener('keydown', key); };
+  }, [open, onClose]);
+  // A menu opened before the bar has reached the top of the screen can run past the bottom (or under the
+  // phone's tab bar): scroll the page just enough for the bar to settle at the top, so the whole menu shows.
+  useEffect(() => {
+    if (!open) return;
+    const m = box.current?.querySelector('.ss-menu'), top = box.current?.closest('.ss-top');
+    if (!m || !(top instanceof HTMLElement)) return;
+    const bar = document.querySelector('.tabbar')?.getBoundingClientRect();
+    const floor = bar && bar.top > innerHeight / 2 ? bar.top : innerHeight;
+    const over = m.getBoundingClientRect().bottom - (floor - 8);
+    const room = top.getBoundingClientRect().top - (parseFloat(getComputedStyle(top).top) || 0);
+    if (over > 0 && room > 1) window.scrollBy({ top: Math.min(over, room), behavior: 'smooth' });
+  }, [open]);
+  return (
+    <div ref={box} className="ss-drop">
+      <button type="button" className={`ss-pickbtn${on ? ' on' : ''}`} aria-expanded={open} title={`${title}: ${long}`} onClick={onToggle}>
+        {icon}<span className="ss-pk-long">{long}</span><span className="ss-pk-short">{short}</span><ChevronDown size={14} aria-hidden />
+      </button>
+      {open && <div className="ss-menu" role="region" aria-label={title}><h3>{title}</h3>{children}</div>}
+    </div>
+  );
+}
+
+/** Pick the sets I'm coloring with, several at once (markers, acrylics, pens…), grouped by kind of supply. */
+function SetsMenu({ sets, picked, onChange }: { sets: MSet[]; picked: string[]; onChange: (ids: string[]) => void }) {
+  const groups = useMemo(() => {
+    const g = new Map<string, MSet[]>();
+    for (const x of sets) { if (!g.has(x.medium)) g.set(x.medium, []); g.get(x.medium)!.push(x); }
+    const at = (m: string) => { const i = MEDIA.findIndex(([k]) => k === m); return i < 0 ? 99 : i; };
+    return [...g.entries()].sort((a, b) => at(a[0]) - at(b[0]));
+  }, [sets]);
+  if (!sets.length) return <p className="sub">No sets yet. Mark the sets you own in <Link href="/catalog">My sets</Link>.</p>;
+  const toggle = (id: string) => onChange(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
+  return (
+    <div className="ss-menulist">
+      <p className="sub text-xs">Pick one or more. Cards switch each color they don&apos;t have to your closest one in them, and the look-up bar only suggests from them.</p>
+      {groups.map(([m, list]) => (
+        <div key={m} className="ss-menugroup">
+          <h4>{mediumLabel(m)}</h4>
+          {list.map((x) => {
+            const on = picked.includes(x.id);
+            return (
+              <button key={x.id} type="button" className="ss-opt" aria-pressed={on} onClick={() => toggle(x.id)}>
+                <span className="min-w-0">
+                  <b>{x.short}</b>
+                  <small className="sub block">{[x.brand, `${x.list.length} colors`].filter(Boolean).join(' · ')}</small>
+                  <span className="tp-mini mt-1">{x.list.filter((_, i) => i % Math.max(1, Math.floor(x.list.length / 12)) === 0).slice(0, 12).map((c) => <i key={c.key} style={{ background: c.hex }} />)}</span>
+                </span>
+                <span className="tp-check" aria-hidden>{on ? '✓' : ''}</span>
+              </button>
+            );
+          })}
+        </div>
+      ))}
+      {picked.length > 0 && <button type="button" className="btn small ghost justify-self-start" onClick={() => onChange([])}>Clear: the colors as planned</button>}
+    </div>
   );
 }
 

@@ -2,7 +2,8 @@
 import { Picker } from '@/components/Picker';
 import { useEffect, useMemo, useState } from 'react';
 import { ImagePlus, Plus } from 'lucide-react';
-import { desaturate, isHex, mix, multiply } from '@/lib/color';
+import { isHex, mix } from '@/lib/color';
+import { inkOn, paperName, PRESETS, presetOf, type Preset } from '@/lib/paper';
 import { loadStash, mediumLabel, MEDIA, sortEntries, type StashEntry } from '@/lib/data';
 import { compressImage } from '@/lib/image';
 import { loadPalettes } from '@/lib/palettes';
@@ -16,7 +17,6 @@ interface MyPaper { id: string; paper_id: string; size: string | null; notes: st
 interface Test { id: string; paper_id: string | null; stash_item_id: string | null; image_path: string | null; bleeding: number | null; feathering: number | null; vibrancy: number | null; layers: number | null; notes: string | null; created_at: string }
 
 const KINDS = ['cardstock', 'coloring_book', 'bristol', 'mixed_media', 'watercolor', 'sketch', 'marker', 'other'];
-const paperName = (p: Paper) => `${p.brand ? p.brand + ' ' : ''}${p.name}`;
 
 async function load() {
   const sb = supabase();
@@ -171,14 +171,6 @@ function PaperSheet({ paper, mine, onClose, onSaved }: { paper: Paper | null; mi
 }
 
 /* ---------------- simulator ---------------- */
-interface Preset { id: string; name: string; paper: string; spread: number; grain: number; desat: number }
-const PRESETS: Preset[] = [
-  { id: 'white', name: 'Bright white smooth cardstock', paper: '#ffffff', spread: 0, grain: 0, desat: 0 },
-  { id: 'cream', name: 'Warm cream coloring book paper', paper: '#f6ecd2', spread: 1.2, grain: 0, desat: 0.04 },
-  { id: 'tooth', name: 'Textured tooth / watercolor', paper: '#f8f5ec', spread: 0.4, grain: 1, desat: 0.14 },
-];
-const inkOn = (hex: string, p: Preset) => desaturate(multiply(hex, p.paper), p.desat);
-
 function Simulator({ data }: { data: Data }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [q, setQ] = useState('');
@@ -189,12 +181,7 @@ function Simulator({ data }: { data: Data }) {
   const presets: Preset[] = useMemo(
     () => [
       ...PRESETS,
-      ...data.papers.filter((p) => mine.has(p.id) && isHex(p.tint_hex)).map((p) => ({
-        id: p.id, name: paperName(p), paper: p.tint_hex!,
-        spread: p.kind === 'coloring_book' ? 1.2 : 0.2,
-        grain: ['watercolor', 'mixed_media', 'sketch'].includes(p.kind ?? '') || /tooth|vellum|cold/i.test(p.surface ?? '') ? 0.7 : 0,
-        desat: p.kind === 'coloring_book' ? 0.04 : ['watercolor', 'mixed_media'].includes(p.kind ?? '') ? 0.1 : 0,
-      })),
+      ...data.papers.filter((p) => mine.has(p.id) && isHex(p.tint_hex)).map(presetOf),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data],
