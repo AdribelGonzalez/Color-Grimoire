@@ -45,7 +45,7 @@ export function Picker({ value, onChange, options: raw, none, placeholder = 'Cho
         <span className="flex shrink-0 items-center gap-1 opacity-70"><Search size={14} /><ChevronDown size={16} /></span>
       </button>
       {open && createPortal(
-        <PickerSheet title={title ?? placeholder} value={value} options={options} none={none} creatable={creatable} onClose={() => setOpen(false)}
+        <PickerSheet title={title ?? placeholder} value={[value]} options={options} none={none} creatable={creatable} onClose={() => setOpen(false)}
           onPick={(v) => { onChange(v); setOpen(false); }} />,
         document.body,
       )}
@@ -53,9 +53,39 @@ export function Picker({ value, onChange, options: raw, none, placeholder = 'Cho
   );
 }
 
-function PickerSheet({ title, value, options, none, creatable, onPick, onClose }: {
-  title: string; value: string; options: PickerOption[]; none?: string; creatable?: boolean; onPick: (v: string) => void; onClose: () => void;
+/** Same sheet, but several options can be ticked; [] means the `none` choice. */
+export function MultiPicker({ value, onChange, options: raw, none, placeholder = 'Choose…', title, className = '' }: {
+  value: string[];
+  onChange: (v: string[]) => void;
+  options: PickerOption[];
+  none?: string;
+  placeholder?: string;
+  title?: string;
+  className?: string;
 }) {
+  const [open, setOpen] = useState(false);
+  const options = useMemo(() => raw.filter((o, i) => raw.findIndex((x) => x.value === o.value) === i), [raw]);
+  const picked = options.filter((o) => value.includes(o.value));
+  const text = picked.length ? picked.map((o) => o.label).join(' + ') : (none ?? placeholder);
+  return (
+    <>
+      <button type="button" className={`select flex items-center justify-between gap-2 text-left ${className}`} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={title}>
+        <span className={`truncate ${picked.length || none !== undefined ? '' : 'opacity-60'}`}>{text}</span>
+        <span className="flex shrink-0 items-center gap-1 opacity-70">{picked.length > 1 && <b className="text-xs">{picked.length}</b>}<ChevronDown size={16} /></span>
+      </button>
+      {open && createPortal(
+        <PickerSheet title={title ?? placeholder} value={value} options={options} none={none} multi onClose={() => setOpen(false)}
+          onPick={(v) => onChange(v === '' ? [] : value.includes(v) ? value.filter((x) => x !== v) : [...value, v])} />,
+        document.body,
+      )}
+    </>
+  );
+}
+
+function PickerSheet({ title, value, options, none, creatable, multi, onPick, onClose }: {
+  title: string; value: string[]; options: PickerOption[]; none?: string; creatable?: boolean; multi?: boolean; onPick: (v: string) => void; onClose: () => void;
+}) {
+  const on = (v: string) => (multi && v === '' ? !value.length : value.includes(v));
   const [q, setQ] = useState('');
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -78,9 +108,9 @@ function PickerSheet({ title, value, options, none, creatable, onPick, onClose }
   const row = (v: string, label: string, hint?: string) => (
     <li key={v || '__none'}>
       <button type="button" className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left"
-        style={{ background: v === value ? 'var(--lav-soft)' : undefined }} onClick={() => onPick(v)}>
+        style={{ background: on(v) ? 'var(--lav-soft)' : undefined }} onClick={() => onPick(v)}>
         <span className="min-w-0"><span className="block truncate">{label}</span>{hint && <span className="sub block truncate text-xs">{hint}</span>}</span>
-        {v === value && <Check size={16} className="shrink-0" />}
+        {on(v) && <Check size={16} className="shrink-0" />}
       </button>
     </li>
   );
@@ -90,7 +120,9 @@ function PickerSheet({ title, value, options, none, creatable, onPick, onClose }
       <div className="sheet flex max-h-[85dvh] flex-col !pb-2" role="dialog" aria-modal="true" aria-label={title}>
         <div className="mb-2 flex items-center justify-between gap-3">
           <h2 className="text-[1.6rem]">{title}</h2>
-          <button className="btn small icon" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          {multi
+            ? <button className="btn small" onClick={onClose}>Done</button>
+            : <button className="btn small icon" onClick={onClose} aria-label="Close"><X size={18} /></button>}
         </div>
         <label className="relative mb-2 block">
           <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
@@ -100,6 +132,7 @@ function PickerSheet({ title, value, options, none, creatable, onPick, onClose }
               e.preventDefault();
               const exact = options.find((o) => o.label.toLowerCase() === typed.toLowerCase());
               if (exact) onPick(exact.value); else if (shown.length === 1) onPick(shown[0].value); else if (canAdd && !shown.length) onPick(typed);
+              if (multi) setQ('');
             }} enterKeyHint={creatable ? 'done' : 'search'} />
         </label>
         <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-0">
