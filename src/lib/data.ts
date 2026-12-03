@@ -85,7 +85,8 @@ export interface StashEntry {
   brandFamily: string | null;
   officialHex: string | null;
   paperHex: string | null;
-  hex: string | null; // effective: my paper hex if set, else official
+  myHex: string | null; // my own calibrated color (only mine)
+  hex: string | null; // effective: my color, else paper hex, else official
   family: string | null;
   tags: string[];
   notes: string | null;
@@ -133,7 +134,7 @@ export async function loadStashItems(): Promise<StashItem[]> {
 }
 
 export async function loadStash(): Promise<{ entries: StashEntry[]; lines: Line[]; owned: OwnedLine[] }> {
-  const [lines, owned, items] = await Promise.all([loadLines(), loadOwnedLines(), loadStashItems()]);
+  const [lines, owned, items, mine] = await Promise.all([loadLines(), loadOwnedLines(), loadStashItems(), loadMyHexes()]);
   const lineById = new Map(lines.map((l) => [l.id, l]));
   const ownedFull = owned.filter((o) => o.owns_full_set && o.status !== 'wishlist');
   const colors = await loadLineColors(ownedFull.map((o) => o.line_id));
@@ -146,7 +147,7 @@ export async function loadStash(): Promise<{ entries: StashEntry[]; lines: Line[
     const l = lineById.get(c.line_id);
     const it = itemByCatalog.get(c.id);
     seen.add(c.id);
-    entries.push(merge(c, l, it, statusByLine.get(c.line_id) ?? null));
+    entries.push(merge(c, l, it, statusByLine.get(c.line_id) ?? null, mine.get(c.id)));
   }
   // personal rows: open stock, custom supplies, or overrides for colors whose set I don't own in full
   const needCatalog = items.filter((i) => i.catalog_color_id && !seen.has(i.catalog_color_id)).map((i) => i.catalog_color_id!);
@@ -162,17 +163,49 @@ export async function loadStash(): Promise<{ entries: StashEntry[]; lines: Line[
   for (const it of items) {
     if (it.catalog_color_id && seen.has(it.catalog_color_id)) continue;
     const c = it.catalog_color_id ? extraById.get(it.catalog_color_id) : undefined;
-    entries.push(merge(c, c ? lineById.get(c.line_id) : undefined, it, c ? statusByLine.get(c.line_id) ?? null : null));
+    entries.push(merge(c, c ? lineById.get(c.line_id) : undefined, it, c ? statusByLine.get(c.line_id) ?? null : null, c ? mine.get(c.id) : undefined));
   }
   return { entries, lines, owned };
 }
 
-function merge(c: CatalogColor | undefined, l: Line | undefined, it: StashItem | undefined, lineStatus: string | null): StashEntry {
+/** My own hex per catalog color. Empty until update 026 is run. */
+export async function loadMyHexes(): Promise<Map<string, string>> {
+  try {
+    const rows = await fetchAll<{ catalog_color_id: string; hex: string }>((from, to) =>
+      supabase().from('my_color_hex').select('catalog_color_id, hex').range(from, to),
+    );
+    return new Map(rows.map((r) => [r.catalog_color_id, r.hex]));
+  } catch {
+    return new Map();
+  }
+}
+
+/** Save (or clear, with null) my own color for a swatch. */
+export async function saveMyHex(e: StashEntry, hex: string | null) {
+  if (!e.catalogColorId) {
+    await savePersonal(e, { paper_hex: hex });
+    return;
+  }
+  const sb = supabase();
+  if (!hex) {
+    const { error } = await sb.from('my_color_hex').delete().eq('catalog_color_id', e.catalogColorId);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  const user_id = await currentUserId();
+  const { error } = await sb
+    .from('my_color_hex')
+    .upsert({ user_id, catalog_color_id: e.catalogColorId, hex, updated_at: new Date().toISOString() }, { onConflict: 'user_id,catalog_color_id' });
+  if (error) throw new Error(/relation|schema cache/i.test(error.message) ? 'Run update 026 first' : error.message);
+}
+
+function merge(c: CatalogColor | undefined, l: Line | undefined, it: StashItem | undefined, lineStatus: string | null, mine?: string): StashEntry {
   const officialHex = c?.hex ?? it?.hex ?? null;
   // catalog colors: paper color + tags are shared; custom supplies keep their own
   const paperHex = c ? c.paper_hex ?? it?.paper_hex ?? null : it?.paper_hex ?? null;
   const tags = c ? [...new Set([...(c.tags ?? []), ...(it?.tags ?? [])])] : it?.tags ?? [];
-  const hex = isHex(paperHex) ? paperHex : officialHex;
+  const myHex = isHex(mine) ? mine : c ? null : isHex(it?.paper_hex) ? it!.paper_hex : null;
+  const hex = myHex ?? (isHex(paperHex) ? paperHex : officialHex);
   return {
     key: c ? 'c:' + c.id : 's:' + it!.id,
     catalogColorId: c?.id ?? null,
@@ -187,6 +220,7 @@ function merge(c: CatalogColor | undefined, l: Line | undefined, it: StashItem |
     brandFamily: c?.family ?? null,
     officialHex,
     paperHex,
+    myHex,
     hex,
     family: it?.color_family || c?.color_family || familyOf(hex),
     tags,
