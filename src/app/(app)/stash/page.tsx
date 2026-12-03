@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { ChevronDown, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { FAMILIES, familyLabel, isHex, normalizeHex } from '@/lib/color';
 import { loadStash, MEDIA, sortEntries, type StashEntry } from '@/lib/data';
 import { indexEntries } from '@/lib/match';
@@ -33,6 +33,24 @@ export default function StashPage() {
   }, []);
   const setViewOpt = (patch: Partial<typeof view>) =>
     setView((v) => { const n = { ...v, ...patch }; try { localStorage.setItem('cg-swatch-view', JSON.stringify(n)); } catch {} return n; });
+  // last picked filters (remembered on this device)
+  const [filtersReady, setFiltersReady] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  useEffect(() => {
+    try {
+      const f = JSON.parse(localStorage.getItem('cg-swatch-filters') || '{}');
+      if (typeof f.fam === 'string') setFam(f.fam);
+      if (typeof f.medium === 'string') setMedium(f.medium);
+      if (typeof f.lineKey === 'string') setLineKey(f.lineKey);
+      if (typeof f.tag === 'string') setTag(f.tag);
+      if (f.needs === true) setNeeds(true);
+    } catch {}
+    setFiltersReady(true);
+  }, []);
+  useEffect(() => {
+    if (!filtersReady) return;
+    try { localStorage.setItem('cg-swatch-filters', JSON.stringify({ fam, medium, lineKey, tag, needs })); } catch {}
+  }, [filtersReady, fam, medium, lineKey, tag, needs]);
 
   const entries = useMemo(() => (data?.entries ?? []).slice().sort(sortEntries), [data]);
   const index = useMemo(() => indexEntries(entries), [entries]);
@@ -84,6 +102,14 @@ export default function StashPage() {
   }, [shown, view.group, lineKey]);
 
   const targetHex = normalizeHex(target);
+  const active = [
+    fam && familyLabel(fam),
+    medium && (MEDIA.find(([m]) => m === medium)?.[1] ?? medium),
+    lineKey,
+    tag && `#${tag}`,
+    needs && 'Needs a swatch',
+  ].filter(Boolean) as string[];
+  const clearFilters = () => { setFam(null); setMedium(null); setLineKey(null); setTag(null); setNeeds(false); };
 
   return (
     <>
@@ -136,6 +162,19 @@ export default function StashPage() {
                 <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
                 <input type="search" className="input" style={{ paddingLeft: 36, borderRadius: 999 }} placeholder="Find a code, name or tag" value={q} onChange={(e) => setQ(e.target.value)} />
               </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <button className="filter inline-flex items-center gap-1" aria-expanded={showFilters} aria-pressed={showFilters} onClick={() => setShowFilters(!showFilters)}>
+                  <SlidersHorizontal size={15} /> Filters{active.length > 0 && ` (${active.length})`}
+                  <ChevronDown size={15} style={{ transform: showFilters ? 'rotate(180deg)' : undefined, transition: 'transform .15s' }} />
+                </button>
+                {!showFilters && active.length > 0 && (
+                  <>
+                    <span className="sub min-w-0 truncate text-xs">{active.join(' · ')}</span>
+                    <button className="btn small ghost" onClick={clearFilters}>Clear</button>
+                  </>
+                )}
+              </div>
+              {showFilters && (<>
               <div className="scroll-x">
                 <button className="filter" aria-pressed={!fam} onClick={() => setFam(null)}>All colors</button>
                 {fams.map(([f, l]) => (
@@ -168,6 +207,7 @@ export default function StashPage() {
                   {tags.map((t) => <button key={t} className="filter" aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}>#{t}</button>)}
                 </div>
               )}
+              </>)}
             </div>
 
             {grouped.map(([k, list]) => (
