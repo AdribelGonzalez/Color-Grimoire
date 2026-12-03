@@ -4,7 +4,7 @@ import { useParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { ArrowLeft, Camera, Printer } from 'lucide-react';
 import { familyOf, isHex, normalizeHex } from '@/lib/color';
-import { lineLabel, loadLineColors, loadLines, loadOwnedLines, setLineOwnership, updateCatalogColor, type CatalogColor, type OwnedLine } from '@/lib/data';
+import { lineLabel, loadLineColors, loadLines, loadOwnedLines, mergeSharedColors, setLineOwnership, updateCatalogColor, type CatalogColor, type OwnedLine } from '@/lib/data';
 import { currentUserId, supabase } from '@/lib/supabase';
 import { ColorEditor } from '@/components/ColorEditor';
 import { Flower } from '@/components/Flower';
@@ -99,13 +99,25 @@ function CatalogColorSheet({ color, title, onClose, onSaved }: { color: CatalogC
   async function save() {
     setBusy(true);
     try {
-      await updateCatalogColor(color.id, { code: code.trim(), alt_code: alt.trim() || null, name: name.trim() || null, hex: isHex(hex) ? hex : null, lightfastness: lf.trim() || null, color_family: familyOf(hex) });
+      await updateCatalogColor(color.id, { code: code.trim(), name: name.trim() || null, hex: isHex(hex) ? hex : null, lightfastness: lf.trim() || null, color_family: familyOf(hex) });
+      // the old code belongs to this set (Oahu's old codes aren't Honolulu's)
+      if ((alt.trim() || null) !== color.alt_code) {
+        const { error } = await supabase().from('catalog_color_sets').update({ alt_code: alt.trim() || null }).eq('color_id', color.id).eq('line_id', color.line_id);
+        if (error) throw new Error(error.message);
+      }
       toast('Saved for everyone');
       onSaved();
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not save'); } finally { setBusy(false); }
   }
   async function remove() {
     if (!confirm(`Delete ${color.code} from this set for everyone?`)) return;
+    // a color other sets also have only leaves this one
+    const { count: sets } = await supabase().from('catalog_color_sets').select('line_id', { count: 'exact', head: true }).eq('color_id', color.id);
+    if ((sets ?? 0) > 1) {
+      const { error } = await supabase().from('catalog_color_sets').delete().eq('color_id', color.id).eq('line_id', color.line_id);
+      if (error) toast(error.message); else { toast('Removed from this set'); onSaved(); }
+      return;
+    }
     const { error, count } = await supabase().from('catalog_colors').delete({ count: 'exact' }).eq('id', color.id);
     if (error || !count) toast('Only the person who added this color can delete it.');
     else { toast('Deleted'); onSaved(); }
@@ -164,6 +176,7 @@ function AddCodes({ lineId, existing, onDone }: { lineId: string; existing: Cata
         rows.map((r, i) => ({ line_id: lineId, code: r.code, name: r.name, hex: r.hex, color_family: familyOf(r.hex), sort_order: start + i, created_by })),
       );
       if (error) throw new Error(error.message);
+      await mergeSharedColors().catch(() => {}); // same code in another set of the brand becomes the same color
       toast(`Added ${rows.length} colors`);
       onDone();
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not save'); } finally { setBusy(false); }

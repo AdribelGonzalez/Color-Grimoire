@@ -81,6 +81,10 @@ export interface StashEntry {
   medium: string;
   code: string;
   altCode: string | null;
+  altCodes: string[]; // old codes in every set of mine it's in (Oahu's differ from Honolulu's)
+  lineIds: string[]; // every set it's in
+  sets: string[]; // my sets it's in, "Ohuhu Honolulu 344" (first = where it's shown)
+  allSets: string[]; // every set it's in, mine first
   name: string;
   brandFamily: string | null;
   officialHex: string | null;
@@ -114,18 +118,45 @@ export async function loadOwnedLines(): Promise<OwnedLine[]> {
 
 const COLOR_COLS = 'id, line_id, code, alt_code, name, hex, family, color_family, lightfastness, sort_order, paper_hex, tags';
 
+/** A color can be in many sets; each set keeps its own old code and chart order. */
+export interface ColorSet {
+  color_id: string;
+  line_id: string;
+  alt_code: string | null;
+  sort_order: number | null;
+}
+
+export async function loadColorSets(): Promise<ColorSet[]> {
+  return fetchAll<ColorSet>((from, to) =>
+    supabase().from('catalog_color_sets').select('color_id, line_id, alt_code, sort_order').order('color_id').order('line_id').range(from, to),
+  );
+}
+
+/** Every color in these sets, one row per set it's in (line_id, alt_code and sort_order are that set's). */
 export async function loadLineColors(lineIds: string[]): Promise<CatalogColor[]> {
   if (!lineIds.length) return [];
-  return fetchAll<CatalogColor>((from, to) =>
+  const rows = await fetchAll<ColorSet & { catalog_colors: CatalogColor | null }>((from, to) =>
     supabase()
-      .from('catalog_colors')
-      .select(COLOR_COLS)
+      .from('catalog_color_sets')
+      .select(`color_id, line_id, alt_code, sort_order, catalog_colors(${COLOR_COLS})`)
       .in('line_id', lineIds)
       .order('line_id')
-      .order('sort_order', { nullsFirst: false })
-      .order('code')
-      .range(from, to),
+      .order('color_id')
+      .range(from, to) as unknown as PromiseLike<{ data: (ColorSet & { catalog_colors: CatalogColor | null })[] | null; error: { message: string } | null }>,
   );
+  const order = new Map(lineIds.map((id, i) => [id, i]));
+  return rows
+    .filter((r) => r.catalog_colors)
+    .map((r) => ({ ...r.catalog_colors!, line_id: r.line_id, alt_code: r.alt_code, sort_order: r.sort_order }))
+    .sort((a, b) =>
+      (order.get(a.line_id) ?? 0) - (order.get(b.line_id) ?? 0) ||
+      (a.sort_order ?? 1e9) - (b.sort_order ?? 1e9) ||
+      a.code.localeCompare(b.code, undefined, { numeric: true }));
+}
+
+/** Merge copies of the same color across sets (runs on the server; safe to call any time). */
+export async function mergeSharedColors() {
+  await supabase().rpc('merge_shared_colors');
 }
 
 export async function loadStashItems(): Promise<StashItem[]> {
@@ -133,20 +164,32 @@ export async function loadStashItems(): Promise<StashItem[]> {
 }
 
 export async function loadStash(): Promise<{ entries: StashEntry[]; lines: Line[]; owned: OwnedLine[] }> {
-  const [lines, owned, items] = await Promise.all([loadLines(), loadOwnedLines(), loadStashItems()]);
+  const [lines, owned, items, links] = await Promise.all([loadLines(), loadOwnedLines(), loadStashItems(), loadColorSets()]);
   const lineById = new Map(lines.map((l) => [l.id, l]));
   const ownedFull = owned.filter((o) => o.owns_full_set && o.status !== 'wishlist');
   const colors = await loadLineColors(ownedFull.map((o) => o.line_id));
   const statusByLine = new Map(owned.map((o) => [o.line_id, o.status]));
   const itemByCatalog = new Map(items.filter((i) => i.catalog_color_id).map((i) => [i.catalog_color_id!, i]));
+  const linksByColor = new Map<string, ColorSet[]>();
+  for (const k of links) {
+    if (!linksByColor.has(k.color_id)) linksByColor.set(k.color_id, []);
+    linksByColor.get(k.color_id)!.push(k);
+  }
+  // the sets a color is in, the ones I own first (owned before incoming), then by name
+  const rank = (lineId: string) => ({ owned: 0, incoming: 1 } as Record<string, number>)[statusByLine.get(lineId) ?? ''] ?? 2;
+  const setsOf = (c: CatalogColor) => {
+    const ls = (linksByColor.get(c.id) ?? [{ color_id: c.id, line_id: c.line_id, alt_code: c.alt_code, sort_order: c.sort_order }])
+      .filter((k) => lineById.has(k.line_id));
+    return ls.sort((a, b) => rank(a.line_id) - rank(b.line_id) || lineLabel(lineById.get(a.line_id)!).localeCompare(lineLabel(lineById.get(b.line_id)!)));
+  };
   const entries: StashEntry[] = [];
   const seen = new Set<string>();
 
+  // one swatch per color, even when it's in several of my sets
   for (const c of colors) {
-    const l = lineById.get(c.line_id);
-    const it = itemByCatalog.get(c.id);
+    if (seen.has(c.id)) continue;
     seen.add(c.id);
-    entries.push(merge(c, l, it, statusByLine.get(c.line_id) ?? null));
+    entries.push(merge(c, setsOf(c), lineById, itemByCatalog.get(c.id), statusByLine));
   }
   // personal rows: open stock, custom supplies, or overrides for colors whose set I don't own in full
   const needCatalog = items.filter((i) => i.catalog_color_id && !seen.has(i.catalog_color_id)).map((i) => i.catalog_color_id!);
@@ -162,12 +205,26 @@ export async function loadStash(): Promise<{ entries: StashEntry[]; lines: Line[
   for (const it of items) {
     if (it.catalog_color_id && seen.has(it.catalog_color_id)) continue;
     const c = it.catalog_color_id ? extraById.get(it.catalog_color_id) : undefined;
-    entries.push(merge(c, c ? lineById.get(c.line_id) : undefined, it, c ? statusByLine.get(c.line_id) ?? null : null));
+    entries.push(merge(c, c ? setsOf(c) : [], lineById, it, statusByLine));
   }
   return { entries, lines, owned };
 }
 
-function merge(c: CatalogColor | undefined, l: Line | undefined, it: StashItem | undefined, lineStatus: string | null): StashEntry {
+function merge(
+  c: CatalogColor | undefined,
+  links: ColorSet[],
+  lineById: Map<string, Line>,
+  it: StashItem | undefined,
+  statusByLine: Map<string, string>,
+): StashEntry {
+  const home = links[0];
+  const l = home ? lineById.get(home.line_id) : undefined;
+  const lineStatus = home ? statusByLine.get(home.line_id) ?? null : null;
+  const mine = links.filter((k) => statusByLine.has(k.line_id) && statusByLine.get(k.line_id) !== 'wishlist');
+  const labelOf = (k: ColorSet) => lineLabel(lineById.get(k.line_id)!);
+  const ownSet = `${l?.brands?.name ?? it?.brand ?? ''} ${l?.name ?? it?.line ?? ''}`.trim();
+  const sets = mine.length ? mine.map(labelOf) : ownSet ? [ownSet] : [];
+  const altCodes = [...new Set((mine.length ? mine : links).map((k) => k.alt_code ?? '').filter(Boolean))];
   const officialHex = c?.hex ?? it?.hex ?? null;
   // catalog colors: paper color + tags are shared; custom supplies keep their own
   const paperHex = c ? c.paper_hex ?? it?.paper_hex ?? null : it?.paper_hex ?? null;
@@ -177,12 +234,16 @@ function merge(c: CatalogColor | undefined, l: Line | undefined, it: StashItem |
     key: c ? 'c:' + c.id : 's:' + it!.id,
     catalogColorId: c?.id ?? null,
     stashItemId: it?.id ?? null,
-    lineId: c?.line_id ?? null,
+    lineId: home?.line_id ?? null,
     brand: l?.brands?.name ?? it?.brand ?? '',
     line: l?.name ?? it?.line ?? '',
     medium: l?.medium ?? it?.medium ?? 'other',
     code: c?.code ?? it?.code ?? '',
-    altCode: c?.alt_code ?? null,
+    altCode: home?.alt_code ?? null,
+    altCodes,
+    lineIds: links.length ? links.map((k) => k.line_id) : c ? [c.line_id] : [],
+    sets,
+    allSets: links.map(labelOf),
     name: it?.name || c?.name || '',
     brandFamily: c?.family ?? null,
     officialHex,

@@ -10,9 +10,9 @@ import { Legend, MatchesByMedium } from '@/components/Matches';
 import { SwatchSheet } from '@/components/SwatchSheet';
 import { AddSupplySheet } from '@/components/AddSupplySheet';
 import { MediumIcon } from '@/components/MediumIcon';
+import { setsOf } from '@/components/SetChooser';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
 
-const lineOf = (e: StashEntry) => `${e.brand} ${e.line}`.trim();
 type Facet = 'fam' | 'medium' | 'line' | 'tag' | 'needs';
 
 export default function StashPage() {
@@ -44,7 +44,7 @@ export default function StashPage() {
     const fits = (e: StashEntry, skip?: Facet) =>
       (skip === 'fam' || !fam || e.family === fam) &&
       (skip === 'medium' || !medium || e.medium === medium) &&
-      (skip === 'line' || !lineKey || lineOf(e) === lineKey) &&
+      (skip === 'line' || !lineKey || setsOf(e).includes(lineKey)) &&
       (skip === 'tag' || !tag || e.tags.includes(tag)) &&
       (skip === 'needs' || !needs || !isHex(e.hex));
     const here = <T,>(skip: Facet, of: (e: StashEntry) => T[], picked: T | null) => {
@@ -55,14 +55,14 @@ export default function StashPage() {
     const s = q.trim().toLowerCase();
     const famsHere = here('fam', (e) => (e.family ? [e.family] : []), fam);
     const mediaHere = here('medium', (e) => [e.medium], medium);
-    const linesHere = here('line', (e) => [lineOf(e)], lineKey);
+    const linesHere = here('line', setsOf, lineKey);
     return {
-      shown: entries.filter((e) => fits(e) && (!s || [e.code, e.altCode, e.name, e.brand, e.line, e.hex, ...e.tags].some((v) => v?.toLowerCase().includes(s)))),
+      shown: entries.filter((e) => fits(e) && (!s || [e.code, ...e.altCodes, e.name, e.brand, ...e.allSets, e.hex, ...e.tags].some((v) => v?.toLowerCase().includes(s)))),
       fams: FAMILIES.filter(([f]) => famsHere.has(f)),
       media: MEDIA.filter(([m]) => mediaHere.has(m)),
       mediaRow: new Set(entries.map((e) => e.medium)).size > 1 || !!medium,
       lines: [...linesHere].sort(),
-      linesRow: new Set(entries.map(lineOf)).size > 1 || !!lineKey,
+      linesRow: new Set(entries.flatMap(setsOf)).size > 1 || !!lineKey,
       tags: [...here('tag', (e) => e.tags, tag)].sort(),
       needCount: entries.filter((e) => fits(e, 'needs') && !isHex(e.hex)).length,
     };
@@ -70,7 +70,9 @@ export default function StashPage() {
 
   const grouped = useMemo(() => {
     const g = new Map<string, StashEntry[]>();
-    const keyOf = (e: StashEntry) => (view.group === 'set' ? lineOf(e) || 'Other' : isHex(e.hex) ? e.family ?? 'unsorted' : 'needs');
+    // a color in several of my sets shows once: under the picked set, else its first set
+    const setOf = (e: StashEntry) => (lineKey && setsOf(e).includes(lineKey) ? lineKey : setsOf(e)[0]) || 'Other';
+    const keyOf = (e: StashEntry) => (view.group === 'set' ? setOf(e) : isHex(e.hex) ? e.family ?? 'unsorted' : 'needs');
     for (const e of shown) {
       const k = keyOf(e);
       if (!g.has(k)) g.set(k, []);
@@ -79,7 +81,7 @@ export default function StashPage() {
     if (view.group === 'set') return [...g.entries()].sort((a, b) => a[0].localeCompare(b[0]));
     const order = [...FAMILIES.map((f) => f[0] as string), 'unsorted', 'needs'];
     return [...g.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
-  }, [shown, view.group]);
+  }, [shown, view.group, lineKey]);
 
   const targetHex = normalizeHex(target);
 

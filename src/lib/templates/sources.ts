@@ -140,14 +140,14 @@ export async function loadSources(): Promise<Sources> {
 function plannerSet(projectId: string): string {
   try { return localStorage.getItem(`cg-drop-set:${projectId}`) ?? localStorage.getItem('cg-drop-set') ?? ''; } catch { return ''; }
 }
-const setName = (e: StashEntry) => `${e.brand} ${e.line}`.trim(); // SetChooser's setKey
+const inSet = (e: StashEntry, set: string) => (e.sets?.length ? e.sets : [`${e.brand} ${e.line}`.trim()]).includes(set); // SetChooser's inSet
 
 /** Each color with no marker code becomes the closest marker from the page's set (or all my supplies),
  *  so the card can write its code under the shape, and the code matches the pins on the page. */
 function asMarkers(colors: TColor[], projectId: string, entries: StashEntry[]): TColor[] {
   const want = plannerSet(projectId);
-  const inSet = want && entries.some((e) => setName(e) === want) ? entries.filter((e) => setName(e) === want) : entries;
-  const idx = indexEntries(inSet);
+  const fromSet = want && entries.some((e) => inSet(e, want)) ? entries.filter((e) => inSet(e, want)) : entries;
+  const idx = indexEntries(fromSet);
   const out = new Map<string, TColor>();
   for (const c of colors) {
     let m = c;

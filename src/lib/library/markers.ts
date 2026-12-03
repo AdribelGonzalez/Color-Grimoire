@@ -9,7 +9,7 @@ import { currentUserId, supabase } from '@/lib/supabase';
 
 /** A color as a blend or pattern keeps it: which stash color it is (null for an exact color from a picture), plus code, hex and name. */
 export interface LColor { key: string | null; code: string; hex: string; name: string }
-export interface Marker extends LColor { key: string; lab: Lab; line: string | null; brand: string }
+export interface Marker extends LColor { key: string; lab: Lab; line: string | null; lines: string[]; brand: string }
 /** A set I own, e.g. "Ohuhu Honolulu B 48 × Bobbie Goods", shown as "Bobbie Goods 48". `parts`: the sets a
  *  combined set is made of (a coloring session can use several at once, see combineSets). */
 export interface MSet { id: string; name: string; short: string; brand: string; medium: string; keys: Set<string>; codes: Set<string>; list: Marker[]; parts?: MSet[] }
@@ -50,7 +50,7 @@ async function build(): Promise<Markers> {
     supabase().from('palettes').select('id, name, palette_colors(hex, label, position, source_key)').eq('user_id', me).order('updated_at', { ascending: false }),
   ]);
   const usable = entries.filter((e) => isHex(e.hex) && e.status !== 'wishlist' && e.status !== 'empty').sort(sortEntries);
-  const all: Marker[] = usable.map((e) => ({ key: e.key, code: e.code || e.name, hex: e.hex!.toLowerCase(), name: e.name, lab: hexToLab(e.hex!), line: e.lineId, brand: e.brand }));
+  const all: Marker[] = usable.map((e) => ({ key: e.key, code: e.code || e.name, hex: e.hex!.toLowerCase(), name: e.name, lab: hexToLab(e.hex!), line: e.lineId, lines: e.lineIds ?? [], brand: e.brand }));
   const byKey = new Map(all.map((m) => [m.key, m]));
   all.forEach((m) => brandOfKey.set(m.key, m.brand));
   // two sets of the same brand often share markers (Y55 is Y55 in both): "all my markers" lists each one once
@@ -62,7 +62,7 @@ async function build(): Promise<Markers> {
   const sets: MSet[] = owned
     .filter((o) => o.status !== 'wishlist' && lineById.has(o.line_id))
     .map((o) => {
-      const l = lineById.get(o.line_id)!, list = all.filter((m) => m.line === o.line_id);
+      const l = lineById.get(o.line_id)!, list = all.filter((m) => m.lines.includes(o.line_id));
       return { id: o.line_id, name: lineLabel(l), short: shortSetName(l), brand: l.brands?.name ?? '', medium: l.medium, keys: new Set(list.map((m) => m.key)), codes: new Set(list.map((m) => normCode(m.code))), list };
     })
     .filter((s) => s.list.length >= 2)

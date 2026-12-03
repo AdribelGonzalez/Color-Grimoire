@@ -5,11 +5,14 @@ import type { StashEntry } from '@/lib/data';
 
 const KEY = 'cg-match-sets';
 export const setKey = (e: Pick<StashEntry, 'brand' | 'line'>) => `${e.brand} ${e.line}`.trim();
+/** A color can be in several of my sets (Ohuhu R015 is in Honolulu and Oahu). */
+export const setsOf = (e: Pick<StashEntry, 'brand' | 'line' | 'sets'>) => (e.sets?.length ? e.sets : [setKey(e)].filter(Boolean));
+export const inSet = (e: Pick<StashEntry, 'brand' | 'line' | 'sets'>, set: string) => setsOf(e).includes(set);
 const isDefault = (k: string) => /honolulu|oahu/i.test(k);
 
 /** Returns the chosen set names (all sets if none chosen) and a filter for entries. */
 export function useMatchSets(entries: StashEntry[] | null | undefined) {
-  const sets = useMemo(() => [...new Set((entries ?? []).map(setKey))].filter(Boolean).sort(), [entries]);
+  const sets = useMemo(() => [...new Set((entries ?? []).flatMap(setsOf))].filter(Boolean).sort(), [entries]);
   const [chosen, setChosen] = useState<string[] | null>(null);
   useEffect(() => {
     try { const v = localStorage.getItem(KEY); if (v) setChosen(JSON.parse(v)); } catch {}
@@ -24,7 +27,7 @@ export function useMatchSets(entries: StashEntry[] | null | undefined) {
     setChosen(next);
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
   };
-  const filter = (e: StashEntry) => effective.includes(setKey(e));
+  const filter = (e: StashEntry) => setsOf(e).some((s) => effective.includes(s));
   return { sets, chosen: effective, setChosen: update, filter };
 }
 

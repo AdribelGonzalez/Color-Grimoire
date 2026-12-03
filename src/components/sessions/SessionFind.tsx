@@ -121,7 +121,7 @@ export function SessionFind({ src, insp, using, paper, has, onAdd, onCard }: {
     const out: { e: StashEntry; score: number }[] = [];
     const order = using ? [...stash.entries.filter(uses), ...stash.entries.filter((e) => !uses(e))] : stash.entries;
     for (const e of order) {
-      if (!toks.every((t) => hit(t, [e.code, e.altCode], [e.name, e.brand, e.line, ...e.tags]))) continue;
+      if (!toks.every((t) => hit(t, [e.code, ...e.altCodes], [e.name, e.brand, e.line, ...e.sets, ...e.tags]))) continue;
       const k = `${e.brand}|${normCode(e.code)}|${e.hex}`; // the same marker in two sets of one brand shows once
       if (seen.has(k)) continue;
       seen.add(k);
