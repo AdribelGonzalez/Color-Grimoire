@@ -2,6 +2,7 @@
 // Blends: every blend I save, in one place, and the blend maker. Made from any of my markers (all of them,
 // one set, or one palette), or a palette's color family saved as it is. Each one prints as a blend card,
 // and editing a blend changes its cards on the print sheet too.
+import { ViewToggle, useView } from '@/components/ViewToggle';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TagsSheet } from '@/components/TagsSheet';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
@@ -60,6 +61,7 @@ export function BlendsView() {
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not delete it', undefined, true); }
   }
 
+  const [view, setView] = useView('blends');
   const shown = (list ?? []).filter((b) => f === 'all' || b.source === f);
   const cnt = (k: string) => (list ?? []).filter((b) => k === 'all' || b.source === k).length;
 
@@ -87,6 +89,7 @@ export function BlendsView() {
                 {([['all', 'All'], ['made', 'Made by me'], ['palette', 'From palettes']] as const).map(([k, l]) => (
                   <button key={k} className="filter" aria-pressed={f === k} onClick={() => setF(k)}>{l} · {cnt(k)}</button>
                 ))}
+                <span style={{ marginLeft: 'auto' }}><ViewToggle value={view} onChange={setView} /></span>
               </div>
               {!list.length ? (
                 <div className="lb-empty">
@@ -97,9 +100,9 @@ export function BlendsView() {
               ) : !shown.length ? (
                 <p className="sub">{f === 'made' ? 'No blends of your own yet. Tap ＋ Make a blend.' : 'None saved from a palette yet. In the blend maker, pick a palette and tap one of its families.'}</p>
               ) : (
-                <div className="lb-grid">
+                <div className={`lb-grid ${view === 'grid' ? 'two' : 'one'}`}>
                   <BySet list={shown} colsOf={(b) => b.colors} set={set} hide={cw.hide} onShow={() => setCw({ hide: false })} what="blends"
-                    tile={(b) => <BlendTile key={b.id} b={b} m={m} set={set} onShared={(on) => setList((l) => (l ?? []).map((x) => (x.id === b.id ? { ...x, shared: on } : x)))} onEdit={() => setMaker({ blend: b })} onAdd={() => addCard({ kind: 'myBlend', ref: b.id, mode, ...(set ? { set: set.id } : {}) }, b.name, toast)}
+                    tile={(b) => <BlendTile key={b.id} b={b} m={m} set={set} onTap={view === 'grid' ? () => setMaker({ blend: b }) : undefined} onShared={(on) => setList((l) => (l ?? []).map((x) => (x.id === b.id ? { ...x, shared: on } : x)))} onEdit={() => setMaker({ blend: b })} onAdd={() => addCard({ kind: 'myBlend', ref: b.id, mode, ...(set ? { set: set.id } : {}) }, b.name, toast)}
                       onSwap={() => { if (!set) return; const s = swapToSet(b.colors, set); setMaker({ blend: null, spots: s.cols, was: s.was, name: `${b.name} (${set.short})`, src: 's:' + set.id }); }} />} />
                 </div>
               )}
@@ -113,14 +116,14 @@ export function BlendsView() {
   );
 }
 
-function BlendTile({ b, m, set, onEdit, onAdd, onSwap, onShared, friend, onCopy }: {
-  b: Blend; m: Markers; set: MSet | null; onEdit?: () => void; onAdd?: () => void; onSwap?: () => void;
+function BlendTile({ b, m, set, onTap, onEdit, onAdd, onSwap, onShared, friend, onCopy }: {
+  b: Blend; m: Markers; set: MSet | null; onTap?: () => void; onEdit?: () => void; onAdd?: () => void; onSwap?: () => void;
   onShared?: (on: boolean) => void; friend?: string; onCopy?: () => void;
 }) {
   const [tagging, setTagging] = useState(false);
   const n = b.colors.length, k = b.colors.filter(Boolean).length, pc = palCount(b.colors, m.palettes), miss = set ? missingOf(b.colors, set).length : 0;
   return (
-    <div className={`lb-tile${miss ? ' dim' : ''}`}>
+    <div className={`lb-tile${miss ? ' dim' : ''}`} onClick={onTap}>
       <div className="lb-grad" style={{ background: gradCss(b.colors) }} />
       <Spots cols={b.colors} />
       <b>{b.name}</b>

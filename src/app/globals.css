@@ -247,3 +247,9 @@ a { color: var(--lav-deep); }
 /* "Shared with friends / Only me": plain gray text (still tappable to change it) */
 .share-txt { background: none; border: 0; padding: 0; color: var(--ink-soft); font-size: .8rem; display: inline-flex; align-items: center; cursor: pointer; text-align: left; }
 .share-txt:disabled { opacity: .6; }
+
+/* grid / list switch */
+.view-toggle { display: inline-flex; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; flex: none; }
+.view-toggle button { display: grid; place-items: center; width: 34px; height: 30px; background: var(--field); color: var(--ink-soft); border: 0; padding: 0; }
+.view-toggle button + button { border-left: 2px solid var(--ink); }
+.view-toggle button[aria-pressed='true'] { background: var(--butter); color: #2f2734; }

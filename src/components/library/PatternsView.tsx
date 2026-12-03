@@ -12,6 +12,7 @@ import { loadStash } from '@/lib/data';
 import { buildCodeIndex, type CodeHit } from '@/lib/codes';
 import { CodePad } from '@/components/CodePad';
 import { TagInput } from '@/components/TagInput';
+import { ViewToggle, useView } from '@/components/ViewToggle';
 import { tagKey } from '@/lib/tagMatch';
 import { savePalette } from '@/lib/palettes';
 import { SH, patternArt, patternCard, patternSwatch, shapePaths, type Ctx, type Mode } from '@/lib/templates/draw';
@@ -38,6 +39,7 @@ export function PatternsView() {
   const [f, setF] = useState<'all' | PFrom>('all');
   const [ft, setFt] = useState<string[]>([]);
   const [menu, setMenu] = useState(false);
+  const [view, setView] = useView('patterns');
   const [maker, setMaker] = useState<Maker | null>(null);
   const [, setArtV] = useState(0);
   const bump = useCallback(() => setArtV((v) => v + 1), []);
@@ -126,7 +128,7 @@ export function PatternsView() {
           {(friends.length > 0 || whose === 'shared') && <MineOrShared value={whose} onChange={setWhose} count={friends.length} />}
           {whose === 'shared' ? (
             !friends.length ? <p className="sub">Nothing shared with you yet. Your friend&apos;s patterns show up here.</p> : (
-              <div className="lb-grid">
+              <div className="lb-grid one">
                 {friends.map((p) => <PatternTile key={p.id} p={p} set={set} photo={photoUrl(p.image_path, bump)} friend={p.owner_name} onCopy={() => copy(p)} />)}
               </div>
             )
@@ -135,6 +137,7 @@ export function PatternsView() {
               <div className="lb-filter">
                 <button className="filter" aria-pressed={menu} aria-expanded={menu} onClick={() => setMenu(!menu)}>☰ Filter{active ? ` · ${active}` : ''}</button>
                 {active > 0 && <button className="share-txt" onClick={() => { setF('all'); setFt([]); setCw({ id: 'all' }); }}>Clear</button>}
+                <span style={{ marginLeft: 'auto' }}><ViewToggle value={view} onChange={setView} /></span>
               </div>
               {menu && (
                 <div className="lb-fmenu">
@@ -160,10 +163,10 @@ export function PatternsView() {
                   <span>Tap <b>📷 Add a picture</b> for a pattern you drew or saved, or <b>✏️ Make a pattern</b> to make a simple repeat with your markers.</span>
                 </div>
               ) : !shown.length ? <p className="sub">Nothing matches.</p> : (
-                <div className="lb-grid">
+                <div className={`lb-grid ${view === 'grid' ? 'two' : 'one'}`}>
                   <BySet list={shown} colsOf={(p) => p.colors} set={set} hide={cw.hide} onShow={() => setCw({ hide: false })} what="patterns"
                     tile={(p) => <PatternTile key={p.id} p={p} set={set} photo={photoUrl(p.image_path, bump)} onShared={(on) => setList((l) => (l ?? []).map((x) => (x.id === p.id ? { ...x, shared: on } : x)))}
-                      onEdit={() => setMaker(p.spec ? { kind: 'make', p } : { kind: 'pic', p })} onPalette={() => toPalette(p)}
+                      onTap={view === 'grid' ? () => setMaker(p.spec ? { kind: 'make', p } : { kind: 'pic', p }) : undefined} onEdit={() => setMaker(p.spec ? { kind: 'make', p } : { kind: 'pic', p })} onPalette={() => toPalette(p)}
                       onAdd={() => addCard({ kind: 'pattern', ref: p.id, mode, ...(set ? { set: set.id } : {}) }, p.name, toast)}
                       onSwap={() => {
                         if (!set) return;
@@ -184,13 +187,13 @@ export function PatternsView() {
   );
 }
 
-function PatternTile({ p, set, photo, onEdit, onPalette, onAdd, onSwap, onShared, friend, onCopy }: {
-  p: Pattern; set: MSet | null; photo: string | null | undefined; onEdit?: () => void; onPalette?: () => void; onAdd?: () => void; onSwap?: () => void;
+function PatternTile({ p, set, photo, onTap, onEdit, onPalette, onAdd, onSwap, onShared, friend, onCopy }: {
+  p: Pattern; set: MSet | null; photo: string | null | undefined; onTap?: () => void; onEdit?: () => void; onPalette?: () => void; onAdd?: () => void; onSwap?: () => void;
   onShared?: (on: boolean) => void; friend?: string; onCopy?: () => void;
 }) {
   const miss = set ? missingOf(p.colors, set).length : 0;
   return (
-    <div className={`lb-tile${miss ? ' dim' : ''}`}>
+    <div className={`lb-tile${miss ? ' dim' : ''}`} onClick={onTap}>
       <div className="lb-thumb" dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">${patternSwatch(p.spec, photo, 0.5, 0.5, 119, 119, 9, false)}</svg>` }} />
       <b>{p.name}</b>
       <small>{FROM_TXT[p.source]}{p.link ? ` · 🔗 ${shortLink(p.link)}` : ''}{p.tags.length ? ' · ' + p.tags.join(', ') : ''}</small>

@@ -115,3 +115,15 @@ p.lb-div { font-family: var(--font-body, inherit); font-weight: 400; font-size: 
 .lb-fmenu { display: grid; gap: 6px; padding: 10px 12px; margin-bottom: 10px; border: 2px solid var(--ink); border-radius: 14px; background: var(--field); }
 .lb-fmenu h4 { margin: 4px 0 0; font-size: .8rem; font-weight: 600; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; }
 .lb-fmenu .lb-hidechk { font-size: .85rem; }
+
+/* two columns: just the picture and name, tap to open */
+.lb-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 720px) { .lb-grid.two { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.lb-grid.two .lb-tile { padding: 6px; gap: 4px; cursor: pointer; }
+.lb-grid.two .lb-tile > b { font-size: 1rem; }
+.lb-grid.two .lb-tile > small, .lb-grid.two .lb-tile .lb-spots, .lb-grid.two .lb-tile .lb-inset, .lb-grid.two .lb-tile .tp-opts { display: none; }
+/* one column: picture on the left, details on the right */
+.lb-grid.one { grid-template-columns: minmax(0, 1fr); }
+.lb-grid.one .lb-tile:has(> .lb-thumb) { grid-template-columns: 110px minmax(0, 1fr); column-gap: 12px; }
+.lb-grid.one .lb-tile > .lb-thumb { grid-row: 1 / span 8; align-self: start; }
+.lb-grid.one .lb-tile:has(> .lb-thumb) > :not(.lb-thumb) { grid-column: 2; }

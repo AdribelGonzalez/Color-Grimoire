@@ -7,6 +7,7 @@ import { loadSharedWithMe } from '@/lib/sharing';
 import { FromTag, MineOrShared } from '@/components/Share';
 import { Flower } from '@/components/Flower';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
+import { ViewToggle, useView } from '@/components/ViewToggle';
 
 export default function PalettesPage() {
   const mine = useAsync(loadPalettes);
@@ -14,6 +15,7 @@ export default function PalettesPage() {
   const [whose, setWhose] = useState<'mine' | 'shared'>('mine');
   const { data, error, loading } = whose === 'mine' ? mine : friends;
   const [tag, setTag] = useState<string | null>(null);
+  const [view, setView] = useView('palettes');
   const tags = useMemo(() => [...new Set((data ?? []).flatMap((p) => p.tags))].sort(), [data]);
   const shown = (data ?? []).filter((p) => !tag || p.tags.includes(tag)) as (Palette & { owner_name?: string })[];
   return (
@@ -46,7 +48,18 @@ export default function PalettesPage() {
             <Link href="/palettes/new" className="btn primary">Extract from a screenshot</Link>
           </section>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
+        {shown.length > 0 && <div className="flex justify-end"><ViewToggle value={view} onChange={setView} /></div>}
+        {view === 'grid' ? (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {shown.map((p) => (
+              <Link key={p.id} href={`/palettes/${p.id}`} className="card grid content-start gap-1.5 no-underline" style={{ color: 'var(--ink)', padding: 10 }}>
+                <b className="line-clamp-2 font-[family-name:var(--font-display)] text-[1.1rem] leading-tight">{p.name}</b>
+                <div className="flex flex-wrap gap-0.5">{p.palette_colors.map((c) => <Flower key={c.id} hex={c.hex} size={24} tilt={c.id} />)}</div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+        <div className="grid gap-4">
           {shown.map((p) => (
             <Link key={p.id} href={`/palettes/${p.id}`} className="card grid gap-2 no-underline" style={{ color: 'var(--ink)' }}>
               <h2 className="text-[1.8rem]">{p.name}</h2>
@@ -59,6 +72,7 @@ export default function PalettesPage() {
             </Link>
           ))}
         </div>
+        )}
       </main>
     </>
   );

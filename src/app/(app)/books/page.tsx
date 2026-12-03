@@ -6,6 +6,7 @@ import { BOOK_COLS, findMissingCovers, FORMATS, isPRH, MY_BOOK_COLS, myFormats, 
 import { supabase } from '@/lib/supabase';
 import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
 import { ErrorNote, Loading, PageHead, PencilButton, useAsync, useToast } from '@/components/ui';
+import { ViewToggle, useView } from '@/components/ViewToggle';
 
 async function load() {
   const sb = supabase();
@@ -27,6 +28,7 @@ export default function BooksPage() {
   const [artist, setArtist] = useState<string | null>(null);
   const [format, setFormat] = useState<BookFormat | null>(null);
   const [q, setQ] = useState('');
+  const [view, setView] = useView('books');
   const [edit, setEdit] = useState<Book | 'new' | null>(null);
   const toast = useToast();
   const [covers, setCovers] = useState<{ done: number; total: number } | null>(null);
@@ -68,10 +70,13 @@ export default function BooksPage() {
         {error && <ErrorNote error={error} />}
         {data && (
           <section className="card grid gap-3">
-            <label className="relative block max-w-[360px]">
-              <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
-              <input type="search" className="input" style={{ paddingLeft: 36, borderRadius: 999 }} placeholder="Find a title or artist" value={q} onChange={(e) => setQ(e.target.value)} />
-            </label>
+            <div className="flex items-center gap-2">
+              <label className="relative block min-w-0 max-w-[360px] flex-1">
+                <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
+                <input type="search" className="input" style={{ paddingLeft: 36, borderRadius: 999 }} placeholder="Find a title or artist" value={q} onChange={(e) => setQ(e.target.value)} />
+              </label>
+              <span className="ml-auto"><ViewToggle value={view} onChange={setView} /></span>
+            </div>
             <div className="scroll-x">
               <button className="filter" aria-pressed={!pub} onClick={() => setPub(null)}>All publishers</button>
               <button className="filter" aria-pressed={pub === 'prh'} onClick={() => setPub(pub === 'prh' ? null : 'prh')}>Penguin Random House</button>
@@ -86,6 +91,18 @@ export default function BooksPage() {
               {artists.map((a) => <button key={a} className="filter" aria-pressed={artist === a} onClick={() => setArtist(artist === a ? null : a)}>{a}</button>)}
             </div>
             {shown.length === 0 && <p className="empty">No books here yet.</p>}
+            {view === 'grid' ? (
+              <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4 lg:grid-cols-6">
+                {shown.map((b) => (
+                  <li key={b.id} className="min-w-0">
+                    <Link href={`/books/${b.id}`} className="grid justify-items-center gap-1 text-center no-underline" style={{ color: 'var(--ink)' }}>
+                      <Cover book={b} width={120} />
+                      <b className="line-clamp-2 text-sm leading-tight">{b.title}</b>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
             <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
               {shown.map((b) => {
                 const m = mineBy.get(b.id);
@@ -115,6 +132,7 @@ export default function BooksPage() {
                 );
               })}
             </ul>
+            )}
           </section>
         )}
       </main>
