@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { BookOpen, Download, Layers, LogOut, Moon, Sparkles, Sun, SunMoon, Tag, Trophy } from 'lucide-react';
+import { Blend, BookOpen, Download, Layers, LogOut, Moon, Shapes, Sparkles, Sun, SunMoon, Tag, Trophy } from 'lucide-react';
 import { buildBackup, download, stashCsv } from '@/lib/backup';
 import { storageUsage, supabase } from '@/lib/supabase';
 import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
@@ -78,6 +78,8 @@ export default function MorePage() {
       <PageHead eyebrow="Settings" title="More" />
       <main className="wrap">
         <nav className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="More places">
+          <Link href="/blends" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Blend size={26} /><b>Blends</b><span className="sub text-xs">Your blend library and the blend maker</span></Link>
+          <Link href="/patterns" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Shapes size={26} /><b>Patterns</b><span className="sub text-xs">Pictures of patterns, and the pattern maker</span></Link>
           <Link href="/tags" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Tag size={26} /><b>Tags</b><span className="sub text-xs">Everything by tag, in one view</span></Link>
           <Link href="/paper" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Layers size={26} /><b>Paper lab</b><span className="sub text-xs">How colors look on your paper</span></Link>
           <Link href="/catalog" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Sparkles size={26} /><b>My sets</b><span className="sub text-xs">Mark what you own</span></Link>

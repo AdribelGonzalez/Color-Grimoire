@@ -1,23 +1,36 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect } from 'react';
-import { Palette, Sparkles, MapPin, BookOpen, Menu, Home, Printer } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Palette, Sparkles, MapPin, BookOpen, Menu, Home, Printer, Blend, Shapes } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
 
-const TABS = [
+// Blends and Patterns sit in the side rail on wide screens. The phone's bottom bar has no room for them,
+// so there they're reached from More (which shows as the current tab while one of them is open).
+const LIB = (p: string) => p.startsWith('/blends') || p.startsWith('/patterns');
+const TABS: { href: string; label: string; icon: typeof Home; match?: (p: string, wide: boolean) => boolean; wideOnly?: boolean }[] = [
   { href: '/', label: 'Home', icon: Home, match: (p: string) => p === '/' },
   { href: '/stash', label: 'Stash', icon: Sparkles, match: (p: string) => p.startsWith('/stash') || p.startsWith('/catalog') },
   { href: '/palettes', label: 'Palettes', icon: Palette },
   { href: '/planner', label: 'Planner', icon: MapPin, match: (p: string) => p.startsWith('/planner') || p.startsWith('/finished') },
   { href: '/books', label: 'Books', icon: BookOpen },
   { href: '/templates', label: 'Templates', icon: Printer },
-  { href: '/more', label: 'More', icon: Menu, match: (p: string) => p.startsWith('/more') || p.startsWith('/paper') || p.startsWith('/tags') },
+  { href: '/blends', label: 'Blends', icon: Blend, wideOnly: true },
+  { href: '/patterns', label: 'Patterns', icon: Shapes, wideOnly: true },
+  { href: '/more', label: 'More', icon: Menu, match: (p: string, wide: boolean) => p.startsWith('/more') || p.startsWith('/paper') || p.startsWith('/tags') || (!wide && LIB(p)) },
 ];
 
 export function AppNav() {
   const path = usePathname();
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = matchMedia('(min-width: 900px)');
+    const fn = () => setWide(mq.matches);
+    fn();
+    mq.addEventListener('change', fn);
+    return () => mq.removeEventListener('change', fn);
+  }, []);
   // count in-app page changes so Back buttons know whether there's a previous view
   useEffect(() => {
     try { sessionStorage.setItem('cg-depth', String(+(sessionStorage.getItem('cg-depth') || 0) + 1)); } catch {}
@@ -39,10 +52,10 @@ export function AppNav() {
   }, []);
   return (
     <nav className="tabbar" aria-label="Main">
-      {TABS.map(({ href, label, icon: Icon, match }) => {
-        const active = match ? match(path) : path.startsWith(href);
+      {TABS.map(({ href, label, icon: Icon, match, wideOnly }) => {
+        const active = match ? match(path, wide) : path.startsWith(href);
         return (
-          <Link key={href} href={href} className="tab" aria-current={active ? 'page' : undefined}>
+          <Link key={href} href={href} className={wideOnly ? 'tab wide-only' : 'tab'} aria-current={active ? 'page' : undefined}>
             <Icon size={24} strokeWidth={2.4} />
             <span>{label}</span>
           </Link>

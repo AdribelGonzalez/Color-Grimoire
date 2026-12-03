@@ -3,19 +3,23 @@
 // A card only remembers where it comes from (a palette, a page plan, or blank) and where it sits.
 import { currentUserId, supabase } from '@/lib/supabase';
 import {
-  BLEND_MAX, BLEND_MIN, CARD_SIZES, DEFAULT_SET, FONTS, MODES, PAPERS, SH, blendCard, blendGroups, blendN, blendSpots, pagePalette, paletteCard,
-  type BlendGroup, type Ctx, type FontKey, type Mode, type PaperKey,
+  BLEND_MAX, BLEND_MIN, CARD_SIZES, DEFAULT_SET, FONTS, MODES, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SH, blankPage, blendCard, blendGroups, blendN, blendSpots, pagePalette, paletteCard, patternCard,
+  type BlendGroup, type Ctx, type FontKey, type Mode, type PaperKey, type PatSpec, type TColor,
 } from './draw';
 import { planArt, type Sources, type TPalette, type TPlan } from './sources';
+import { photoUrl } from '@/lib/library/patterns';
+import { missingOf, setOf, swapToSet, type LColor, type MSet } from '@/lib/library/markers';
 
 export type Span = [number, number];
 export interface Pos { s: number; c: number; r: number }
 /**
- * Card kinds. More are planned (pattern cards: small or tall, and blends from a blend library).
+ * Card kinds: palette cards, a palette's blend families, page palettes, blank cards, and from the
+ * libraries a blend I made or saved (myBlend) and a pattern card (small, or tall), plus a blank pattern card
+ * and a blank page palette (blankPage). A card with no spot (pos null) is in the basket.
  * A new kind needs: spanOf, infoOf, drawItem, KINDS and clean() below, plus a picker tab in PrintSheet.
  * A saved sheet keeps kinds this version doesn't know in `later`, so an older open tab can't drop them.
  */
-export type Kind = 'card' | 'blend' | 'page' | 'blankCard' | 'blankBlend';
+export type Kind = 'card' | 'blend' | 'page' | 'blankCard' | 'blankBlend' | 'myBlend' | 'pattern' | 'blankPattern' | 'blankPage';
 export interface Item {
   id: number;
   kind: Kind;
@@ -27,18 +31,28 @@ export interface Item {
   plan?: string;
   /** palette card size: 6 to 24 colors */
   size?: number;
-  /** blend card: the color family, and how many spots (2 to 12) */
+  /** blend card: the color family, and how many spots (2 to 12); blank pattern card and blank page palette: how many spots */
   family?: string;
   n?: number;
+  /** blend or pattern id, for cards from the Blends and Patterns libraries */
+  ref?: string;
+  /** pattern card (and blank pattern card): tall (2 squares) instead of small (1 square) */
+  tall?: boolean;
+  /** pattern card: the color spots left empty, to swatch my own markers in */
+  empty?: boolean;
+  /** the set I'm coloring this card with (a set id from "I'm coloring with"): every color the set doesn't
+   *  have becomes my closest marker in it. None = the colors as they were planned. */
+  set?: string;
 }
 export type NewItem = Omit<Item, 'id' | 'pos'>;
 export interface SheetState { sheets: number; items: Item[]; next: number }
 export const EMPTY_SHEET: SheetState = { sheets: 1, items: [], next: 1 };
 
 const cellsOf = (w: number, h: number): Span => [Math.round(w / 144), Math.round(h / 189)];
-export function spanOf(it: Pick<Item, 'kind' | 'size'>): Span {
-  if (it.kind === 'page') return [2, 2];
-  if (it.kind === 'blend' || it.kind === 'blankBlend') return [1, 2];
+export function spanOf(it: Pick<Item, 'kind' | 'size' | 'tall'>): Span {
+  if (it.kind === 'page' || it.kind === 'blankPage') return [2, 2];
+  if (it.kind === 'blend' || it.kind === 'blankBlend' || it.kind === 'myBlend') return [1, 2];
+  if (it.kind === 'pattern' || it.kind === 'blankPattern') return it.tall ? [1, 2] : [1, 1];
   const [w, h] = CARD_SIZES[it.size ?? 8] ?? CARD_SIZES[8];
   return cellsOf(w, h);
 }
@@ -114,6 +128,11 @@ export function groupOf(pal: TPalette | undefined, family: string | undefined): 
   return pal ? blendGroups(pal).find((g) => g.title === family) : undefined;
 }
 export function infoOf(it: Item, src: Sources | null): Info {
+  const inf = baseInfo(it, src), s = setFor(it, src);
+  if (s) inf.what += ` · ${s.short} markers`;
+  return inf;
+}
+function baseInfo(it: Item, src: Sources | null): Info {
   const span = spanOf(it);
   const pal = it.pal ? src?.pal.get(it.pal) : undefined;
   switch (it.kind) {
@@ -133,6 +152,19 @@ export function infoOf(it: Item, src: Sources | null): Info {
       return { title: 'Blank palette card', label: `blank ${it.size}-spot palette card`, what: `${it.size} empty spots, to fill in by hand`, span, ok: true };
     case 'blankBlend':
       return { title: 'Blank blend card', label: `blank ${it.n}-color blend card`, what: `${it.n} empty spots, to fill in by hand`, span, ok: true };
+    case 'myBlend': {
+      const b = it.ref ? src?.blends.get(it.ref) : undefined;
+      // if the library couldn't be read this time, the card isn't treated as gone
+      return { title: b?.name ?? 'Blend', label: `${b?.name ?? 'A'} blend card`, what: `Blend card · ${b ? b.colors.length + ' colors · ' : ''}from your blend library`, span, ok: !!b || !src?.libLoaded };
+    }
+    case 'pattern': {
+      const p = it.ref ? src?.patterns.get(it.ref) : undefined;
+      return { title: p?.name ?? 'Pattern', label: `${p?.name ?? 'A'} pattern card`, what: `Pattern card · ${it.tall ? 'tall' : 'small'}${it.empty ? ' · empty color spots' : ''}${p?.image_path ? ' · the picture prints in color' : ''}`, span, ok: !!p || !src?.libLoaded };
+    }
+    case 'blankPage':
+      return { title: 'Blank page palette', label: `blank page palette (${it.n} spots)`, what: `${it.n} empty spots and a box for the page, to fill in by hand`, span, ok: true };
+    case 'blankPattern':
+      return { title: 'Blank pattern card', label: `blank ${it.n}-color pattern card`, what: `${it.n} empty spots · ${it.tall ? 'tall' : 'small'}, to fill in by hand`, span, ok: true };
   }
 }
 /** The card's drawing, at 0,0, in its own print mode. */
@@ -141,30 +173,85 @@ export function drawItem(it: Item, src: Sources | null, ctx: Ctx, onArt: () => v
   const pal = it.pal ? src?.pal.get(it.pal) : undefined;
   switch (it.kind) {
     case 'card':
-      return paletteCard(it.size ?? 8, pal ? { title: pal.name, colors: pal.colors.slice(0, it.size) } : null, c);
+      return paletteCard(it.size ?? 8, pal ? { title: pal.name, ...forSet(pal.colors.slice(0, it.size), it, src) } : null, c);
     case 'blend': {
       const g = groupOf(pal, it.family);
       if (!g) return blendCard(null, it.n ?? 5, c);
-      return blendCard({ title: g.title, spots: blendSpots(g, it.n ?? blendN(g)), pal: g.pal, offset: g.offset }, 0, c);
+      const { colors, foot } = forSet(blendSpots(g, it.n ?? blendN(g)), it, src);
+      return blendCard({ title: g.title, spots: colors, pal: g.pal, offset: g.offset, foot }, 0, c);
     }
     case 'page': {
       const plan = it.plan ? src?.plan.get(it.plan) : undefined;
       if (!plan || !src) return '';
-      return drawPage(plan, src, c, onArt);
+      return drawPage(plan, src, c, onArt, it.set);
     }
     case 'blankCard':
       return paletteCard(it.size ?? 8, null, c);
     case 'blankBlend':
       return blendCard(null, it.n ?? 5, c);
+    case 'myBlend': {
+      const b = it.ref ? src?.blends.get(it.ref) : undefined;
+      if (!b) return blendCard(null, 5, c);
+      const { colors, foot } = forSet(b.colors, it, src);
+      return blendCard({ title: b.name, spots: colors, pal: b.card_label || 'My blend', offset: 0, foot }, 0, c);
+    }
+    case 'pattern': {
+      const p = it.ref ? src?.patterns.get(it.ref) : undefined;
+      if (!p) return patternCard({ name: '', spec: null, photo: null, colors: [] }, !!it.tall, c);
+      const { colors, foot } = forSet(p.colors, it, src);
+      // the made pattern's own colors switch too, so Filled prints it in the set's markers
+      const to = new Map(p.colors.map((x, i) => [x?.hex.toLowerCase() ?? '', colors[i]]));
+      const sw = (x: { hex: string }) => to.get(x.hex.toLowerCase()) ?? x;
+      const spec: PatSpec | null = p.spec && it.set ? { ...p.spec, bg: p.spec.bg && sw(p.spec.bg), cols: p.spec.cols.map(sw) } : p.spec;
+      return patternCard({ name: p.name, spec, photo: photoUrl(p.image_path, onArt), colors: it.empty ? colors.map(() => null) : colors, foot: it.empty ? undefined : foot }, !!it.tall, c);
+    }
+    case 'blankPage':
+      return blankPage(it.n ?? 16, c);
+    case 'blankPattern':
+      return patternCard({ name: '', spec: null, colors: Array<null>(it.n ?? 4).fill(null), blank: true }, !!it.tall, c);
   }
 }
-export function drawPage(plan: TPlan, src: Sources, ctx: Ctx, onArt: () => void): string {
+/** The page card. With a set, the palette and the pins on the page switch together (one page color, one
+ *  marker), and Filled shows the page in those markers. */
+export function drawPage(plan: TPlan, src: Sources, ctx: Ctx, onArt: () => void, set?: string): string {
   const pp = src.pal.get(plan.palKey);
-  const art = planArt(plan, onArt);
+  let colors: TColor[] = (plan.colors ?? pp?.colors ?? []).slice(0, 32), page = plan;
+  const want = setFor({ set }, src), k = (c: { code: string; hex: string }) => (c.code + '|' + c.hex).toLowerCase();
+  if (want) {
+    const each = new Map<string, TColor>();
+    for (const c of [...colors, ...plan.pins.map((p) => ({ code: p.code, hex: p.hex, name: '' }))]) if (!each.has(k(c))) each.set(k(c), c);
+    const list = [...each.values()], out = swapToSet(list.map(asL), want).cols;
+    const to = new Map(list.map((c, i) => [k(c), out[i] ?? c]));
+    colors = colors.map((c) => to.get(k(c)) ?? c);
+    page = { ...plan, pins: plan.pins.map((p) => { const m = to.get(k(p)); return m ? { ...p, code: p.code && m.code, hex: m.hex } : p; }) };
+  }
+  const all = [...colors, ...page.pins.filter((p) => p.code).map((p) => ({ code: p.code, hex: p.hex, name: '' }))].map(asL);
+  const one = want && !missingOf(all, want).length ? want : src.markers ? setOf(all, src.markers.sets) : null;
+  const art = planArt(page, onArt);
   return pagePalette({
-    title: pp?.name ?? plan.name, label: plan.name, colors: (pp?.colors ?? []).slice(0, 32),
-    pins: plan.pins, lineUrl: art?.lineUrl ?? null, fillUrl: art?.fillUrl ?? null, aspect: art?.aspect ?? 0.85,
+    title: pp?.name ?? plan.name, label: plan.name, colors,
+    pins: page.pins, lineUrl: art?.lineUrl ?? null, fillUrl: art?.fillUrl ?? null, aspect: art?.aspect ?? 0.85, foot: one ? setLabel(one) : undefined,
   }, ctx);
+}
+
+// ------------------------------------------------------------------ the set a card is colored with
+/** Card kinds whose colors can switch to a set. */
+export const takesSet = (k: Kind) => k === 'card' || k === 'blend' || k === 'page' || k === 'myBlend' || k === 'pattern';
+/** The set a card switches to, if I still have it. */
+export const setFor = (it: Pick<Item, 'set'>, src: Sources | null): MSet | null => (it.set && src?.markers?.sets.find((s) => s.id === it.set)) || null;
+/** A set's name for the card footer: "Ohuhu · Bobbie Goods 48" (the brand once). */
+export const setLabel = (s: MSet) => (s.brand && !s.short.toLowerCase().includes(s.brand.toLowerCase()) ? `${s.brand} · ${s.short}` : s.short);
+/** A card color as the libraries keep one (key null when unknown). */
+export const asL = (c: TColor | LColor | null): LColor | null => c && { key: c.key ?? null, code: c.code, hex: c.hex, name: c.name };
+/** A card's colors with its set: each one the set doesn't have becomes my closest marker in it. Plus the
+ *  footer: the one set every color comes from, if there is one (the card's own set first). */
+export function forSet(cols: (TColor | LColor | null)[], it: Pick<Item, 'set'>, src: Sources | null): { colors: (TColor | null)[]; foot?: string } {
+  const sets = src?.markers?.sets;
+  if (!sets) return { colors: cols };
+  const want = setFor(it, src);
+  const out = want ? swapToSet(cols.map(asL), want).cols : cols.map(asL);
+  const one = want && !missingOf(out, want).length ? want : setOf(out, sets);
+  return { colors: out, foot: one ? setLabel(one) : undefined };
 }
 
 // ------------------------------------------------------------------ saved between visits (with my account, and on this device)
@@ -185,7 +272,7 @@ export interface Saved {
 }
 export const DEFAULT_SAVED: Saved = { v: 1, savedAt: 0, style: DEFAULT_STYLE, paper: 'letter', fillGaps: true, sample: { pal: null, plan: null }, sheet: EMPTY_SHEET };
 
-const KINDS: Kind[] = ['card', 'blend', 'page', 'blankCard', 'blankBlend'];
+const KINDS: Kind[] = ['card', 'blend', 'page', 'blankCard', 'blankBlend', 'myBlend', 'pattern', 'blankPattern', 'blankPage'];
 const isMode = (m: unknown): m is Mode => typeof m === 'string' && m in MODES;
 /** Accept only what this version understands, so an odd saved value can't break the page. */
 function clean(raw: unknown): Saved | null {
@@ -216,6 +303,12 @@ function clean(raw: unknown): Saved | null {
     if (t.kind === 'card' || t.kind === 'blankCard') it.size = CARD_SIZES[t.size ?? 0] ? t.size : 8;
     if (t.kind === 'blend' || t.kind === 'blankBlend') it.n = clampN(t.n ?? 5);
     if (t.family) it.family = String(t.family);
+    if (t.ref) it.ref = String(t.ref);
+    if ((t.kind === 'pattern' || t.kind === 'blankPattern') && t.tall) it.tall = true;
+    if (t.kind === 'pattern' && t.empty) it.empty = true;
+    if (takesSet(t.kind) && typeof t.set === 'string' && t.set) it.set = t.set;
+    if (t.kind === 'blankPage') it.n = Math.max(PAGE_SPOTS[0], Math.min(PAGE_SPOTS[1], Math.round(+(t.n ?? 16)) || 16));
+    if (t.kind === 'blankPattern') it.n = Math.max(1, Math.min(PATTERN_SPOTS(!!it.tall), Math.round(+(t.n ?? 4)) || 4));
     const p = t.pos;
     if (p && [p.s, p.c, p.r].every(Number.isInteger) && p.s >= 0 && p.s < sheets) it.pos = { s: p.s, c: p.c, r: p.r };
     return it;
@@ -262,4 +355,34 @@ export async function saveRemote(s: Saved): Promise<boolean> {
     const { error } = await supabase().from('print_sheets').upsert({ user_id, data: s });
     return !error;
   } catch { return false; }
+}
+
+/**
+ * Add one card to the print sheet's basket from another page (Blends, Patterns): it waits there until I
+ * put it on a sheet in the Templates tab. Saved on this device and with my account, like the Templates tab does.
+ * Returns how many cards the basket has now, and an undo.
+ */
+export async function addToBasket(card: NewItem): Promise<{ inBasket: number; undo: () => Promise<void> }> {
+  const { saved } = await loadSaved();
+  const before = saved;
+  const st = cloneSheet(saved.sheet);
+  st.items.push({ ...card, id: st.next++, pos: null });
+  const next: Saved = { ...saved, sheet: st, savedAt: Date.now() };
+  saveLocal(next);
+  await saveRemote(next);
+  return {
+    inBasket: waiting(st).length,
+    undo: async () => { const back = { ...before, savedAt: Date.now() }; saveLocal(back); await saveRemote(back); },
+  };
+}
+
+/** Put every card in the basket on the sheets, biggest first, as tight as they go; adds sheets when they're full. Mutates st; returns the cards placed. */
+export function placeAll(st: SheetState): Item[] {
+  const list = waiting(st).sort((a, b) => spanOf(b)[0] * spanOf(b)[1] - spanOf(a)[0] * spanOf(a)[1] || a.id - b.id);
+  for (const it of list) {
+    let p = firstFree(st, it);
+    while (!p && st.sheets < 50) { st.sheets++; p = firstFree(st, it); }
+    it.pos = p;
+  }
+  return list.filter((t) => t.pos);
 }
