@@ -406,9 +406,9 @@ function PictureImport({ p, pal, m, set, ctx, toast, onClose, onSaved, onDelete 
           );
         }) : <p className="sub">No colors found.</p>}
         {typed.map((c, i) => (
-          <div key={i} className="lb-pirow">
+          <div key={i} className="lb-pirow one">
             <i style={{ background: c.hex }} />
-            <span><b>{c.code || c.hex}</b> {c.name}</span>
+            <span className="lb-pitxt"><b>{c.code || c.hex}</b> {c.name}</span>
             <button className="tp-x" title="Take it out" onClick={() => setTyped(typed.filter((x) => x !== c))}>✕</button>
           </div>
         ))}
