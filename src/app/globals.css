@@ -243,7 +243,10 @@ a { color: var(--lav-deep); }
 /* chips in a sideways-scrolling row keep their size (the row scrolls; they don't squash) */
 .scroll-x > * { flex-shrink: 0; }
 @media (min-width: 900px) {
-  .tabbar { top: 0; right: auto; width: 96px; flex-direction: column; justify-content: flex-start; gap: 6px; border-top: 0; border-right: 3px solid var(--ink); padding: calc(18px + env(safe-area-inset-top, 0px)) 6px 18px; }
+  .tabbar { top: 0; right: auto; width: 96px; flex-direction: column; justify-content: flex-start; gap: 6px; border-top: 0; border-right: 3px solid var(--ink); padding: calc(18px + env(safe-area-inset-top, 0px)) 6px 18px; overflow-y: auto; scrollbar-width: none; }
+  .tabbar::-webkit-scrollbar { display: none; }
+  /* ten tabs: on a short laptop screen the rail scrolls instead of cutting off More */
+  .tabbar .tab { flex: none; }
   .tab { font-size: 1rem; padding: 8px 4px; }
   .app-main { padding-left: 96px; padding-bottom: 40px; }
   .toast { bottom: 28px; }

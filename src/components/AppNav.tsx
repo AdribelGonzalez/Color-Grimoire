@@ -2,24 +2,25 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Palette, Sparkles, MapPin, BookOpen, Menu, Home, Blend, Shapes, Paintbrush } from 'lucide-react';
+import { Palette, Sparkles, MapPin, BookOpen, Menu, Home, Blend, Shapes, Paintbrush, Printer } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
 
-// Blends and Sessions sit in the side rail on wide screens; the phone's bottom bar has no room for them, so
-// there they're reached from More (and Sessions from Home too). Templates lives under More everywhere.
-// More shows as the current tab while they're open.
-const LIB = (p: string) => p.startsWith('/blends') || p.startsWith('/sessions');
+// Templates, Blends and Sessions sit in the side rail on wide screens; the phone's bottom bar has no room for
+// them, so there they're reached from More (and Sessions from Home too). On the phone, More shows as the
+// current tab while they're open.
+const LIB = (p: string) => p.startsWith('/templates') || p.startsWith('/blends') || p.startsWith('/sessions');
 const TABS: { href: string; label: string; icon: typeof Home; match?: (p: string, wide: boolean) => boolean; wideOnly?: boolean }[] = [
   { href: '/', label: 'Home', icon: Home, match: (p: string) => p === '/' },
   { href: '/stash', label: 'Stash', icon: Sparkles, match: (p: string) => p.startsWith('/stash') || p.startsWith('/catalog') },
   { href: '/palettes', label: 'Palettes', icon: Palette },
   { href: '/planner', label: 'Planner', icon: MapPin, match: (p: string) => p.startsWith('/planner') || p.startsWith('/finished') },
   { href: '/books', label: 'Books', icon: BookOpen },
+  { href: '/templates', label: 'Templates', icon: Printer, wideOnly: true },
   { href: '/patterns', label: 'Patterns', icon: Shapes },
   { href: '/blends', label: 'Blends', icon: Blend, wideOnly: true },
   { href: '/sessions', label: 'Sessions', icon: Paintbrush, wideOnly: true },
-  { href: '/more', label: 'More', icon: Menu, match: (p: string, wide: boolean) => p.startsWith('/more') || p.startsWith('/paper') || p.startsWith('/tags') || p.startsWith('/templates') || (!wide && LIB(p)) },
+  { href: '/more', label: 'More', icon: Menu, match: (p: string, wide: boolean) => p.startsWith('/more') || p.startsWith('/paper') || p.startsWith('/tags') || (!wide && LIB(p)) },
 ];
 
 export function AppNav() {
