@@ -37,6 +37,7 @@ p.lb-div { font-family: var(--font-body, inherit); font-weight: 400; font-size: 
 /* the three makers share one modal layout: controls on the left, the live card on the right */
 .lb-box { grid-template-rows: auto minmax(0, 1fr) auto !important; width: min(1120px, 100%) !important; }
 .lb-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; min-height: 0; overflow: hidden; border-top: 2.5px solid var(--ink); }
+.lb-body.solo { grid-template-columns: minmax(0, 1fr); }
 .lb-main { overflow: auto; padding: 12px 16px; display: grid; gap: 12px; align-content: start; grid-auto-rows: max-content; }
 .lb-side { overflow: auto; padding: 12px 14px; border-left: 2px dashed var(--lav); background: var(--field); display: grid; gap: 8px; align-content: start; grid-auto-rows: max-content; justify-items: center; text-align: center; }
 .lb-side .sub { margin: 0; }

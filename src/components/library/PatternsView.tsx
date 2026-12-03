@@ -437,9 +437,7 @@ function PictureImport({ p, pal, m, set, ctx, toast, onClose, onSaved, onDelete 
         <b>Your pattern card</b>
         <ModeChips mode={mode} setMode={setMode} />
         <CardSvg w={144} h={189} body={patternCard({ name: finalName, spec: null, photo: shot, colors: cardColors }, false, { ...ctx, mode })} scale={1.6} />
-      </> : <>
-        {byPal && palName && <><b>Palette</b><span className="sub">{palName}</span><Spots cols={typed} /></>}
-      </>}
+      </> : byPal && palName ? <><b>Palette</b><span className="sub">{palName}</span><Spots cols={typed} /></> : null}
       foot={<>
         <span>{p ? <button className="btn small lb-del" onClick={() => onDelete(p)}>🗑 Delete this pattern</button> : <span />}</span>
         <div className="tp-opts">

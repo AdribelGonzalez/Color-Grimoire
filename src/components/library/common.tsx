@@ -146,9 +146,9 @@ export function LibModal({ title, onClose, main, side, foot, mainRef }: { title:
     <div className="tp-modal" role="dialog" aria-label={title} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="tp-mbox lb-box">
         <div className="tp-mhead"><h2>{title}</h2><button className="tp-x" aria-label="Close" onClick={onClose}>✕</button></div>
-        <div className="lb-body">
+        <div className={`lb-body${side ? '' : ' solo'}`}>
           <div className="lb-main" ref={mainRef}>{main}</div>
-          <div className="lb-side">{side}</div>
+          {side && <div className="lb-side">{side}</div>}
         </div>
         <div className="tp-mfoot">{foot}</div>
       </div>
