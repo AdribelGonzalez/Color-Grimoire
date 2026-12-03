@@ -1,14 +1,15 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, MessageCircle, Pencil } from 'lucide-react';
+import { Camera, ChevronDown, MessageCircle, Pencil } from 'lucide-react';
 import { familyLabel, FAMILIES, isHex } from '@/lib/color';
-import { mediumLabel, savePersonal, saveShared, updateCatalogColor, type StashEntry, type StashItem } from '@/lib/data';
+import { mediumLabel, saveMyHex, savePersonal, saveShared, updateCatalogColor, type StashEntry, type StashItem } from '@/lib/data';
 import type { Indexed } from '@/lib/match';
 import { nearest, valueSteps, type Step } from '@/lib/match';
-import { THEORY_HINTS, theoryPicks } from '@/lib/theory';
+import { theoryPicks } from '@/lib/theory';
 import { addPairNote, deletePairNote, loadNotesFor, updatePairNote, type PairNote } from '@/lib/pairNotes';
 import { currentUserId } from '@/lib/supabase';
 import { ColorEditor } from './ColorEditor';
+import { ColorMatch } from './ColorMatch';
 import { Flower } from './Flower';
 import { MatchRow } from './Matches';
 import { MediumIcon } from './MediumIcon';
@@ -16,7 +17,7 @@ import { Sheet, STARTER_TAGS, useToast } from './ui';
 import { TagInput } from './TagInput';
 import { setsOf } from './SetChooser';
 
-type Editing = null | 'paper' | 'shared' | 'details';
+type Editing = null | 'mine' | 'paper' | 'shared' | 'details';
 
 export function SwatchSheet({
   entry,
@@ -39,6 +40,7 @@ export function SwatchSheet({
   const toast = useToast();
   const [editing, setEditing] = useState<Editing>(null);
   const [draftHex, setDraftHex] = useState<string | null>(entry.paperHex ?? entry.officialHex);
+  const [myHex, setMyHex] = useState<string | null>(entry.hex);
   const [sharedHex, setSharedHex] = useState<string | null>(entry.officialHex);
   const [code, setCode] = useState(entry.code);
   const [name, setName] = useState(entry.name);
@@ -90,7 +92,6 @@ export function SwatchSheet({
     () => (isHex(entry.hex) ? valueSteps(pool, entry.hex, entry.key, sameSet) : null),
     [pool, entry],
   );
-  const stepsLabel = stepsFrom?.label ?? `your ${mediumLabel(entry.medium).toLowerCase()}s`;
   const theory = useMemo(() => (isHex(entry.hex) ? theoryPicks(pool, entry.hex, entry.key) : null), [pool, entry]);
   const toggle = (what: Exclude<Editing, null>) => setEditing(editing === what ? null : what);
 
@@ -121,14 +122,6 @@ export function SwatchSheet({
           <ul className="m-0 flex list-none flex-wrap justify-center gap-x-1.5 gap-y-3 p-0">
             {theory.picks.map((p) => <li key={p.id} className="w-[92px] min-w-0"><TheoryTile label={p.label} step={p.step} onOpen={onOpen} /></li>)}
           </ul>
-          {theory.neutral && <p className="sub text-center text-xs">Grays and near-whites sit in the middle of the color wheel, so they go with anything: only shadow and highlight apply.</p>}
-          <details className="sub text-xs">
-            <summary className="cursor-pointer">What these mean</summary>
-            <ul className="mt-1 grid gap-1 pl-4">
-              {THEORY_HINTS.filter(([l]) => !theory.neutral || l === 'Shadow' || l === 'Highlight').map(([l, h]) => <li key={l}><b>{l}:</b> {h}</li>)}
-              <li>Lighter, darker and these are picked from {stepsLabel}, on the painter&apos;s color wheel (red across from green, blue from orange, yellow from purple).</li>
-            </ul>
-          </details>
         </Fold>
       )}
 
@@ -158,6 +151,9 @@ export function SwatchSheet({
       <section className="mt-5 grid gap-2">
         <div className="flex flex-wrap items-center justify-center gap-1.5">
           <span className="sub text-xs">Edit:</span>
+          <button type="button" className="filter inline-flex items-center gap-1" aria-pressed={editing === 'mine'} aria-expanded={editing === 'mine'} onClick={() => toggle('mine')}>
+            {entry.myHex ? <span className="inline-block h-3 w-3 rounded-full" style={{ background: entry.myHex, border: '1.5px solid var(--ink)' }} /> : <Camera size={12} />} My color
+          </button>
           <button type="button" className="filter inline-flex items-center gap-1" aria-pressed={editing === 'paper'} aria-expanded={editing === 'paper'} onClick={() => toggle('paper')}>
             {entry.paperHex ? <span className="inline-block h-3 w-3 rounded-full" style={{ background: entry.paperHex, border: '1.5px solid var(--ink)' }} /> : <Pencil size={12} />} On paper
           </button>
@@ -171,9 +167,20 @@ export function SwatchSheet({
           </button>
         </div>
 
+        {editing === 'mine' && (
+          <div className="grid gap-3 rounded-[18px] p-3" style={{ border: '2.5px solid var(--ink)' }}>
+            <ColorMatch draft={myHex} current={entry.hex} onChange={setMyHex} />
+            <div className="flex flex-wrap gap-2">
+              <button className="btn primary" disabled={busy || !isHex(myHex)} onClick={() => run(() => saveMyHex(entry, myHex), 'My color saved')}>Save</button>
+              {entry.myHex && (
+                <button className="btn small ghost" disabled={busy} onClick={() => run(() => saveMyHex(entry, null), 'Back to the chart color')}>Use chart color</button>
+              )}
+            </div>
+          </div>
+        )}
+
         {editing === 'paper' && (
           <div className="grid gap-3 rounded-[18px] p-3" style={{ border: '2.5px solid var(--ink)' }}>
-            <p className="sub text-xs">How it looks on your paper. {isCatalog ? 'Shared with everyone. ' : ''}Matching uses it. The left half of the flower is on paper, the right half the chart.</p>
             <ColorEditor value={draftHex} compareTo={entry.officialHex} onChange={setDraftHex} />
             <div className="flex flex-wrap gap-2">
               <button className="btn primary" disabled={busy || !isHex(draftHex)} onClick={() => run(() => saveShared(entry, { paper_hex: draftHex }), 'Paper color saved')}>Save</button>
@@ -186,7 +193,6 @@ export function SwatchSheet({
 
         {editing === 'shared' && isCatalog && (
           <div className="grid gap-3 rounded-[18px] p-3" style={{ border: '2.5px dashed var(--ink)' }}>
-            <p className="sub text-xs">The color from the brand&apos;s chart. Shared; edits are saved in history.</p>
             <ColorEditor value={sharedHex} compareTo={entry.officialHex} onChange={setSharedHex} />
             <button className="btn primary justify-self-start" disabled={busy || !isHex(sharedHex)} onClick={() => run(() => updateCatalogColor(entry.catalogColorId!, { hex: sharedHex }), 'Chart color updated')}>Save for everyone</button>
           </div>
