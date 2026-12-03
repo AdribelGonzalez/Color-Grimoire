@@ -5,7 +5,7 @@ import { Lock, Users } from 'lucide-react';
 import { setShared, type ShareTable } from '@/lib/sharing';
 import { useToast } from './ui';
 
-export function ShareSwitch({ table, id, shared, onChange, what = 'this', className = 'filter', compact = false }: {
+export function ShareSwitch({ table, id, shared, onChange, what = 'this', className, compact = false }: {
   table: ShareTable; id: string; shared: boolean; onChange: (on: boolean) => void; what?: string; className?: string;
   /** just the icon (for small tiles) */
   compact?: boolean;
@@ -13,7 +13,7 @@ export function ShareSwitch({ table, id, shared, onChange, what = 'this', classN
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   return (
-    <button type="button" className={className} aria-pressed={shared} aria-label={shared ? 'Shared with friends' : 'Only me'} title={shared ? 'Tap to keep this just for you' : 'Tap to share with your friend'} disabled={busy}
+    <button type="button" className={className ?? (compact ? 'filter' : 'share-txt')} aria-pressed={shared} aria-label={shared ? 'Shared with friends' : 'Only me'} title={shared ? 'Tap to keep this just for you' : 'Tap to share with your friend'} disabled={busy}
       onClick={async (e) => {
         e.stopPropagation();
         setBusy(true);

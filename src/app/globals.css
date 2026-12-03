@@ -243,3 +243,7 @@ a { color: var(--lav-deep); }
   .editor-cols { grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr); align-items: start; }
   .editor-side { position: sticky; top: 12px; max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
 }
+
+/* "Shared with friends / Only me": plain gray text (still tappable to change it) */
+.share-txt { background: none; border: 0; padding: 0; color: var(--ink-soft); font-size: .8rem; display: inline-flex; align-items: center; cursor: pointer; text-align: left; }
+.share-txt:disabled { opacity: .6; }
