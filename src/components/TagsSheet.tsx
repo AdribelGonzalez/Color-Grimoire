@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { Tag } from 'lucide-react';
 import { setTags, tagSuggestions } from '@/lib/tags';
 import { supabase } from '@/lib/supabase';
-import { Sheet, TagInput, useAsync, useToast } from './ui';
+import { Sheet, useAsync, useToast } from './ui';
+import { TagInput } from './TagInput';
 
 export function TagsSheet({ table, id, initial, title = 'Tags', onClose, onSaved }: {
   table: 'projects' | 'book_pages' | 'inspirations'; id: string; initial?: string[]; title?: string; onClose: () => void; onSaved: (tags: string[]) => void;

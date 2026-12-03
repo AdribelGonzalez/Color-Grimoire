@@ -17,7 +17,8 @@ import { InspirationBoard } from '@/components/InspirationBoard';
 import { FinishedSheet } from '@/components/FinishedSheet';
 import { ColorSections } from '@/components/ColorSections';
 import { copySections, loadSections, type SectionColor } from '@/lib/sections';
-import { BackButton, ErrorNote, Loading, PageHead, PencilButton, Sheet, TagInput, useAsync, useToast } from '@/components/ui';
+import { BackButton, ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
+import { TagInput } from '@/components/TagInput';
 import { tagSuggestions } from '@/lib/tags';
 import { PagePhotoButton, PagePhotoSheet } from '@/components/PagePhoto';
 

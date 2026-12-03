@@ -11,7 +11,8 @@ import { ColorEditor } from './ColorEditor';
 import { Flower } from './Flower';
 import { MatchRow } from './Matches';
 import { MediumIcon } from './MediumIcon';
-import { PencilButton, Sheet, STARTER_TAGS, TagInput, useToast } from './ui';
+import { PencilButton, Sheet, STARTER_TAGS, useToast } from './ui';
+import { TagInput } from './TagInput';
 
 type Editing = null | 'paper' | 'shared' | 'details';
 

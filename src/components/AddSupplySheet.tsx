@@ -4,7 +4,8 @@ import { familyOf, isHex } from '@/lib/color';
 import { MEDIA } from '@/lib/data';
 import { currentUserId, supabase } from '@/lib/supabase';
 import { ColorEditor } from './ColorEditor';
-import { Sheet, STARTER_TAGS, TagInput, useToast } from './ui';
+import { Sheet, STARTER_TAGS, useToast } from './ui';
+import { TagInput } from './TagInput';
 
 /** Add a single open-stock or custom supply to my stash (private). */
 export function AddSupplySheet({ allTags, onClose, onSaved }: { allTags: string[]; onClose: () => void; onSaved: () => void }) {

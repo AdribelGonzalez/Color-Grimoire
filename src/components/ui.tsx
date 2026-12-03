@@ -128,40 +128,4 @@ export function Toggle<T extends string>({ value, options, onChange, label }: { 
   );
 }
 
-export function TagInput({ value, onChange, suggestions = [] }: { value: string[]; onChange: (v: string[]) => void; suggestions?: string[] }) {
-  const [text, setText] = useState('');
-  const add = (t: string) => {
-    const c = t.trim().toLowerCase();
-    if (c && !value.includes(c)) onChange([...value, c]);
-    setText('');
-  };
-  const left = suggestions.filter((s) => !value.includes(s));
-  return (
-    <div className="grid gap-2">
-      <div className="flex flex-wrap gap-1.5">
-        {value.map((t) => (
-          <button key={t} type="button" className="filter" aria-pressed="true" onClick={() => onChange(value.filter((x) => x !== t))}>{t} ✕</button>
-        ))}
-      </div>
-      <input
-        className="input"
-        value={text}
-        placeholder="Add a tag and press Enter"
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(text); }
-        }}
-        onBlur={() => text && add(text)}
-      />
-      {left.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {left.slice(0, 12).map((s) => (
-            <button key={s} type="button" className="filter" onClick={() => add(s)}>+ {s}</button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 export const STARTER_TAGS = ['skin tones', 'shadows', 'highlights', 'wood textures', 'fur', 'frosting', 'foliage', 'sky', 'pastels', 'muted'];

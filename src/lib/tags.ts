@@ -1,7 +1,8 @@
 'use client';
 // Tags across the whole grimoire: colors (stash), palettes, inspiration, planned pages and book pages.
 // Everything here is small personal data, so we load it once and group by tag in the browser.
-import { loadStash, type StashEntry } from './data';
+import { loadStash, saveShared, savePersonal, type StashEntry } from './data';
+import { cleanTag } from './tagMatch';
 import { loadPalettes, type Palette } from './palettes';
 import { loadInspirations, type Inspiration } from './inspiration';
 import { currentUserId, supabase } from './supabase';
@@ -35,7 +36,7 @@ export interface TagIndex {
   counts: [string, number][];
 }
 
-const norm = (t: string) => t.trim().toLowerCase();
+const norm = cleanTag;
 
 export async function loadTagIndex(): Promise<TagIndex> {
   const sb = supabase();
@@ -88,4 +89,55 @@ export async function tagSuggestions(extra: string[] = []): Promise<string[]> {
 export async function setTags(table: 'projects' | 'book_pages' | 'inspirations', id: string, tags: string[]) {
   const { error } = await supabase().from(table).update({ tags: [...new Set(tags.map(norm).filter(Boolean))] }).eq('id', id);
   if (error) throw new Error(error.message);
+  forgetKnownTags();
+}
+
+/* ---------- every tag I already use, for autocomplete in each tag box ---------- */
+let known: { at: number; p: Promise<[string, number][]> } | null = null;
+
+/** Tags I already use with how often, most used first. Cached for a minute across all tag boxes. */
+export function knownTags(): Promise<[string, number][]> {
+  if (!known || Date.now() - known.at > 60_000)
+    known = { at: Date.now(), p: loadTagIndex().then((i) => i.counts).catch(() => { known = null; return []; }) };
+  return known.p;
+}
+export const forgetKnownTags = () => { known = null; };
+/** A tag just typed into a box: offer it right away in the other boxes too, before the next reload. */
+export function rememberTag(tag: string) {
+  const t = norm(tag);
+  if (!known || !t) return;
+  const at = known.at;
+  known = { at, p: known.p.then((c) => (c.some(([x]) => x === t) ? c : [...c, [t, 1] as [string, number]])) };
+}
+
+/**
+ * Merge duplicate tags: every color, palette, inspiration, planned page and book page tagged with
+ * one of `from` gets `to` instead. Returns how many things changed.
+ */
+export async function mergeTags(idx: TagIndex, from: string[], to: string): Promise<number> {
+  const gone = new Set(from.map(norm));
+  const target = norm(to);
+  gone.delete(target);
+  const swap = (tags: string[] | null | undefined) => {
+    const t = tags ?? [];
+    if (!t.some((x) => gone.has(norm(x)))) return null;
+    return [...new Set(t.map((x) => (gone.has(norm(x)) ? target : norm(x))))];
+  };
+  const sb = supabase();
+  const jobs: (() => Promise<unknown>)[] = [];
+  for (const e of idx.colors) {
+    const t = swap(e.tags);
+    if (t) jobs.push(() => (e.catalogColorId ? saveShared(e, { tags: t }) : savePersonal(e, { tags: t })));
+  }
+  const rows: ['palettes' | 'inspirations' | 'projects' | 'book_pages', { id: string; tags?: string[] | null }[]][] = [
+    ['palettes', idx.palettes], ['inspirations', idx.inspiration], ['projects', idx.projects], ['book_pages', idx.pages],
+  ];
+  for (const [table, list] of rows)
+    for (const x of list) {
+      const t = swap(x.tags);
+      if (t) jobs.push(async () => { const { error } = await sb.from(table).update({ tags: t }).eq('id', x.id); if (error) throw new Error(error.message); });
+    }
+  for (const j of jobs) await j();
+  forgetKnownTags();
+  return jobs.length;
 }

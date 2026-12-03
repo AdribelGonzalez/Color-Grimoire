@@ -13,7 +13,8 @@ import { Thumb } from './Thumb';
 import { FromTag, MineOrShared, ShareSwitch } from './Share';
 import { Picker } from './Picker';
 import { Lightbox } from './Lightbox';
-import { ErrorNote, Loading, Sheet, TagInput, useAsync, useToast } from './ui';
+import { ErrorNote, Loading, Sheet, useAsync, useToast } from './ui';
+import { TagInput } from './TagInput';
 
 const caption = (it: Inspiration) => it.note || it.source || (it.books ? it.books.title : 'Inspiration');
 const paletteHref = (it: Inspiration) =>

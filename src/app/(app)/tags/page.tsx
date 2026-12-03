@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, MapPin, Palette as PaletteIcon, Search, Sparkles, Tag } from 'lucide-react';
-import { CATEGORIES, categoryLabel, loadTagIndex, withTag } from '@/lib/tags';
+import { CATEGORIES, categoryLabel, loadTagIndex, mergeTags, withTag, type TagIndex } from '@/lib/tags';
+import { duplicateGroups } from '@/lib/tagMatch';
 import { indexEntries } from '@/lib/match';
 import { createProject } from '@/lib/projects';
 import { Flower } from '@/components/Flower';
@@ -81,6 +82,8 @@ export default function TagsPage() {
             )}
           </section>
         )}
+
+        {data && !tag && <Duplicates data={data} onMerged={reload} />}
 
         {hit && (
           <>
@@ -186,6 +189,65 @@ function Section({ icon, title, count, children }: { icon: React.ReactNode; titl
     <section className="card grid grid-cols-1 gap-3 [&>*]:min-w-0">
       <h2 className="flex items-center gap-2 text-[1.6rem]">{icon}{title} <span className="sub text-base font-normal">{count}</span></h2>
       {children}
+    </section>
+  );
+}
+
+/** Tags that look like the same word spelled differently ("cozy" / "cosy" / "Cozy "), with a one-tap merge. */
+function Duplicates({ data, onMerged }: { data: TagIndex; onMerged: () => void }) {
+  const toast = useToast();
+  const KEY = 'cg.notDuplicateTags';
+  const [hidden, setHidden] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; } });
+  const [pick, setPick] = useState<{ id: string; to: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const gid = (g: [string, number][]) => g.map((x) => x[0]).sort().join('|');
+  const groups = useMemo(() => duplicateGroups(data.counts), [data]).filter((g) => !hidden.includes(gid(g)));
+  if (!groups.length) return null;
+
+  const notSame = (id: string) => {
+    const next = [...hidden, id];
+    setHidden(next);
+    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* private mode: just hide for now */ }
+  };
+  async function merge(g: [string, number][], to: string) {
+    setBusy(true);
+    try {
+      const n = await mergeTags(data, g.map((x) => x[0]), to);
+      toast(`Merged into #${to} (${n} thing${n === 1 ? '' : 's'} updated)`);
+      setPick(null);
+      onMerged();
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not merge'); }
+    setBusy(false);
+  }
+
+  return (
+    <section className="card grid grid-cols-1 gap-3 [&>*]:min-w-0">
+      <h2 className="flex items-center gap-2 text-[1.6rem]"><Tag size={20} />Possible duplicates <span className="sub text-base font-normal">{groups.length}</span></h2>
+      <p className="sub text-sm">These look like the same tag spelled differently. Pick the one to keep and the others become it everywhere.</p>
+      {groups.map((g) => {
+        const id = gid(g);
+        const to = pick?.id === id ? pick.to : null;
+        const others = g.filter((x) => x[0] !== to);
+        return (
+          <div key={id} className="grid gap-2 rounded-2xl p-2.5" style={{ border: '2px dashed var(--ink)' }}>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {g.map(([t, n]) => (
+                <button key={t} type="button" className="filter" aria-pressed={to === t} disabled={busy} onClick={() => setPick(to === t ? null : { id, to: t })}>
+                  Keep #{t} <span className="opacity-60">{n}</span>
+                </button>
+              ))}
+              {!to && <button type="button" className="filter opacity-70" onClick={() => notSame(id)}>Not the same</button>}
+            </div>
+            {to && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm">{others.map((x) => `#${x[0]}`).join(', ')} → <b>#{to}</b> on {others.reduce((s, x) => s + x[1], 0)} thing{others.reduce((s, x) => s + x[1], 0) === 1 ? '' : 's'}</span>
+                <button className="btn primary" disabled={busy} onClick={() => merge(g, to)}>{busy ? 'Merging…' : 'Merge'}</button>
+                <button className="btn" disabled={busy} onClick={() => setPick(null)}>Cancel</button>
+              </div>
+            )}
+          </div>
+        );
+      })}
     </section>
   );
 }

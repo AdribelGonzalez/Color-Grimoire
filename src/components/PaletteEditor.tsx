@@ -19,7 +19,8 @@ import { ColorEditor } from './ColorEditor';
 import { Flower } from './Flower';
 import { ImageSampler } from './ImageSampler';
 import { MediumIcon } from './MediumIcon';
-import { TagInput, useAsync, useToast } from './ui';
+import { useAsync, useToast } from './ui';
+import { TagInput } from './TagInput';
 
 const PALETTE_TAGS = ['cozy', 'autumn', 'spooky', 'spring', 'pastel', 'kitchen', 'cafe', 'botanical', 'winter', 'retro'];
 type Mode = 'shot' | 'codes' | 'stash' | 'gen' | 'pick';
