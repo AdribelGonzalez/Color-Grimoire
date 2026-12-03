@@ -2,9 +2,14 @@
 -- Color Grimoire — update 025: one color, many sets — run once; safe to re-run
 --   • a color now knows which sets it's in (new table catalog_color_sets),
 --     instead of every set keeping its own copy of the same marker
---   • copies are merged when they are the same brand, same kind of supply and
---     same code, and their names agree (Ohuhu R015 Crimson in Honolulu 344,
---     Honolulu B 320 and Oahu 320 becomes one color that is in all three)
+--   • a set belongs to a color system (product_lines.color_system). Only sets
+--     of the same system, brand and kind of supply can share colors. Today the
+--     only system is 'ohuhu-alcohol': Honolulu 344, Honolulu B 320, Oahu 320 and
+--     the Honolulu B 48 kits, which are groups taken from the same big chart.
+--     Every other set (Kaala, Akaka, Kahuku, pencils…) keeps its own colors,
+--     even when a code repeats, because there the same code is another color
+--   • inside a system, copies with the same code and name become one color
+--     (Ohuhu R015 Crimson is one color that is in Honolulu 344, B 320, Oahu 320…)
 --   • the kept copy is the one from the biggest set (Honolulu 344 for Ohuhu),
 --     so its hex wins; the other hexes are kept in catalog_history
 --   • everything that pointed at a removed copy (my stash notes, paper color,
@@ -15,7 +20,14 @@
 --   • catalog_colors.line_id stays as the color's "home" set
 -- =====================================================================
 
--- 1) which sets each color is in
+-- 1) color systems: sets that pick their colors from the same chart
+alter table public.product_lines add column if not exists color_system text;
+update public.product_lines pl set color_system = 'ohuhu-alcohol'
+  from public.brands b
+ where b.id = pl.brand_id and b.name = 'Ohuhu' and pl.medium = 'alcohol_marker'
+   and pl.name ~* '^(honolulu|oahu)' and pl.color_system is null;
+
+-- which sets each color is in
 create table if not exists public.catalog_color_sets (
   color_id   uuid not null references public.catalog_colors(id) on delete cascade,
   line_id    uuid not null references public.product_lines(id) on delete cascade,
@@ -37,6 +49,25 @@ create policy "catalog_color_sets delete" on public.catalog_color_sets for delet
 insert into public.catalog_color_sets (color_id, line_id, alt_code, sort_order)
   select id, line_id, alt_code, sort_order from public.catalog_colors
   on conflict do nothing;
+
+-- a color can only join sets of its own brand, kind and color system
+create or replace function public.catalog_color_sets_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare home record; target record;
+begin
+  select pl.id, pl.brand_id, pl.medium, pl.color_system into home
+    from catalog_colors c join product_lines pl on pl.id = c.line_id where c.id = new.color_id;
+  if home.id is null or home.id = new.line_id then return new; end if;
+  select brand_id, medium, color_system into target from product_lines where id = new.line_id;
+  if home.color_system is null or target.color_system is distinct from home.color_system
+     or target.brand_id <> home.brand_id or target.medium <> home.medium then
+    raise exception 'A color can only be in sets of the same brand, kind and color system';
+  end if;
+  return new;
+end $$;
+drop trigger if exists catalog_color_sets_guard on public.catalog_color_sets;
+create trigger catalog_color_sets_guard before insert or update on public.catalog_color_sets
+  for each row execute function public.catalog_color_sets_guard();
 
 -- 2) a new color joins its set on its own
 create or replace function public.catalog_color_join_set() returns trigger
@@ -107,24 +138,24 @@ begin
   truncate _cg_map; truncate _cg_ids;
 
   with c as (
-    select cc.id, pl.brand_id, pl.medium, upper(btrim(cc.code)) code_key,
+    select cc.id, pl.color_system, pl.brand_id, pl.medium, upper(btrim(cc.code)) code_key,
            nullif(lower(btrim(cc.name)), '') name_key, pl.set_size, cc.created_at, cc.hex
       from catalog_colors cc
       join product_lines pl on pl.id = cc.line_id
       join brands b on b.id = pl.brand_id
-     where btrim(cc.code) <> '' and b.name <> 'Unbranded'
+     where btrim(cc.code) <> '' and pl.color_system is not null
   ), names as (
-    select brand_id, medium, code_key, count(distinct name_key) nn, min(name_key) one_name
-      from c group by 1, 2, 3
+    select color_system, brand_id, medium, code_key, count(distinct name_key) nn, min(name_key) one_name
+      from c group by 1, 2, 3, 4
   ), k as (
     -- a copy with no name joins only when the code has a single name (or none, for letter codes)
     select c.*, case when c.name_key is not null then c.name_key
                      when n.nn = 1 then n.one_name
                      when n.nn = 0 and c.code_key ~ '[A-Z]' then ''
                 end grp
-      from c join names n using (brand_id, medium, code_key)
+      from c join names n using (color_system, brand_id, medium, code_key)
   ), ranked as (
-    select id, first_value(id) over (partition by brand_id, medium, code_key, grp
+    select id, first_value(id) over (partition by color_system, brand_id, medium, code_key, grp
              order by (hex is null), set_size desc nulls last, created_at, id) canon
       from k where grp is not null
   )
