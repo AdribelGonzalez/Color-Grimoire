@@ -6,10 +6,11 @@
 import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
 import { Check, ImagePlus, Link2Off, MapPin, Palette as PaletteIcon, Pencil, Sparkles, Trash2 } from 'lucide-react';
-import { addInspiration, deleteInspiration, kb, loadInspirations, setInspirationProject, updateInspiration, type Inspiration } from '@/lib/inspiration';
+import { addInspiration, copyInspiration, loadFriendInspirations, deleteInspiration, kb, loadInspirations, setInspirationProject, updateInspiration, type Inspiration } from '@/lib/inspiration';
 import { useProjectOptions } from '@/lib/projects';
 import { CATEGORIES, categoryLabel, tagSuggestions } from '@/lib/tags';
 import { Thumb } from './Thumb';
+import { FromTag, MineOrShared, ShareSwitch } from './Share';
 import { Picker } from './Picker';
 import { Lightbox } from './Lightbox';
 import { ErrorNote, Loading, Sheet, TagInput, useAsync, useToast } from './ui';
@@ -20,7 +21,17 @@ const paletteHref = (it: Inspiration) =>
 
 export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?: string; readOnly?: boolean; onCount?: (n: number) => void }) {
   const toast = useToast();
-  const list = useAsync(async () => { const r = await loadInspirations({ projectId }); onCount?.(r.length); return r; }, [projectId]);
+  const mineList = useAsync(async () => { const r = await loadInspirations({ projectId }); onCount?.(r.length); return r; }, [projectId]);
+  // the board can also show what my friend shared from theirs
+  const friends = useAsync(async () => (projectId ? [] : loadFriendInspirations()), [projectId]);
+  const [whose, setWhose] = useState<'mine' | 'shared'>('mine');
+  const theirs = whose === 'shared';
+  const list = theirs ? friends : mineList;
+  const ro = readOnly || theirs;
+  async function saveToMine(it: Inspiration) {
+    try { toast('Copying…'); await copyInspiration(it); toast('Saved to your board'); mineList.reload(); }
+    catch (e) { toast(e instanceof Error ? e.message : 'Could not copy'); }
+  }
   const [lb, setLb] = useState<number | null>(null);
   const [editing, setEditing] = useState<Inspiration | null>(null);
   const [picking, setPicking] = useState(false);
@@ -30,7 +41,7 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
   const [cat, setCat] = useState<string | null>(null);
   const [tag, setTag] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState<string[] | null>(null);
-  const all = list.data ?? [];
+  const all = (list.data ?? []) as (Inspiration & { owner_name?: string })[];
   const boardTags = useMemo(() => [...new Set(all.flatMap((it) => it.tags ?? []))].sort(), [all]);
   const items = all.filter((it) => (!cat || it.category === cat) && (!tag || (it.tags ?? []).includes(tag)));
 
@@ -50,19 +61,19 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
     }
     setProgress(null);
     if (ok) toast(`Saved ${ok} · ${kb(before)} → ${kb(after)}`);
-    list.reload();
+    mineList.reload();
     if (ids.length) setJustAdded(ids);
   }
 
   async function remove(it: Inspiration) {
     if (!confirm('Delete this inspiration screenshot everywhere?')) return;
-    try { await deleteInspiration(it); setLb(null); toast('Deleted'); list.reload(); } catch (e) { toast(e instanceof Error ? e.message : 'Could not delete'); }
+    try { await deleteInspiration(it); setLb(null); toast('Deleted'); mineList.reload(); } catch (e) { toast(e instanceof Error ? e.message : 'Could not delete'); }
   }
   async function detach(it: Inspiration) {
-    try { await setInspirationProject(it.id, null); setLb(null); toast('Removed from this page (still on your board)'); list.reload(); } catch (e) { toast(e instanceof Error ? e.message : 'Could not remove'); }
+    try { await setInspirationProject(it.id, null); setLb(null); toast('Removed from this page (still on your board)'); mineList.reload(); } catch (e) { toast(e instanceof Error ? e.message : 'Could not remove'); }
   }
 
-  const addButtons = !readOnly && (
+  const addButtons = !ro && (
     <div className="flex flex-wrap gap-2">
       <button className={`btn ${onPage ? 'small' : ''} primary`} disabled={!!progress} onClick={() => input.current?.click()}>
         <ImagePlus size={onPage ? 15 : 18} /> {progress ? `Compressing ${Math.min(progress.done + 1, progress.total)} / ${progress.total}…` : 'Add screenshots'}
@@ -89,6 +100,9 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
         </div>
       )}
 
+      {!onPage && ((friends.data?.length ?? 0) > 0 || theirs) && (
+        <MineOrShared value={whose} onChange={(v) => { setWhose(v); setCat(null); setTag(null); setLb(null); }} count={friends.data?.length} labels={['My board', "Friends' inspiration"]} />
+      )}
       {!onPage && all.length > 0 && (
         <div className="grid gap-2">
           <div className="scroll-x">
@@ -103,13 +117,14 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
               {boardTags.map((t) => <button key={t} className="filter" aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}>#{t}</button>)}
             </div>
           )}
-          {(cat || tag) && <p className="sub text-xs">New screenshots get {[cat && categoryLabel(cat), tag && `#${tag}`].filter(Boolean).join(' + ')} automatically.</p>}
+          {!theirs && (cat || tag) && <p className="sub text-xs">New screenshots get {[cat && categoryLabel(cat), tag && `#${tag}`].filter(Boolean).join(' + ')} automatically.</p>}
         </div>
       )}
       {list.loading && !list.data && <Loading what="inspiration" />}
       {list.error && <ErrorNote error={list.error} />}
       {list.data && all.length > 0 && !items.length && <p className="sub text-sm">Nothing matches that filter.</p>}
-      {list.data && !all.length && (onPage ? (
+      {theirs && list.data && !all.length && <p className="sub text-sm">Nothing shared with you yet. Your friend&apos;s inspiration shows up here.</p>}
+      {!theirs && list.data && !all.length && (onPage ? (
         <p className="sub text-sm">{readOnly ? 'No inspiration added.' : 'Add screenshots of finished versions of this page: they stay right here while you color.'}</p>
       ) : (
         <section className="card empty">
@@ -149,9 +164,17 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
             {!onPage && it.projects && (
               <Link href={`/planner/${it.projects.id}`} className="filter self-start text-xs no-underline"><MapPin size={11} className="inline" /> {it.projects.title}</Link>
             )}
-            {!onPage && (
+            {!onPage && it.owner_name && (
+              <div className="flex flex-wrap items-center gap-1">
+                <FromTag name={it.owner_name} />
+                <button className="btn small" onClick={() => saveToMine(it)}><Sparkles size={13} /> Save to mine</button>
+              </div>
+            )}
+            {!onPage && !it.owner_name && (
               <div className="flex flex-wrap gap-1">
                 <Link className="btn small" href={paletteHref(it)}><PaletteIcon size={13} /> Palette</Link>
+                <ShareSwitch compact className="btn small icon" table="inspirations" id={it.id} shared={it.shared !== false} what="this screenshot"
+                  onChange={(on) => mineList.setData((d) => (d ?? []).map((x) => (x.id === it.id ? { ...x, shared: on } : x)))} />
                 <button className="btn small icon" aria-label="Edit note" onClick={() => setEditing(it)}><Pencil size={13} /></button>
               </div>
             )}
@@ -167,6 +190,7 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
           onClose={() => setLb(null)}
           actions={(x) => {
             const it = items.find((y) => y.id === x.id)!;
+            if (theirs) return <><Link className="btn primary" href={paletteHref(it)}><PaletteIcon size={16} /> Make a palette</Link><button className="btn" onClick={() => saveToMine(it)}><Sparkles size={16} /> Save to my board</button></>;
             if (readOnly) return <Link className="btn primary" href={paletteHref(it)}><PaletteIcon size={16} /> Make a palette</Link>;
             return (
               <>
@@ -180,9 +204,9 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
           }}
         />
       )}
-      {editing && <EditSheet it={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload(); }} onDelete={() => { const it = editing; setEditing(null); remove(it); }} />}
-      {justAdded && <TagNewSheet ids={justAdded} initialCategory={cat ?? 'finished_page'} initialTags={tag ? [tag] : []} onClose={() => setJustAdded(null)} onSaved={() => { setJustAdded(null); list.reload(); }} />}
-      {picking && projectId && <PickFromBoard projectId={projectId} onClose={() => setPicking(false)} onDone={() => { setPicking(false); list.reload(); }} />}
+      {editing && <EditSheet it={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); mineList.reload(); }} onDelete={() => { const it = editing; setEditing(null); remove(it); }} />}
+      {justAdded && <TagNewSheet ids={justAdded} initialCategory={cat ?? 'finished_page'} initialTags={tag ? [tag] : []} onClose={() => setJustAdded(null)} onSaved={() => { setJustAdded(null); mineList.reload(); }} />}
+      {picking && projectId && <PickFromBoard projectId={projectId} onClose={() => setPicking(false)} onDone={() => { setPicking(false); mineList.reload(); }} />}
     </section>
   );
 }

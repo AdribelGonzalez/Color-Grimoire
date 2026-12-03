@@ -13,7 +13,8 @@ import {
   clearMeasure, inchOf, paletteCard, shapePaths, sizeFor, svgCard, type Ctx, type FontKey, type Mode, type PaperKey,
 } from '@/lib/templates/draw';
 import { loadSources, type Sources } from '@/lib/templates/sources';
-import { DEFAULT_SAVED, drawItem, drawPage, infoOf, loadSaved, saveLocal, saveRemote, type Item, type NewItem, type Saved, type SheetState, type Style } from '@/lib/templates/sheet';
+import { blankCards, sheetSharing, DEFAULT_SAVED, drawItem, drawPage, infoOf, loadSaved, saveLocal, saveRemote, type Item, type NewItem, type Saved, type SheetState, type Style } from '@/lib/templates/sheet';
+import { ShareSwitch } from '@/components/Share';
 import './templates.css';
 
 /** Where the page gets and keeps its data (the real ones by default). */
@@ -171,6 +172,9 @@ export function TemplatesView({ data = REAL }: { data?: TemplateData }) {
                 paperToggle={(Object.keys(PAPERS) as PaperKey[]).map((k) => <button key={k} className="mode" aria-pressed={doc.paper === k} onClick={() => update({ paper: k })}>{PAPERS[k].label}</button>)}
                 savedNote={synced === false ? <span className="sub">(Saved on this device.)</span> : null}
               />
+
+              <SheetSharing onStyle={(st, paper) => { setDoc((d) => ({ ...d, style: { ...st }, paper, savedAt: Date.now() })); api.toast('Using their shapes and style ✓'); }}
+                onBlanks={(list) => api.addCards(list, null, true)} />
 
               <section className="card">
                 <h2>Shown with</h2>
@@ -350,5 +354,40 @@ export function TemplatesView({ data = REAL }: { data?: TemplateData }) {
       {ready && <SheetPrintOut api={api} />}
       <SheetToast api={api} />
     </>
+  );
+}
+
+/** Sharing the print sheet with my friend: mine on or off, and theirs (their shapes and style, and their blank templates). */
+function SheetSharing({ onStyle, onBlanks }: { onStyle: (s: Style, paper: PaperKey) => void; onBlanks: (list: NewItem[]) => void }) {
+  const share = useAsync(sheetSharing);
+  const [mine, setMine] = useState<boolean | null>(null);
+  const d = share.data;
+  const on = mine ?? d?.mine ?? null;
+  if (!d || (on === null && !d.friends.length)) return null;
+  return (
+    <section className="card grid gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2>Shared templates</h2>
+        {on !== null && <ShareSwitch table="print_sheets" id={d.me} shared={on} what="your shapes, style and sheet" onChange={setMine} />}
+      </div>
+      {!d.friends.length && <p className="sub">Your friend sees your shapes, style and blank templates here, and you see theirs once they have a sheet.</p>}
+      {d.friends.map((f) => {
+        const st = f.saved.style, blanks = blankCards(f.saved), cards = f.saved.sheet.items.length;
+        return (
+          <div key={f.user_id} className="grid gap-2 rounded-2xl p-3" style={{ border: '2.5px solid var(--ink)' }}>
+            <b>{f.owner_name}&apos;s templates</b>
+            <div className="flex flex-wrap gap-1">
+              {(st.set.length ? st.set : ['flower']).map((k) => <svg key={k} width="32" height="32" viewBox="0 0 24 24" aria-label={SH.labels[k]} dangerouslySetInnerHTML={{ __html: shapePaths(k, 'none', 1.4, 'currentColor') }} />)}
+            </div>
+            <p className="sub text-sm">{MODES[st.mode]} · {st.font} font · {PAPERS[f.saved.paper].label} paper · {cards} card{cards === 1 ? '' : 's'} on their sheet{blanks.length ? `, ${blanks.length} blank` : ''}</p>
+            <div className="tp-opts">
+              <button className="btn small primary" onClick={() => onStyle(st, f.saved.paper)}>Use their shapes &amp; style</button>
+              {blanks.length > 0 && <button className="btn small" onClick={() => onBlanks(blanks)}>＋ Their {blanks.length} blank template{blanks.length === 1 ? '' : 's'} to my basket</button>}
+            </div>
+            {cards > blanks.length && <p className="sub text-xs">Their other cards are made from their palettes, blends and patterns. Copy those from Palettes, Blends or Patterns (Shared with me), then add them to your basket from there.</p>}
+          </div>
+        );
+      })}
+    </section>
   );
 }

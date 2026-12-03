@@ -3,6 +3,7 @@
 // and palette families I save. A blend card on the print sheet only points at its blend, so editing
 // the blend changes its cards too.
 import { currentUserId, supabase } from '@/lib/supabase';
+import { loadSharedWithMe, tryShared, type FromFriend } from '@/lib/sharing';
 import { BLEND_MAX } from '@/lib/templates/draw';
 import type { LColor } from './markers';
 
@@ -15,8 +16,10 @@ export interface Blend {
   colors: (LColor | null)[];
   card_label: string | null;
   updated_at: string;
+  /** shared with my friend (update 021; undefined before it) */
+  shared?: boolean;
 }
-export type BlendDraft = Omit<Blend, 'id' | 'updated_at'> & { id: string | null };
+export type BlendDraft = Omit<Blend, 'id' | 'updated_at' | 'shared'> & { id: string | null };
 
 const COLS = 'id, name, source, palette_id, palette_name, colors, card_label, updated_at';
 const cleanCols = (v: unknown): (LColor | null)[] =>
@@ -25,9 +28,19 @@ const cleanCols = (v: unknown): (LColor | null)[] =>
 const fromRow = (r: Blend): Blend => ({ ...r, colors: cleanCols(r.colors) });
 
 export async function loadBlends(): Promise<Blend[]> {
-  const { data, error } = await supabase().from('blends').select(COLS).eq('user_id', await currentUserId()).order('updated_at', { ascending: false });
+  const me = await currentUserId();
+  const { data, error } = await tryShared((x) => supabase().from('blends').select(COLS + x).eq('user_id', me).order('updated_at', { ascending: false }));
   if (error) throw new Error(error.message);
-  return ((data ?? []) as Blend[]).map(fromRow);
+  return ((data ?? []) as unknown as Blend[]).map(fromRow);
+}
+
+/** Blends my friend shared with me. */
+export async function loadFriendBlends(): Promise<FromFriend<Blend>[]> {
+  return (await loadSharedWithMe<Blend>('blends', COLS, 'updated_at')).map((b) => ({ ...b, colors: cleanCols(b.colors) }));
+}
+/** A friend's blend, copied into my own library (their palette isn't mine, so it becomes one I made). */
+export function copyBlend(b: Blend): Promise<Blend> {
+  return saveBlend({ id: null, name: b.name, source: 'made', palette_id: null, palette_name: null, colors: b.colors, card_label: b.card_label });
 }
 
 export async function saveBlend(b: BlendDraft): Promise<Blend> {

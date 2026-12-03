@@ -4,6 +4,7 @@
 // typically 150–350 KB) and a grid preview (480px, ≈20–40 KB). The original never leaves the phone.
 import { fitImage, imageColors, loadBitmap } from './image';
 import { currentUserId, removeImage, supabase, uploadImage } from './supabase';
+import { copyPicture, loadSharedWithMe, tryShared, type FromFriend } from './sharing';
 
 export interface Inspiration {
   id: string;
@@ -17,6 +18,8 @@ export interface Inspiration {
   book_id: string | null;
   project_id: string | null;
   created_at: string;
+  /** shared with my friend (update 021; undefined before it) */
+  shared?: boolean;
   projects?: { id: string; title: string } | null;
   books?: { id: string; title: string; artist: string | null } | null;
 }
@@ -25,14 +28,30 @@ const COLS = 'id, image_path, thumb_path, note, source, colors, category, tags, 
 
 /** My inspiration board (everything), one planned page's inspiration, or the latest few. */
 export async function loadInspirations(opts: { projectId?: string; limit?: number } = {}): Promise<Inspiration[]> {
-  let q = supabase().from('inspirations').select(COLS);
-  // a page's inspiration may be my friend's (shared page): RLS decides; the board is only mine
-  q = opts.projectId ? q.eq('project_id', opts.projectId) : q.eq('user_id', await currentUserId());
-  q = q.order('created_at', { ascending: false });
-  if (opts.limit) q = q.limit(opts.limit);
-  const { data, error } = await q;
+  const me = opts.projectId ? null : await currentUserId();
+  const { data, error } = await tryShared((x) => {
+    let q = supabase().from('inspirations').select(COLS + x);
+    // a page's inspiration may be my friend's (shared page): RLS decides; the board is only mine
+    q = opts.projectId ? q.eq('project_id', opts.projectId) : q.eq('user_id', me!);
+    q = q.order('created_at', { ascending: false });
+    return opts.limit ? q.limit(opts.limit) : q;
+  });
   if (error) throw new Error(error.message);
   return (data ?? []) as unknown as Inspiration[];
+}
+
+/** My friend's shared inspiration (their board). */
+export const loadFriendInspirations = (): Promise<FromFriend<Inspiration>[]> => loadSharedWithMe<Inspiration>('inspirations', COLS);
+
+/** Save a friend's screenshot to my own board (with my own copy of the pictures). */
+export async function copyInspiration(it: Inspiration) {
+  const [image_path, thumb_path] = await Promise.all([copyPicture(it.image_path, 'inspiration', 'insp'), copyPicture(it.thumb_path, 'inspiration', 'insp-thumb')]);
+  if (!image_path) throw new Error('Could not copy the picture');
+  const { error } = await supabase().from('inspirations').insert({
+    user_id: await currentUserId(), image_path, thumb_path, note: it.note, source: it.source, colors: it.colors,
+    category: it.category, tags: it.tags, book_id: it.book_id,
+  });
+  if (error) throw new Error(error.message);
 }
 
 /** Attach a board screenshot to a planned page (or detach it: back to the board only). */

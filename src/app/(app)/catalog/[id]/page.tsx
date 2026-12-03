@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { ArrowLeft, Camera } from 'lucide-react';
+import { ArrowLeft, Camera, Printer } from 'lucide-react';
 import { familyOf, isHex, normalizeHex } from '@/lib/color';
 import { lineLabel, loadLineColors, loadLines, loadOwnedLines, setLineOwnership, updateCatalogColor, type CatalogColor, type OwnedLine } from '@/lib/data';
 import { currentUserId, supabase } from '@/lib/supabase';
@@ -55,6 +55,7 @@ export default function LinePage() {
           <button className="mode" aria-pressed={tab === 'colors'} onClick={() => setTab('colors')}>Colors</button>
           <button className="mode" aria-pressed={tab === 'add'} onClick={() => setTab('add')}>Add codes</button>
           <button className="mode" aria-pressed={tab === 'sample'} onClick={() => setTab('sample')}><Camera size={18} className="mr-1 inline" />Swatch card</button>
+          {colors.length > 0 && <Link href={`/print/set/${line.id}`} className="btn small no-underline"><Printer size={16} /> Print swatches to fill in</Link>}
         </div>
 
         {tab === 'colors' && (

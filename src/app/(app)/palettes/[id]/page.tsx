@@ -6,8 +6,10 @@ import { ChevronDown, ChevronUp, Copy, ExternalLink, Pencil, Printer, Trash2 } f
 import { de00, hexToLab, level } from '@/lib/color';
 import { loadStash, MEDIA, type StashEntry } from '@/lib/data';
 import { indexEntries, nearest } from '@/lib/match';
-import { loadPalette } from '@/lib/palettes';
-import { removeImage, signedUrl, supabase } from '@/lib/supabase';
+import { copyPalette, loadPalette } from '@/lib/palettes';
+import { ownerNames } from '@/lib/sharing';
+import { FromTag, ShareSwitch } from '@/components/Share';
+import { currentUserId, removeImage, signedUrl, supabase } from '@/lib/supabase';
 import { Flower } from '@/components/Flower';
 import { ScreenshotView, type CardSection } from '@/components/ColorSections';
 import { Legend, MatchRow } from '@/components/Matches';
@@ -15,9 +17,11 @@ import { SetChooser, setKey, useMatchSets } from '@/components/SetChooser';
 import { ErrorNote, Loading, PageHead, useAsync, useToast } from '@/components/ui';
 
 async function load(id: string) {
-  const [palette, stash] = await Promise.all([loadPalette(id), loadStash()]);
+  const [palette, stash, me] = await Promise.all([loadPalette(id), loadStash(), currentUserId()]);
   const img = palette?.source_image_path ? await signedUrl(palette.source_image_path) : null;
-  return { palette, entries: stash.entries, img };
+  const mine = !palette?.user_id || palette.user_id === me;
+  const owner = mine ? null : (await ownerNames([palette!.user_id!])).get(palette!.user_id!) ?? 'a friend';
+  return { palette, entries: stash.entries, img, mine, owner };
 }
 
 const isLink = (s: string) => /^https?:\/\//i.test(s) || /^[\w-]+\.[a-z]{2,}\//i.test(s);
@@ -26,7 +30,8 @@ export default function PalettePage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();
-  const { data, error, loading } = useAsync(() => load(id), [id]);
+  const { data, error, loading, setData } = useAsync(() => load(id), [id]);
+  const [copying, setCopying] = useState(false);
   const [medium, setMedium] = useState<string | null>(null);
   // "set": the palette in the sets chosen above (one marker per set). "closest": twins and dupes from everything.
   const [view, setView] = useState<'set' | 'closest'>('set');
@@ -90,9 +95,11 @@ export default function PalettePage() {
   return (
     <>
       <PageHead back={{ href: '/palettes', label: 'Palettes' }} eyebrow="Palette" title={p.name}>
-        <Link href={`/palettes/${p.id}/edit`} className="pencil" aria-label="Edit palette" title="Edit palette">
-          <Pencil size={15} strokeWidth={2.6} />
-        </Link>
+        {data.mine && (
+          <Link href={`/palettes/${p.id}/edit`} className="pencil" aria-label="Edit palette" title="Edit palette">
+            <Pencil size={15} strokeWidth={2.6} />
+          </Link>
+        )}
       </PageHead>
       <main className="wrap">
         <section className="card grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
@@ -112,11 +119,25 @@ export default function PalettePage() {
               </p>
             )}
             {p.notes && <p className="whitespace-pre-wrap">{p.notes}</p>}
+            {data.mine ? (
+              <div className="flex flex-wrap gap-2">
+                <ShareSwitch table="palettes" id={p.id} shared={p.shared !== false} what="this palette" onChange={(on) => setData({ ...data, palette: { ...p, shared: on } })} />
+              </div>
+            ) : (
+              <div className="note flex flex-wrap items-center gap-2">
+                <FromTag name={data.owner ?? 'a friend'} /><span className="text-sm">Shared with you, view only.</span>
+                <button className="btn small primary" disabled={copying} onClick={async () => {
+                  setCopying(true);
+                  try { const nid = await copyPalette(p, data.owner ?? undefined); toast('Copied to your palettes'); router.push(`/palettes/${nid}`); }
+                  catch (e) { toast(e instanceof Error ? e.message : 'Could not copy'); setCopying(false); }
+                }}><Copy size={16} /> {copying ? 'Copying…' : 'Copy to my palettes'}</button>
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
-              <Link href={`/palettes/${p.id}/edit`} className="btn small">Edit colors & details</Link>
+              {data.mine && <Link href={`/palettes/${p.id}/edit`} className="btn small">Edit colors & details</Link>}
               <button className="btn small" onClick={() => navigator.clipboard.writeText(codes).then(() => toast('Marker list copied'))}><Copy size={16} /> Copy marker list</button>
               {cardSections.length > 0 && <button className="btn small" onClick={() => setCard(true)}><Printer size={16} /> Swatch card</button>}
-              <Link href={`/templates?add=palette:${p.id}`} className="btn small"><Printer size={16} /> Add to basket</Link>
+              {data.mine && <Link href={`/templates?add=palette:${p.id}`} className="btn small"><Printer size={16} /> Add to basket</Link>}
             </div>
           </div>
           {data.img && (
@@ -216,7 +237,7 @@ export default function PalettePage() {
           )}
         </section>
         {card && <ScreenshotView title={p.name} eyebrow="Palette swatch card" sections={cardSections} onClose={() => setCard(false)} />}
-        <button className="btn small ghost justify-self-start" onClick={deletePalette}><Trash2 size={16} /> Delete palette</button>
+        {data.mine && <button className="btn small ghost justify-self-start" onClick={deletePalette}><Trash2 size={16} /> Delete palette</button>}
       </main>
     </>
   );

@@ -5,6 +5,7 @@
 import { rgbToHex, rgbToLab, type Lab, type RGB } from '@/lib/color';
 import { currentUserId, removeImage, signedUrl, supabase, uploadImage } from '@/lib/supabase';
 import { dE, nearestMarker, type LColor, type Marker } from './markers';
+import { copyPicture, loadSharedWithMe, tryShared, type FromFriend } from '@/lib/sharing';
 
 export type PFrom = 'drew' | 'online' | 'book' | 'other' | 'made';
 export type PLayout = 'grid' | 'brick' | 'halfdrop' | 'tossed';
@@ -21,8 +22,10 @@ export interface Pattern {
   colors: LColor[];
   spec: PSpec | null;
   updated_at: string;
+  /** shared with my friend (update 021; undefined before it) */
+  shared?: boolean;
 }
-export type PatternDraft = Omit<Pattern, 'id' | 'updated_at' | 'image_path'> & { id: string | null; image_path: string | null };
+export type PatternDraft = Omit<Pattern, 'id' | 'updated_at' | 'image_path' | 'shared'> & { id: string | null; image_path: string | null };
 
 export const SIMPLE: [string, string][] = [['dots', 'Dots'], ['stripes', 'Stripes'], ['gingham', 'Gingham'], ['zigzag', 'Zigzag'], ['waves', 'Waves'], ['scales', 'Scales']];
 export const LAYOUTS: [PLayout, string][] = [['grid', 'Grid'], ['brick', 'Brick'], ['halfdrop', 'Half-drop'], ['tossed', 'Tossed']];
@@ -48,9 +51,20 @@ function fromRow(r: Pattern): Pattern {
 }
 
 export async function loadPatterns(): Promise<Pattern[]> {
-  const { data, error } = await supabase().from('patterns').select(COLS).eq('user_id', await currentUserId()).order('updated_at', { ascending: false });
+  const me = await currentUserId();
+  const { data, error } = await tryShared((x) => supabase().from('patterns').select(COLS + x).eq('user_id', me).order('updated_at', { ascending: false }));
   if (error) throw new Error(error.message);
-  return ((data ?? []) as Pattern[]).map(fromRow);
+  return ((data ?? []) as unknown as Pattern[]).map(fromRow);
+}
+
+/** Patterns my friend shared with me. */
+export async function loadFriendPatterns(): Promise<FromFriend<Pattern>[]> {
+  return (await loadSharedWithMe<Pattern>('patterns', COLS, 'updated_at')).map((p) => ({ ...fromRow(p), user_id: p.user_id, owner_name: p.owner_name }));
+}
+/** A friend's pattern, copied into my own library (with its own copy of the picture). */
+export async function copyPattern(p: Pattern): Promise<Pattern> {
+  const image_path = await copyPicture(p.image_path, 'patterns', 'pattern');
+  return savePattern({ id: null, name: p.name, source: p.source, link: p.link, tags: p.tags, image_path, found: p.found, colors: p.colors, spec: p.spec });
 }
 
 /** Save a pattern; a new picture (already cropped and made small) replaces the old one. */

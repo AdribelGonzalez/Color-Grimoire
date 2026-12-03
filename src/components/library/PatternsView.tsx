@@ -5,17 +5,22 @@
 // makes simple repeats (dots, stripes, gingham, zigzag, waves, scales, or my shapes) that can also
 // print in black & white, as outlines to color in.
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
 import { loadBitmap } from '@/lib/image';
+import { loadStash } from '@/lib/data';
+import { buildCodeIndex, type CodeHit } from '@/lib/codes';
+import { CodePad } from '@/components/CodePad';
 import { savePalette } from '@/lib/palettes';
 import { SH, patternArt, patternCard, patternSwatch, shapePaths, type Ctx, type Mode } from '@/lib/templates/draw';
 import {
-  FROM, FROM_TXT, LAYOUTS, PTAGS, SIMPLE, clampCrop, cropCanvas, deletePattern, dims, forgetPicture, loadPatterns, matchAll, photoColors, photoUrl,
+  FROM, FROM_TXT, LAYOUTS, PTAGS, SIMPLE, clampCrop, copyPattern, loadFriendPatterns, cropCanvas, deletePattern, dims, forgetPicture, loadPatterns, matchAll, photoColors, photoUrl,
   restorePattern, savePattern, setPatternColors, squareBlob, wholeCrop, type Crop, type Found, type PFrom, type PSpec, type Pattern, type Pick,
 } from '@/lib/library/patterns';
 import { closeness, dE, labOf, loadMarkers, missingOf, plain, swapToSet, tableMissing, useColoringWith, type LColor, type Markers, type MSet } from '@/lib/library/markers';
 import type { Lab } from '@/lib/color';
+import type { FromFriend } from '@/lib/sharing';
+import { FromTag, MineOrShared, ShareSwitch } from '@/components/Share';
 import { BySet, CardSvg, ColBtn, LibModal, ModeChips, NeedsUpdate, SetBadge, SetBar, Spots, SrcChips, addCard, colId, poolOf, useCardStyle, useToastBar, type Toast } from './common';
 
 type Maker = { kind: 'pic'; p: Pattern | null } | { kind: 'make'; p: Pattern | null; spec?: PSpec; name?: string; src?: string; was?: Record<string, string> };
@@ -34,8 +39,15 @@ export function PatternsView() {
   const bump = useCallback(() => setArtV((v) => v + 1), []);
   const { ctx, mode } = useCardStyle();
   const { node: toastNode, show: toast } = useToastBar();
+  const [whose, setWhose] = useState<'mine' | 'shared'>('mine');
+  const [friends, setFriends] = useState<FromFriend<Pattern>[]>([]);
 
   useEffect(() => { loadPatterns().then(setList).catch((e) => setErr(e instanceof Error ? e.message : String(e))); }, []);
+  useEffect(() => { loadFriendPatterns().then(setFriends).catch(() => {}); }, []);
+  async function copy(p: FromFriend<Pattern>) {
+    try { const np = await copyPattern(p); setList((l) => [np, ...(l ?? [])]); toast(<>Copied <b>{p.name}</b> to your pattern library ✓</>); }
+    catch (e) { toast(e instanceof Error ? e.message : 'Could not copy it', undefined, true); }
+  }
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (q.has('picture')) setMaker({ kind: 'pic', p: null });
@@ -69,7 +81,8 @@ export function PatternsView() {
   }
   async function matchTo(p: Pattern, s: MSet) {
     const before = p.colors;
-    const colors = matchAll(p.found, true, s.list).filter((c): c is Pick => !!c).map(plain);
+    // typed-in colors (after the ones found in the picture) stay as they are
+    const colors = [...matchAll(p.found, true, s.list).filter((c): c is Pick => !!c).map(plain), ...p.colors.slice(p.found.length)];
     try {
       await setPatternColors(p.id, colors);
       setList((l) => (l ?? []).map((x) => (x.id === p.id ? { ...x, colors } : x)));
@@ -114,7 +127,14 @@ export function PatternsView() {
             <div><b>🌐 You saw it online</b>Save the picture or screenshot it, then add it the same way (on a computer you can also paste it). Paste the link in too, so you can find it again. Most sites, like Pinterest and Instagram, don&apos;t let other apps take pictures straight from a link, so saving it first always works.</div>
             <div><b>🧩 Make one here</b>For simple repeats: dots, stripes, gingham, zigzags, waves, scales, or any of your shapes. These can also print in black &amp; white, as a pattern to color in.</div>
           </div>
-          {missingTable ? <NeedsUpdate what="Patterns" /> : err ? <ErrorNote error={err} /> : !list || !m ? <Loading what="your patterns" /> : (
+          {(friends.length > 0 || whose === 'shared') && <MineOrShared value={whose} onChange={setWhose} count={friends.length} />}
+          {whose === 'shared' ? (
+            !friends.length ? <p className="sub">Nothing shared with you yet. Your friend&apos;s patterns show up here.</p> : (
+              <div className="lb-grid">
+                {friends.map((p) => <PatternTile key={p.id} p={p} set={set} photo={photoUrl(p.image_path, bump)} friend={p.owner_name} onCopy={() => copy(p)} />)}
+              </div>
+            )
+          ) : missingTable ? <NeedsUpdate what="Patterns" /> : err ? <ErrorNote error={err} /> : !list || !m ? <Loading what="your patterns" /> : (
             <>
               <div className="lb-filter">
                 {([['all', 'All'], ['drew', 'My drawings'], ['online', 'From online'], ['book', 'From books'], ['made', 'Made here']] as const).map(([k, l]) => (
@@ -129,7 +149,7 @@ export function PatternsView() {
               ) : !shown.length ? <p className="sub">{none[f] ?? 'Nothing here yet.'}</p> : (
                 <div className="lb-grid">
                   <BySet list={shown} colsOf={(p) => p.colors} set={set} hide={cw.hide} onShow={() => setCw({ hide: false })} what="patterns"
-                    tile={(p) => <PatternTile key={p.id} p={p} set={set} photo={photoUrl(p.image_path, bump)}
+                    tile={(p) => <PatternTile key={p.id} p={p} set={set} photo={photoUrl(p.image_path, bump)} onShared={(on) => setList((l) => (l ?? []).map((x) => (x.id === p.id ? { ...x, shared: on } : x)))}
                       onEdit={() => setMaker(p.spec ? { kind: 'make', p } : { kind: 'pic', p })} onPalette={() => toPalette(p)}
                       onAdd={() => addCard({ kind: 'pattern', ref: p.id, mode, ...(set ? { set: set.id } : {}) }, p.name, toast)}
                       onSwap={() => {
@@ -151,7 +171,10 @@ export function PatternsView() {
   );
 }
 
-function PatternTile({ p, set, photo, onEdit, onPalette, onAdd, onSwap }: { p: Pattern; set: MSet | null; photo: string | null | undefined; onEdit: () => void; onPalette: () => void; onAdd: () => void; onSwap: () => void }) {
+function PatternTile({ p, set, photo, onEdit, onPalette, onAdd, onSwap, onShared, friend, onCopy }: {
+  p: Pattern; set: MSet | null; photo: string | null | undefined; onEdit?: () => void; onPalette?: () => void; onAdd?: () => void; onSwap?: () => void;
+  onShared?: (on: boolean) => void; friend?: string; onCopy?: () => void;
+}) {
   const miss = set ? missingOf(p.colors, set).length : 0;
   return (
     <div className={`lb-tile${miss ? ' dim' : ''}`}>
@@ -160,12 +183,17 @@ function PatternTile({ p, set, photo, onEdit, onPalette, onAdd, onSwap }: { p: P
       <small>{FROM_TXT[p.source]}{p.link ? ` · 🔗 ${shortLink(p.link)}` : ''}{p.tags.length ? ' · ' + p.tags.join(', ') : ''}</small>
       <Spots cols={p.colors} />
       <SetBadge cols={p.colors} set={set} />
-      <div className="tp-opts">
-        <button className="btn small" onClick={onEdit}>✏️ Edit</button>
-        <button className="btn small" title="A new palette with these colors" onClick={onPalette}>🎨 Palette</button>
-        <button className="btn primary small" onClick={onAdd}>＋ Basket</button>
-        {miss > 0 && set && (p.found.length || p.spec) && <button className="btn small" onClick={onSwap}>🔁 {p.spec ? `Make a ${set.short} version` : `Match to ${set.short}`}</button>}
-      </div>
+      {friend ? (
+        <div className="tp-opts"><FromTag name={friend} /><button className="btn primary small" onClick={onCopy}>Copy to mine</button></div>
+      ) : (
+        <div className="tp-opts">
+          <button className="btn small" onClick={onEdit}>✏️ Edit</button>
+          <button className="btn small" title="A new palette with these colors" onClick={onPalette}>🎨 Palette</button>
+          <button className="btn primary small" onClick={onAdd}>＋ Basket</button>
+          {miss > 0 && set && (p.found.length || p.spec) && <button className="btn small" onClick={onSwap}>🔁 {p.spec ? `Make a ${set.short} version` : `Match to ${set.short}`}</button>}
+          {onShared && <ShareSwitch table="patterns" id={p.id} shared={p.shared !== false} what="this pattern" onChange={onShared} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -199,6 +227,17 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
   const drag = useRef<{ x: number; y: number; cx: number; cy: number; k: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const pool = set?.list ?? m.pool;
+  // colors typed in by code, like on palettes (kept after the ones found in the picture)
+  const [typed, setTyped] = useState<LColor[]>([]);
+  const [typing, setTyping] = useState(false);
+  const stash = useAsync(() => loadStash(), []);
+  const codeIdx = useMemo(() => {
+    const all = (stash.data?.entries ?? []).filter((e) => e.hex);
+    const inSet = set ? all.filter((e) => set.keys.has(e.key)) : [];
+    // the set I'm coloring with first, then everything else I have
+    return buildCodeIndex([...inSet, ...all.filter((e) => !inSet.includes(e))]);
+  }, [stash.data, set]);
+  const addTyped = (h: CodeHit) => setTyped((t) => (t.some((c) => c.key === h.entry.key) ? t : [...t, { key: h.entry.key, code: h.entry.code || h.entry.name || '', hex: h.entry.hex!, name: h.entry.name || '' }]));
 
   // a picture to start from: a new file, or the saved square when editing
   async function open(blob: Blob, fileName = '', saved = false) {
@@ -220,7 +259,8 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
       skip.current = true; // keep the saved colors until something changes
       const fl = p.found.map((f) => ({ ...f, lab: labOf(f) }));
       setFound(fl);
-      setPicks(p.colors.length === fl.length ? p.colors.map((c, i) => ({ ...c, exact: !c.key, d: dE(fl[i].lab, labOf(c)) })) : matchAll(fl, true, pool));
+      setPicks(p.colors.length >= fl.length ? p.colors.slice(0, fl.length).map((c, i) => ({ ...c, exact: !c.key, d: dE(fl[i].lab, labOf(c)) })) : matchAll(fl, true, pool));
+      if (p.colors.length > fl.length) setTyped(p.colors.slice(fl.length));
       setShot(u);
       fetch(u).then((r) => r.blob()).then((b) => open(b, '', true));
     };
@@ -254,7 +294,7 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
 
   const kept = picks.map((c, i) => ({ c, i })).filter((x): x is { c: Pick; i: number } => !!x.c && !off.has(x.i));
   const finalName = name.trim() || 'Untitled pattern';
-  const cardColors = kept.map((x) => x.c);
+  const cardColors: LColor[] = [...kept.map((x) => x.c), ...typed];
 
   async function save(add: boolean) {
     if (!img || !crop || busy) return;
@@ -263,7 +303,7 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
       const blob = newPhoto ? await squareBlob(cropCanvas(img, crop, 640)) : null;
       const out = await savePattern({
         id: p?.id ?? null, name: finalName, source: from, link: from === 'online' || from === 'book' ? link.trim() || null : null, tags: [...tags],
-        image_path: p?.image_path ?? null, found: kept.map((x) => ({ hex: found[x.i].hex, share: +found[x.i].share.toFixed(3) })), colors: kept.map((x) => plain(x.c)), spec: null,
+        image_path: p?.image_path ?? null, found: kept.map((x) => ({ hex: found[x.i].hex, share: +found[x.i].share.toFixed(3) })), colors: [...kept.map((x) => plain(x.c)), ...typed.map(plain)], spec: null,
       }, blob);
       onSaved(out, add);
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not save it', undefined, true); setBusy(false); }
@@ -351,8 +391,20 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
               <button className="tp-x" title={isOff ? 'Put it back' : 'Leave this color out'} onClick={() => { const s = new Set(off); if (isOff) s.delete(i); else s.add(i); setOff(s); }}>{isOff ? '↺' : '✕'}</button>
             </div>
           );
-        }) : <p className="sub">No colors found. Try turning off “Leave out the white paper”.</p>}
+        }) : <p className="sub">No colors found. Try turning off “Leave out the white paper”, or type the codes below.</p>}
+        {typed.map((c) => (
+          <div key={c.key ?? c.code} className="lb-pirow">
+            <i style={{ background: c.hex }} /><span>⌨️</span><i style={{ background: c.hex }} title="Typed in" />
+            <span><b>{c.code}</b> {c.name}<span className="near">typed in</span></span>
+            <button className="tp-x" title="Take it out" onClick={() => setTyped(typed.filter((x) => x !== c))}>✕</button>
+          </div>
+        ))}
       </div>
+      <div className="lb-row">
+        <button className="btn small" aria-pressed={typing} onClick={() => setTyping(!typing)}>{typing ? 'Done typing' : '⌨️ Type marker codes'}</button>
+        {typing && <span className="sub text-sm">Tap a letter, then the numbers{set ? <>; codes from <b>{set.short}</b> come first</> : ''}. Or paste a list.</span>}
+      </div>
+      {typing && (stash.data ? <CodePad idx={codeIdx} onAdd={addTyped} addedKeys={new Set(typed.map((c) => c.key ?? ''))} /> : <Loading what="your markers" />)}
       <h3>3. Name it and say where it&apos;s from</h3>
       <label className="lb-field">Name<input value={name} placeholder="Give it a name" onChange={(e) => setName(e.target.value)} /></label>
       <div className="tp-chips"><span className="sub">Where it&apos;s from:</span>

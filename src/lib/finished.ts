@@ -5,6 +5,7 @@
 // compressed on the phone: a viewing copy (longest side 2000px) and a grid preview (480px).
 import { fitImage, imageColors, loadBitmap } from './image';
 import { currentUserId, removeImage, supabase, uploadImage } from './supabase';
+import { loadSharedWithMe, tryShared, type FromFriend } from './sharing';
 
 export interface FinishedPiece {
   id: string;
@@ -18,6 +19,8 @@ export interface FinishedPiece {
   book_id: string | null;
   finished_on: string;
   created_at: string;
+  /** shared with my friend (update 021; undefined before it) */
+  shared?: boolean;
   projects?: { id: string; title: string; finished_image_path: string | null } | null;
   books?: { id: string; title: string; artist: string | null } | null;
 }
@@ -25,12 +28,18 @@ export interface FinishedPiece {
 const COLS = 'id, user_id, image_path, thumb_path, title, note, colors, project_id, book_id, finished_on, created_at, books(id, title, artist), projects(id, title, finished_image_path)';
 
 export async function loadFinished(opts: { projectId?: string } = {}): Promise<FinishedPiece[]> {
-  let q = supabase().from('finished_pieces').select(COLS).eq('user_id', await currentUserId());
-  if (opts.projectId) q = q.eq('project_id', opts.projectId);
-  const { data, error } = await q.order('finished_on', { ascending: false }).order('created_at', { ascending: false });
+  const me = await currentUserId();
+  const { data, error } = await tryShared((x) => {
+    let q = supabase().from('finished_pieces').select(COLS + x).eq('user_id', me);
+    if (opts.projectId) q = q.eq('project_id', opts.projectId);
+    return q.order('finished_on', { ascending: false }).order('created_at', { ascending: false });
+  });
   if (error) throw new Error(friendly(error.message));
   return (data ?? []) as unknown as FinishedPiece[];
 }
+
+/** Finished pieces my friend shared with me. */
+export const loadFriendFinished = (): Promise<FromFriend<FinishedPiece>[]> => loadSharedWithMe<FinishedPiece>('finished_pieces', COLS, 'finished_on');
 
 export const VIEW_SIDE = 2000;
 export const THUMB_SIDE = 480;

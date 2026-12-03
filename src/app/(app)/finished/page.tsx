@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { BookOpen, ImagePlus, MapPin, Palette as PaletteIcon, Pencil, Trophy } from 'lucide-react';
-import { loadFinished, prettyDate, type FinishedPiece } from '@/lib/finished';
+import { loadFinished, loadFriendFinished, prettyDate, type FinishedPiece } from '@/lib/finished';
+import { FromTag, MineOrShared, ShareSwitch } from '@/components/Share';
 import { Thumb } from '@/components/Thumb';
 import { Lightbox } from '@/components/Lightbox';
 import { FinishedSheet } from '@/components/FinishedSheet';
@@ -16,13 +17,17 @@ const paletteHref = (it: FinishedPiece) =>
 type Filter = 'all' | 'pages' | 'other';
 
 export default function FinishedPage() {
-  const list = useAsync(() => loadFinished());
+  const mine = useAsync(() => loadFinished());
+  const friends = useAsync(() => loadFriendFinished());
+  const [whose, setWhose] = useState<'mine' | 'shared'>('mine');
+  const list = whose === 'mine' ? mine : friends;
+  const theirs = whose === 'shared';
   const [filter, setFilter] = useState<Filter>('all');
   const [book, setBook] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<FinishedPiece | null>(null);
   const [lb, setLb] = useState<number | null>(null);
-  const all = list.data ?? [];
+  const all = (list.data ?? []) as (FinishedPiece & { owner_name?: string })[];
   const books = useMemo(() => [...new Map(all.filter((it) => it.books).map((it) => [it.books!.id, it.books!])).values()].sort((a, b) => a.title.localeCompare(b.title)), [all]);
   const items = all.filter((it) =>
     (filter === 'all' || (filter === 'pages' ? !!it.project_id : !it.project_id)) && (!book || it.book_id === book));
@@ -35,11 +40,13 @@ export default function FinishedPage() {
         <button className="btn primary" onClick={() => setAdding(true)}><ImagePlus size={18} /> Add finished piece</button>
       </PageHead>
       <main className="wrap">
+        {((friends.data?.length ?? 0) > 0 || theirs) && <MineOrShared value={whose} onChange={(v) => { setWhose(v); setFilter('all'); setBook(null); }} count={friends.data?.length} />}
+        {theirs && list.data && !all.length && <p className="sub">Nothing shared with you yet. Your friend&apos;s finished pages show up here.</p>}
         {all.length > 0 && (
           <div className="grid gap-2">
             <div className="flex flex-wrap gap-2">
               <button className="mode" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All ({all.length})</button>
-              <button className="mode" aria-pressed={filter === 'pages'} onClick={() => setFilter('pages')}><MapPin size={15} className="mr-1 inline" />From my pages ({fromPages})</button>
+              <button className="mode" aria-pressed={filter === 'pages'} onClick={() => setFilter('pages')}><MapPin size={15} className="mr-1 inline" />{theirs ? 'From planned pages' : 'From my pages'} ({fromPages})</button>
               <button className="mode" aria-pressed={filter === 'other'} onClick={() => setFilter('other')}>Other pieces ({all.length - fromPages})</button>
             </div>
             {books.length > 0 && (
@@ -51,7 +58,7 @@ export default function FinishedPage() {
         )}
         {list.loading && !list.data && <Loading what="your finished pages" />}
         {list.error && <ErrorNote error={list.error} />}
-        {list.data && !all.length && (
+        {!theirs && list.data && !all.length && (
           <section className="card empty">
             <Trophy size={40} />
             <h2>Nothing finished yet</h2>
@@ -76,10 +83,17 @@ export default function FinishedPage() {
                 <h3 className="text-[1.2rem]">{caption(it)}</h3>
                 <p className="sub text-xs">{[it.books?.title, prettyDate(it.finished_on)].filter(Boolean).join(' · ')}</p>
               </div>
-              <div className="flex flex-wrap items-center gap-1">
-                {it.projects && <Link href={`/planner/${it.projects.id}`} className="filter text-xs no-underline"><MapPin size={11} className="inline" /> Page</Link>}
-                <button className="btn small icon ml-auto" aria-label="Edit" onClick={() => setEditing(it)}><Pencil size={13} /></button>
-              </div>
+              {it.owner_name ? (
+                <div className="flex flex-wrap items-center gap-1"><FromTag name={it.owner_name} /></div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-1">
+                  {it.projects && <Link href={`/planner/${it.projects.id}`} className="filter text-xs no-underline"><MapPin size={11} className="inline" /> Page</Link>}
+                  <span className="ml-auto" />
+                  <ShareSwitch compact table="finished_pieces" id={it.id} shared={it.shared !== false} what="this piece"
+                    onChange={(on) => mine.setData((d) => (d ?? []).map((x) => (x.id === it.id ? { ...x, shared: on } : x)))} />
+                  <button className="btn small icon" aria-label="Edit" onClick={() => setEditing(it)}><Pencil size={13} /></button>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -96,15 +110,15 @@ export default function FinishedPage() {
             return (
               <>
                 <Link className="btn primary" href={paletteHref(it)}><PaletteIcon size={16} /> Make a palette</Link>
-                {it.projects && <Link className="btn" href={`/planner/${it.projects.id}`}><MapPin size={16} /> Open page</Link>}
-                <button className="btn" onClick={() => { setLb(null); setEditing(it); }}><Pencil size={16} /> Edit</button>
+                {!theirs && it.projects && <Link className="btn" href={`/planner/${it.projects.id}`}><MapPin size={16} /> Open page</Link>}
+                {!theirs && <button className="btn" onClick={() => { setLb(null); setEditing(it); }}><Pencil size={16} /> Edit</button>}
               </>
             );
           }}
         />
       )}
-      {adding && <FinishedSheet onClose={() => setAdding(false)} onSaved={() => { setAdding(false); list.reload(); }} />}
-      {editing && <FinishedSheet piece={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload(); }} />}
+      {adding && <FinishedSheet onClose={() => setAdding(false)} onSaved={() => { setAdding(false); mine.reload(); }} />}
+      {editing && <FinishedSheet piece={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); mine.reload(); }} />}
     </>
   );
 }

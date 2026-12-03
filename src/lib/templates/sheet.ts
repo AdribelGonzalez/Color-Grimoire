@@ -1,6 +1,7 @@
 'use client';
 // The print sheet: cards on a 4 × 4 grid of cut squares, over one or more sheets of paper.
 // A card only remembers where it comes from (a palette, a page plan, or blank) and where it sits.
+import { ownerNames } from '@/lib/sharing';
 import { currentUserId, supabase } from '@/lib/supabase';
 import {
   BLEND_MAX, BLEND_MIN, CARD_SIZES, DEFAULT_SET, FONTS, MODES, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SH, blankPage, blendCard, blendGroups, blendN, blendSpots, pagePalette, paletteCard, patternCard,
@@ -339,7 +340,8 @@ export async function loadSaved(): Promise<{ saved: Saved; synced: boolean }> {
   try { local = clean(JSON.parse(localStorage.getItem(LS) ?? 'null')); } catch {}
   let remote: Saved | null = null, synced = false;
   try {
-    const { data, error } = await supabase().from('print_sheets').select('data').maybeSingle();
+    // only mine (my friend's sheet can be readable too, when it's shared)
+    const { data, error } = await supabase().from('print_sheets').select('data').eq('user_id', await currentUserId()).maybeSingle();
     if (!error) { synced = true; remote = clean(data?.data); }
   } catch {}
   const best = [local, remote].filter(Boolean).sort((a, b) => b!.savedAt - a!.savedAt)[0];
@@ -386,3 +388,19 @@ export function placeAll(st: SheetState): Item[] {
   }
   return list.filter((t) => t.pos);
 }
+
+// ------------------------------------------------------------------ sharing the sheet with my friend (update 021)
+export interface FriendSheet { user_id: string; owner_name: string; saved: Saved }
+/** Whether my sheet is shared (null before update 021 or before it was ever saved), and my friend's shared sheets. */
+export async function sheetSharing(): Promise<{ me: string; mine: boolean | null; friends: FriendSheet[] }> {
+  const me = await currentUserId();
+  const { data, error } = await supabase().from('print_sheets').select('user_id, data, shared').eq('shared', true).neq('user_id', me);
+  const own = await supabase().from('print_sheets').select('shared').eq('user_id', me).maybeSingle();
+  const mine = own.error ? null : (own.data as { shared?: boolean } | null)?.shared ?? null;
+  if (error) return { me, mine, friends: [] };
+  const rows = (data ?? []) as { user_id: string; data: unknown }[];
+  const who = await ownerNames(rows.map((r) => r.user_id));
+  return { me, mine, friends: rows.map((r) => ({ user_id: r.user_id, owner_name: who.get(r.user_id) ?? 'a friend', saved: clean(r.data) ?? DEFAULT_SAVED })).filter((f) => f.saved.sheet.items.length || f.saved.style.set.length) };
+}
+/** Cards that don't point at anything (blank templates): the ones I can take from my friend's sheet as they are. */
+export const blankCards = (s: Saved): NewItem[] => s.sheet.items.filter((t) => t.kind.startsWith('blank')).map(({ id: _id, pos: _pos, ...rest }) => rest);

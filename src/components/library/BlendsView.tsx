@@ -5,7 +5,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
 import { BLEND_MAX, blendCard, type Mode } from '@/lib/templates/draw';
-import { deleteBlend, loadBlends, restoreBlend, saveBlend, type Blend } from '@/lib/library/blends';
+import { copyBlend, deleteBlend, loadBlends, loadFriendBlends, restoreBlend, saveBlend, type Blend } from '@/lib/library/blends';
+import type { FromFriend } from '@/lib/sharing';
+import { FromTag, MineOrShared, ShareSwitch } from '@/components/Share';
 import {
   between, gradCss, labOf, loadMarkers, palCount, palOf, plain, setOf, swapToSet, tableMissing, useColoringWith,
   missingOf, usedOf, type LColor, type Markers, type MSet,
@@ -23,8 +25,15 @@ export function BlendsView() {
   const [maker, setMaker] = useState<Start | null>(null);
   const { ctx, mode } = useCardStyle();
   const { node: toastNode, show: toast } = useToastBar();
+  const [whose, setWhose] = useState<'mine' | 'shared'>('mine');
+  const [friends, setFriends] = useState<FromFriend<Blend>[]>([]);
 
   useEffect(() => { loadBlends().then(setList).catch((e) => setErr(e instanceof Error ? e.message : String(e))); }, []);
+  useEffect(() => { loadFriendBlends().then(setFriends).catch(() => {}); }, []);
+  async function copy(b: FromFriend<Blend>) {
+    try { const nb = await copyBlend(b); setList((l) => [nb, ...(l ?? [])]); toast(<>Copied <b>{b.name}</b> to your blend library ✓</>); }
+    catch (e) { toast(e instanceof Error ? e.message : 'Could not copy it', undefined, true); }
+  }
   // "＋ Make a blend" from elsewhere: /blends?new
   useEffect(() => { if (new URLSearchParams(window.location.search).has('new')) { setMaker({ blend: null }); history.replaceState(null, '', window.location.pathname); } }, []);
 
@@ -64,7 +73,14 @@ export function BlendsView() {
           </div>
           {markers.error && <ErrorNote error={markers.error} />}
           {m && <SetBar sets={m.sets} cw={cw} setCw={setCw} />}
-          {missingTable ? <NeedsUpdate what="Blends" /> : err ? <ErrorNote error={err} /> : !list || !m ? <Loading what="your blends" /> : (
+          {(friends.length > 0 || whose === 'shared') && <MineOrShared value={whose} onChange={setWhose} count={friends.length} />}
+          {whose === 'shared' ? (
+            !m ? <Loading what="shared blends" /> : !friends.length ? <p className="sub">Nothing shared with you yet. Your friend&apos;s blends show up here.</p> : (
+              <div className="lb-grid">
+                {friends.map((b) => <BlendTile key={b.id} b={b} m={m} set={set} friend={b.owner_name} onCopy={() => copy(b)} />)}
+              </div>
+            )
+          ) : missingTable ? <NeedsUpdate what="Blends" /> : err ? <ErrorNote error={err} /> : !list || !m ? <Loading what="your blends" /> : (
             <>
               <div className="lb-filter">
                 {([['all', 'All'], ['made', 'Made by me'], ['palette', 'From palettes']] as const).map(([k, l]) => (
@@ -82,7 +98,7 @@ export function BlendsView() {
               ) : (
                 <div className="lb-grid">
                   <BySet list={shown} colsOf={(b) => b.colors} set={set} hide={cw.hide} onShow={() => setCw({ hide: false })} what="blends"
-                    tile={(b) => <BlendTile key={b.id} b={b} m={m} set={set} onEdit={() => setMaker({ blend: b })} onAdd={() => addCard({ kind: 'myBlend', ref: b.id, mode, ...(set ? { set: set.id } : {}) }, b.name, toast)}
+                    tile={(b) => <BlendTile key={b.id} b={b} m={m} set={set} onShared={(on) => setList((l) => (l ?? []).map((x) => (x.id === b.id ? { ...x, shared: on } : x)))} onEdit={() => setMaker({ blend: b })} onAdd={() => addCard({ kind: 'myBlend', ref: b.id, mode, ...(set ? { set: set.id } : {}) }, b.name, toast)}
                       onSwap={() => { if (!set) return; const s = swapToSet(b.colors, set); setMaker({ blend: null, spots: s.cols, was: s.was, name: `${b.name} (${set.short})`, src: 's:' + set.id }); }} />} />
                 </div>
               )}
@@ -96,20 +112,28 @@ export function BlendsView() {
   );
 }
 
-function BlendTile({ b, m, set, onEdit, onAdd, onSwap }: { b: Blend; m: Markers; set: MSet | null; onEdit: () => void; onAdd: () => void; onSwap: () => void }) {
+function BlendTile({ b, m, set, onEdit, onAdd, onSwap, onShared, friend, onCopy }: {
+  b: Blend; m: Markers; set: MSet | null; onEdit?: () => void; onAdd?: () => void; onSwap?: () => void;
+  onShared?: (on: boolean) => void; friend?: string; onCopy?: () => void;
+}) {
   const n = b.colors.length, k = b.colors.filter(Boolean).length, pc = palCount(b.colors, m.palettes), miss = set ? missingOf(b.colors, set).length : 0;
   return (
     <div className={`lb-tile${miss ? ' dim' : ''}`}>
       <div className="lb-grad" style={{ background: gradCss(b.colors) }} />
       <Spots cols={b.colors} />
       <b>{b.name}</b>
-      <small>{n} colors{k < n ? ` (${n - k} empty)` : ''} · {b.source === 'made' ? `made by you${pc > 1 ? ` · mixes ${pc} palettes` : ''}` : `a family from ${b.palette_name ?? 'a palette'}`}</small>
+      <small>{n} colors{k < n ? ` (${n - k} empty)` : ''} · {b.source === 'made' ? `made by ${friend ?? 'you'}${pc > 1 ? ` · mixes ${pc} palettes` : ''}` : `a family from ${b.palette_name ?? 'a palette'}`}</small>
       <SetBadge cols={b.colors} set={set} />
-      <div className="tp-opts">
-        <button className="btn small" onClick={onEdit}>✏️ Edit</button>
-        <button className="btn primary small" onClick={onAdd}>＋ Basket</button>
-        {miss > 0 && set && <button className="btn small" title={`A copy where each missing color is swapped for your closest ${set.short} marker`} onClick={onSwap}>🔁 {set.short} version</button>}
-      </div>
+      {friend ? (
+        <div className="tp-opts"><FromTag name={friend} /><button className="btn primary small" onClick={onCopy}>Copy to mine</button></div>
+      ) : (
+        <div className="tp-opts">
+          <button className="btn small" onClick={onEdit}>✏️ Edit</button>
+          <button className="btn primary small" onClick={onAdd}>＋ Basket</button>
+          {miss > 0 && set && <button className="btn small" title={`A copy where each missing color is swapped for your closest ${set.short} marker`} onClick={onSwap}>🔁 {set.short} version</button>}
+          {onShared && <ShareSwitch table="blends" id={b.id} shared={b.shared !== false} what="this blend" onChange={onShared} />}
+        </div>
+      )}
     </div>
   );
 }
