@@ -32,6 +32,7 @@ export interface TagIndex {
   inspiration: Inspiration[];
   projects: TaggedProject[];
   pages: TaggedPage[];
+  patterns: { id: string; name: string; tags: string[] }[];
   /** tag → how many things carry it, most used first */
   counts: [string, number][];
 }
@@ -41,12 +42,13 @@ const norm = cleanTag;
 export async function loadTagIndex(): Promise<TagIndex> {
   const sb = supabase();
   const me = await currentUserId();
-  const [stash, pals, insp, proj, pages] = await Promise.allSettled([
+  const [stash, pals, insp, proj, pages, pats] = await Promise.allSettled([
     loadStash(),
     loadPalettes(),
     loadInspirations(),
     sb.from('projects').select('id, title, image_path, finished_image_path, status, tags').eq('user_id', me),
     sb.from('book_pages').select('id, book_id, page_number, image_path, tags, books(title)').eq('user_id', me),
+    sb.from('patterns').select('id, name, tags').eq('user_id', me),
   ]);
   const ok = <T,>(r: PromiseSettledResult<T>, d: T) => (r.status === 'fulfilled' ? r.value : d);
   const tagged = <T extends { tags?: string[] | null }>(xs: T[]) => xs.filter((x) => (x.tags ?? []).length > 0);
@@ -58,10 +60,11 @@ export async function loadTagIndex(): Promise<TagIndex> {
     inspiration: tagged(ok(insp, [] as Inspiration[])),
     projects: tagged(((proj.status === 'fulfilled' ? proj.value.data : null) ?? []) as TaggedProject[]),
     pages: tagged(((pages.status === 'fulfilled' ? pages.value.data : null) ?? []) as unknown as TaggedPage[]),
+    patterns: tagged(((pats.status === 'fulfilled' ? pats.value.data : null) ?? []) as { id: string; name: string; tags: string[] }[]),
     counts: [],
   };
   const n = new Map<string, number>();
-  for (const list of [idx.colors, idx.palettes, idx.inspiration, idx.projects, idx.pages] as { tags?: string[] | null }[][])
+  for (const list of [idx.colors, idx.palettes, idx.inspiration, idx.projects, idx.pages, idx.patterns] as { tags?: string[] | null }[][])
     for (const x of list) for (const t of new Set((x.tags ?? []).map(norm))) n.set(t, (n.get(t) ?? 0) + 1);
   idx.counts = [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   return idx;
@@ -129,8 +132,8 @@ export async function mergeTags(idx: TagIndex, from: string[], to: string): Prom
     const t = swap(e.tags);
     if (t) jobs.push(() => (e.catalogColorId ? saveShared(e, { tags: t }) : savePersonal(e, { tags: t })));
   }
-  const rows: ['palettes' | 'inspirations' | 'projects' | 'book_pages', { id: string; tags?: string[] | null }[]][] = [
-    ['palettes', idx.palettes], ['inspirations', idx.inspiration], ['projects', idx.projects], ['book_pages', idx.pages],
+  const rows: ['palettes' | 'inspirations' | 'projects' | 'book_pages' | 'patterns', { id: string; tags?: string[] | null }[]][] = [
+    ['palettes', idx.palettes], ['inspirations', idx.inspiration], ['projects', idx.projects], ['book_pages', idx.pages], ['patterns', idx.patterns],
   ];
   for (const [table, list] of rows)
     for (const x of list) {

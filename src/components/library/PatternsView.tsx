@@ -11,6 +11,8 @@ import { loadBitmap } from '@/lib/image';
 import { loadStash } from '@/lib/data';
 import { buildCodeIndex, type CodeHit } from '@/lib/codes';
 import { CodePad } from '@/components/CodePad';
+import { TagInput } from '@/components/TagInput';
+import { tagKey } from '@/lib/tagMatch';
 import { savePalette } from '@/lib/palettes';
 import { SH, patternArt, patternCard, patternSwatch, shapePaths, type Ctx, type Mode } from '@/lib/templates/draw';
 import {
@@ -34,6 +36,8 @@ export function PatternsView() {
   const [err, setErr] = useState<string | null>(null);
   const [cw, setCw] = useColoringWith();
   const [f, setF] = useState<'all' | PFrom>('all');
+  const [ft, setFt] = useState<string[]>([]);
+  const [menu, setMenu] = useState(false);
   const [maker, setMaker] = useState<Maker | null>(null);
   const [, setArtV] = useState(0);
   const bump = useCallback(() => setArtV((v) => v + 1), []);
@@ -99,14 +103,11 @@ export function PatternsView() {
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not make the palette', undefined, true); }
   }
 
-  const shown = (list ?? []).filter((p) => f === 'all' || p.source === f);
+  const tagList = [...new Map((list ?? []).flatMap((p) => p.tags).map((t) => [tagKey(t), t] as [string, string])).values()].sort((a, b) => a.localeCompare(b));
+  const hasTags = (p: Pattern) => ft.every((t) => p.tags.some((x) => tagKey(x) === tagKey(t)));
+  const shown = (list ?? []).filter((p) => (f === 'all' || p.source === f) && hasTags(p));
+  const active = (f !== 'all' ? 1 : 0) + ft.length + (set ? 1 : 0);
   const cnt = (k: string) => (list ?? []).filter((p) => k === 'all' || p.source === k).length;
-  const none: Record<string, string> = {
-    online: 'Nothing from online yet. Save a picture you like (or screenshot it), then tap 📷 Add a picture and pick 🌐 From online.',
-    book: 'Nothing from a book yet. Take a photo of the page, then tap 📷 Add a picture and pick 📖 From a book.',
-    drew: 'No drawings yet. Take a photo of a pattern you drew, then tap 📷 Add a picture.',
-    made: 'Nothing made here yet. Tap ✏️ Make a pattern.',
-  };
 
   return (
     <>
@@ -121,7 +122,6 @@ export function PatternsView() {
             </div>
           </div>
           {markers.error && <ErrorNote error={markers.error} />}
-          {m && <SetBar sets={m.sets} cw={cw} setCw={setCw} />}
           {(friends.length > 0 || whose === 'shared') && <MineOrShared value={whose} onChange={setWhose} count={friends.length} />}
           {whose === 'shared' ? (
             !friends.length ? <p className="sub">Nothing shared with you yet. Your friend&apos;s patterns show up here.</p> : (
@@ -132,16 +132,33 @@ export function PatternsView() {
           ) : missingTable ? <NeedsUpdate what="Patterns" /> : err ? <ErrorNote error={err} /> : !list || !m ? <Loading what="your patterns" /> : (
             <>
               <div className="lb-filter">
-                {([['all', 'All'], ['drew', 'My drawings'], ['online', 'From online'], ['book', 'From books'], ['made', 'Made here']] as const).map(([k, l]) => (
-                  <button key={k} className="filter" aria-pressed={f === k} onClick={() => setF(k)}>{l} · {cnt(k)}</button>
-                ))}
+                <button className="filter" aria-pressed={menu} aria-expanded={menu} onClick={() => setMenu(!menu)}>☰ Filter{active ? ` · ${active}` : ''}</button>
+                {active > 0 && <button className="share-txt" onClick={() => { setF('all'); setFt([]); setCw({ id: 'all' }); }}>Clear</button>}
               </div>
+              {menu && (
+                <div className="lb-fmenu">
+                  <h4>Supplies</h4>
+                  <SetBar sets={m.sets} cw={cw} setCw={setCw} bare />
+                  <h4>Type</h4>
+                  <div className="tp-chips">
+                    {([['all', 'All'], ['drew', 'My drawings'], ['online', 'From online'], ['book', 'From books'], ['made', 'Made here']] as const).map(([k, l]) => (
+                      <button key={k} className="filter" aria-pressed={f === k} onClick={() => setF(k)}>{l} · {cnt(k)}</button>
+                    ))}
+                  </div>
+                  {tagList.length > 0 && <>
+                    <h4>Tags</h4>
+                    <div className="tp-chips">
+                      {tagList.map((t) => { const on = ft.some((x) => tagKey(x) === tagKey(t)); return <button key={t} className="filter" aria-pressed={on} onClick={() => setFt(on ? ft.filter((x) => tagKey(x) !== tagKey(t)) : [...ft, t])}>{t}</button>; })}
+                    </div>
+                  </>}
+                </div>
+              )}
               {!list.length ? (
                 <div className="lb-empty">
                   <b>No patterns yet</b>
                   <span>Tap <b>📷 Add a picture</b> for a pattern you drew or saved, or <b>✏️ Make a pattern</b> to make a simple repeat with your markers.</span>
                 </div>
-              ) : !shown.length ? <p className="sub">{none[f] ?? 'Nothing here yet.'}</p> : (
+              ) : !shown.length ? <p className="sub">Nothing matches.</p> : (
                 <div className="lb-grid">
                   <BySet list={shown} colsOf={(p) => p.colors} set={set} hide={cw.hide} onShow={() => setCw({ hide: false })} what="patterns"
                     tile={(p) => <PatternTile key={p.id} p={p} set={set} photo={photoUrl(p.image_path, bump)} onShared={(on) => setList((l) => (l ?? []).map((x) => (x.id === p.id ? { ...x, shared: on } : x)))}
@@ -425,8 +442,7 @@ function PictureImport({ p, pal, m, set, ctx, toast, onClose, onSaved, onDelete 
         <label className="lb-field">{from === 'online' ? 'Link' : 'Book and page'}
           <input value={link} placeholder={from === 'online' ? 'Paste the link' : 'Book, page'} onChange={(e) => setLink(e.target.value)} /></label>
       )}
-      <div className="tp-chips"><span className="sub">Tags:</span>
-        {PTAGS.map((t) => <button key={t} className="filter" aria-pressed={tags.has(t)} onClick={() => { const s = new Set(tags); if (s.has(t)) s.delete(t); else s.add(t); setTags(s); }}>{t}</button>)}</div>
+      <div className="lb-field">Tags<TagInput value={[...tags]} onChange={(v) => setTags(new Set(v))} suggestions={PTAGS} /></div>
     </>
   );
 
@@ -554,8 +570,7 @@ function PatternMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete }:
           {pool.map((c) => <ColBtn key={colId(c)} c={c} on={slot === -1 ? spec.bg ? colId(spec.bg) === colId(c) : false : spec.cols[slot] ? colId(spec.cols[slot]) === colId(c) : false}
             onClick={() => (slot === -1 ? up({ bg: plain(c) }) : up({ cols: spec.cols.map((x, i) => (i === slot ? plain(c) : x)) }))} />)}
         </div>
-        <div className="tp-chips"><span className="sub">Tags:</span>
-          {PTAGS.map((t) => <button key={t} className="filter" aria-pressed={tags.has(t)} onClick={() => { const s = new Set(tags); if (s.has(t)) s.delete(t); else s.add(t); setTags(s); }}>{t}</button>)}</div>
+        <div className="lb-field">Tags<TagInput value={[...tags]} onChange={(v) => setTags(new Set(v))} suggestions={PTAGS} /></div>
       </>}
       side={<>
         <b>Your pattern</b>

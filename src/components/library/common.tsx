@@ -50,11 +50,11 @@ export async function addCard(card: NewItem, name: string, toast: Toast) {
 }
 
 // ------------------------------------------------------------------ "I'm coloring with"
-export function SetBar({ sets, cw, setCw }: { sets: MSet[]; cw: ColoringWith; setCw: (p: Partial<ColoringWith>) => void }) {
+export function SetBar({ sets, cw, setCw, bare = false }: { sets: MSet[]; cw: ColoringWith; setCw: (p: Partial<ColoringWith>) => void; bare?: boolean }) {
   const st = sets.find((s) => s.id === cw.id) ?? null;
   return (
-    <div className="lb-setbar">
-      <span className="lab">🖍️ I&apos;m coloring with</span>
+    <div className={bare ? 'tp-chips' : 'lb-setbar'}>
+      {!bare && <span className="lab">🖍️ I&apos;m coloring with</span>}
       <button className="filter" aria-pressed={!st} onClick={() => setCw({ id: 'all' })}>All my markers</button>
       {sets.map((s) => <button key={s.id} className="filter" aria-pressed={cw.id === s.id} title={s.name} onClick={() => setCw({ id: s.id })}>{s.short}</button>)}
       {st ? <label className="lb-hidechk"><input type="checkbox" checked={cw.hide} onChange={(e) => setCw({ hide: e.target.checked })} /> Hide the ones that need other markers</label>

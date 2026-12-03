@@ -111,3 +111,7 @@ p.lb-div { font-family: var(--font-body, inherit); font-weight: 400; font-size: 
 .lb-rng input { accent-color: var(--lav-deep); }
 .lb-big { width: 100%; max-width: 270px; border-radius: 12px; border: 2.5px solid var(--ink); background: #fff; }
 @media (max-width: 860px) { .lb-body { grid-template-columns: 1fr; overflow: auto; } .lb-main, .lb-side { overflow: visible; } .lb-side { border-left: 0; border-top: 2px dashed var(--lav); } }
+
+.lb-fmenu { display: grid; gap: 6px; padding: 10px 12px; margin-bottom: 10px; border: 2px solid var(--ink); border-radius: 14px; background: var(--field); }
+.lb-fmenu h4 { margin: 4px 0 0; font-size: .8rem; font-weight: 600; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; }
+.lb-fmenu .lb-hidechk { font-size: .85rem; }
