@@ -2,7 +2,7 @@
 // Snap a swatch on white paper, get a suggested hex (white-balanced against the paper), then adjust it by eye.
 import { useEffect, useRef, useState } from 'react';
 import { Camera, X } from 'lucide-react';
-import { dominantColors } from '@/lib/image';
+import { clusterColors } from '@/lib/image';
 import { hexToRgb, rgbToHex, rgbToLab, type RGB } from '@/lib/color';
 import { ColorEditor } from './ColorEditor';
 import { ImageSampler } from './ImageSampler';
@@ -23,21 +23,38 @@ function paperGains(d: Uint8ClampedArray): [number, number, number] {
 }
 const balance = (rgb: number[], g: number[]) => rgbToHex(rgb.map((c, k) => toSrgb(Math.min(1, toLin(c) * g[k]))));
 
-/** A small white-balanced copy of the photo, for finding the swatch. */
-function balancedSample(d: Uint8ClampedArray, g: number[]): Uint8ClampedArray {
+/** A white-balanced copy of the middle of the photo (where the swatch usually is), for finding it. */
+function balancedCenter(img: ImageData, g: number[]): Uint8ClampedArray {
   const lut = g.map((gk) => Array.from({ length: 256 }, (_, c) => Math.round(toSrgb(Math.min(1, toLin(c) * gk)))));
-  const step = Math.max(1, Math.floor(d.length / 4 / 20000));
-  const out = new Uint8ClampedArray(Math.ceil(d.length / 4 / step) * 4);
-  let j = 0;
-  for (let i = 0; i < d.length; i += 4 * step, j += 4) {
-    out[j] = lut[0][d[i]]; out[j + 1] = lut[1][d[i + 1]]; out[j + 2] = lut[2][d[i + 2]]; out[j + 3] = 255;
+  const x0 = Math.floor(img.width * 0.2), x1 = Math.ceil(img.width * 0.8);
+  const y0 = Math.floor(img.height * 0.2), y1 = Math.ceil(img.height * 0.8);
+  const step = Math.max(1, Math.floor(Math.sqrt(((x1 - x0) * (y1 - y0)) / 20000)));
+  const out: number[] = [];
+  for (let y = y0; y < y1; y += step)
+    for (let x = x0; x < x1; x += step) {
+      const i = (y * img.width + x) * 4;
+      out.push(lut[0][img.data[i]], lut[1][img.data[i + 1]], lut[2][img.data[i + 2]], 255);
+    }
+  return new Uint8ClampedArray(out);
+}
+
+/** The swatch: the most colorful sizable area that isn't paper, shadow or a marker body. */
+function findSwatch(data: Uint8ClampedArray): string | null {
+  let best: string | null = null, score = 0;
+  for (const c of clusterColors(data, 6, 12)) {
+    const [L, a, b] = rgbToLab(hexToRgb(c.hex));
+    const chroma = Math.hypot(a, b);
+    if (L > 90 && chroma < 8) continue; // paper
+    if (c.share < 0.03) continue;
+    const sc = c.share * (chroma + 4) * (L < 20 && chroma < 10 ? 0.2 : 1);
+    if (sc > score) { score = sc; best = c.hex; }
   }
-  return out.subarray(0, j);
+  return best;
 }
 
 /** Median color in a small square around a point, so paper texture and specks don't skew it. */
 function regionColor(img: ImageData, xPct: number, yPct: number): RGB {
-  const r = Math.max(3, Math.round(Math.min(img.width, img.height) * 0.02));
+  const r = Math.max(2, Math.round(Math.min(img.width, img.height) * 0.012));
   const cx = Math.round((xPct / 100) * (img.width - 1)), cy = Math.round((yPct / 100) * (img.height - 1));
   const ch: number[][] = [[], [], []];
   for (let y = Math.max(0, cy - r); y <= Math.min(img.height - 1, cy + r); y++)
@@ -64,11 +81,8 @@ export function ColorMatch({ draft, current, onChange }: { draft: string | null;
     imgRef.current = img;
     const g = paperGains(img.data);
     gainsRef.current = g;
-    // the swatch is the biggest colored area once the paper is set aside
-    const hex = dominantColors(balancedSample(img.data, g), 3)[0];
+    const hex = findSwatch(balancedCenter(img, g));
     if (!hex) return;
-    const lab = rgbToLab(hexToRgb(hex));
-    if (lab[0] > 96 && Math.hypot(lab[1], lab[2]) < 4) return; // only paper found: tap the swatch instead
     setSuggest(hex);
     onChange(hex);
   }
@@ -84,7 +98,7 @@ export function ColorMatch({ draft, current, onChange }: { draft: string | null;
       <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setPhoto(URL.createObjectURL(f)); e.target.value = ''; }} />
       {photo ? (
         <div className="grid gap-2">
-          <ImageSampler src={photo} onReady={onReady} onSample={onTap} maxHeight="40dvh" />
+          <ImageSampler src={photo} onReady={onReady} onSample={onTap} maxHeight="55dvh" />
           <div className="flex justify-center gap-2">
             <button type="button" className="btn small" onClick={() => fileRef.current?.click()}><Camera size={16} /> Again</button>
             <button type="button" className="btn small ghost" aria-label="Remove photo" onClick={clearPhoto}><X size={16} /></button>

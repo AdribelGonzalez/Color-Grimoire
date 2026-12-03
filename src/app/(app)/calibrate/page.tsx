@@ -1,11 +1,12 @@
 'use client';
-// Color matching: go through a set one color at a time and keep my own hex for each.
+// Color matching, one color at a time: the shared on-paper color (from a photo), or my own screen tweak on top.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
-import { loadStash, saveMyHex, type StashEntry } from '@/lib/data';
+import { loadStash, saveMyHex, saveShared, type StashEntry } from '@/lib/data';
 import { isHex } from '@/lib/color';
 import { setsOf } from '@/components/SetChooser';
 import { ColorMatch } from '@/components/ColorMatch';
+import { ColorEditor } from '@/components/ColorEditor';
 import { ErrorNote, Loading, PageHead, useAsync, useToast } from '@/components/ui';
 
 const LAST = 'cg-calibrate-set';
@@ -13,6 +14,7 @@ export default function CalibratePage() {
   const toast = useToast();
   const { data, error, loading, reload } = useAsync(loadStash);
   const [set, setSet] = useState<string | null>(null);
+  const [mode, setMode] = useState<'paper' | 'screen'>('paper');
   const [todo, setTodo] = useState(true);
   const [idx, setIdx] = useState(0);
   const [draft, setDraft] = useState<string | null>(null);
@@ -27,22 +29,25 @@ export default function CalibratePage() {
     setSet(last && sets.includes(last) ? last : sets.find((s) => /honolulu|oahu/i.test(s)) ?? sets[0]);
   }, [sets, set]);
 
-  const mine = (e: StashEntry) => (e.key in saved ? saved[e.key] : e.myHex);
+  const sk = (e: StashEntry) => mode + ':' + e.key;
+  const mine = (e: StashEntry) => (sk(e) in saved ? saved[sk(e)] : mode === 'paper' ? e.paperHex : e.myHex);
+  const paperOf = (e: StashEntry) => (('paper:' + e.key) in saved ? saved['paper:' + e.key] : e.paperHex) ?? e.officialHex;
   const all = useMemo(() => (data?.entries ?? []).filter((e) => setsOf(e).includes(set ?? '') && e.status !== 'wishlist'), [data, set]);
   // the to-do list is fixed when the set or filter changes, so saving doesn't make colors jump
   const list = useMemo(
     () => (todo ? all.filter((e) => !mine(e)) : all),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [all, todo],
+    [all, todo, mode],
   );
   const done = all.filter((e) => mine(e)).length;
   const entry = list[Math.min(idx, list.length - 1)] ?? null;
-  const current = entry ? mine(entry) ?? (isHex(entry.paperHex) ? entry.paperHex : entry.officialHex) : null;
+  const base = entry ? (mode === 'paper' ? entry.officialHex : paperOf(entry)) : null;
+  const current = entry ? mine(entry) ?? base : null;
 
   useEffect(() => {
     setDraft(current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entry?.key]);
+  }, [entry?.key, mode]);
 
   function pickSet(s: string) {
     setSet(s);
@@ -56,8 +61,9 @@ export default function CalibratePage() {
     if (!entry) return;
     setBusy(true);
     try {
-      await saveMyHex(entry, hex);
-      setSaved((s) => ({ ...s, [entry.key]: hex }));
+      if (mode === 'paper') await saveShared(entry, { paper_hex: hex });
+      else await saveMyHex(entry, hex);
+      setSaved((s) => ({ ...s, [sk(entry)]: hex }));
       if (hex) {
         if (idx < list.length - 1) go(1);
         else toast('Set done');
@@ -83,6 +89,11 @@ export default function CalibratePage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <button type="button" className="filter" aria-pressed={mode === 'paper'} onClick={() => { setMode('paper'); setIdx(0); }}>On paper</button>
+          <button type="button" className="filter" aria-pressed={mode === 'screen'} onClick={() => { setMode('screen'); setIdx(0); }}>My screen</button>
+        </div>
+
+        <div className="flex items-center gap-2">
           <button type="button" className="filter" aria-pressed={todo} onClick={() => { setTodo(true); setIdx(0); reload(); }}>To do</button>
           <button type="button" className="filter" aria-pressed={!todo} onClick={() => { setTodo(false); setIdx(0); }}>All</button>
           <span className="sub ml-auto text-sm">{done}/{all.length}</span>
@@ -102,12 +113,16 @@ export default function CalibratePage() {
               <button type="button" className="btn small ghost" aria-label="Next" disabled={idx >= list.length - 1} onClick={() => go(1)}><ChevronRight size={18} /></button>
             </div>
 
-            <ColorMatch key={entry.key} draft={draft} current={current} onChange={setDraft} />
+            {mode === 'paper' ? (
+              <ColorMatch key={entry.key} draft={draft} current={current} onChange={setDraft} />
+            ) : (
+              <ColorEditor value={draft} compareTo={base} onChange={setDraft} />
+            )}
 
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" className="btn primary" disabled={busy || !isHex(draft)} onClick={() => save(draft)}><Check size={18} /> Save</button>
               {current && draft !== current && <button type="button" className="btn small ghost" onClick={() => setDraft(current)}><RotateCcw size={16} /></button>}
-              {mine(entry) && <button type="button" className="btn small ghost ml-auto" disabled={busy} onClick={() => save(null)}>Use chart color</button>}
+              {mine(entry) && <button type="button" className="btn small ghost ml-auto" disabled={busy} onClick={() => save(null)}>Reset</button>}
             </div>
           </section>
         )}

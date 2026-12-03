@@ -51,7 +51,6 @@ export function ColorEditor({ value, onChange, compareTo }: { value: string | nu
       <div className="flex items-center gap-4">
         <Flower hex={hex} size={84} face split={compareTo && compareTo !== hex ? compareTo : undefined} />
         <div className="grid gap-1 text-sm">
-          {compareTo && compareTo !== hex && <span className="sub">Left: new · Right: before</span>}
           <label className="label">
             <span>Hex</span>
             <input
