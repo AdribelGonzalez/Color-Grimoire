@@ -1,5 +1,5 @@
 'use client';
-// "Color to drop" in the planner: pick which supplies to plan with (one set, or everything),
+// "Color to drop" in the planner: pick which supplies to plan with (some sets, or everything),
 // and a palette whose colors sit in a quick-pick box, each turned into the closest marker
 // from the chosen supplies.
 import { useEffect, useMemo, useState } from 'react';
@@ -9,16 +9,20 @@ import { indexEntries, nearest } from '@/lib/match';
 import { loadPalettes } from '@/lib/palettes';
 import { supabase } from '@/lib/supabase';
 import { Flower } from './Flower';
-import { Picker, type PickerOption } from './Picker';
+import { MultiPicker, Picker, type PickerOption } from './Picker';
 import { setKey } from './SetChooser';
 import { useAsync, useToast } from './ui';
 
 export interface DropBrush { hex: string; label: string; sub?: string }
 
-/** the supply set to plan with, remembered per page (new pages start with the last one used) */
+/** the supply sets to plan with, remembered per page (new pages start with the last ones used) */
 const SET_KEY = 'cg-drop-set';
-const readSet = (projectId: string) => {
-  try { return localStorage.getItem(`${SET_KEY}:${projectId}`) ?? localStorage.getItem(SET_KEY) ?? ''; } catch { return ''; }
+const readSets = (projectId: string): string[] => {
+  try {
+    const raw = localStorage.getItem(`${SET_KEY}:${projectId}`) ?? localStorage.getItem(SET_KEY) ?? '';
+    if (raw.startsWith('[')) return (JSON.parse(raw) as unknown[]).filter((x): x is string => typeof x === 'string');
+    return raw ? [raw] : []; // older pages saved a single set name
+  } catch { return []; }
 };
 const ALL_CAP = 300; // "All my supplies" can be 1000+ flowers: show this many and let search narrow it
 
@@ -33,7 +37,7 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
 }) {
   const toast = useToast();
   // read straight from localStorage: the planner only renders this after its data loads in the browser
-  const [set, setSet] = useState(() => readSet(projectId));
+  const [picked, setPicked] = useState(() => readSets(projectId));
   const [pal, setPal] = useState(paletteId ?? '');
   useEffect(() => setPal(paletteId ?? ''), [paletteId]);
   const [q, setQ] = useState('');
@@ -49,18 +53,24 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
     }
     return by;
   }, [entries]);
-  const chosen = set && sets.has(set) ? set : ''; // a remembered set I no longer own falls back to everything
+  // remembered sets I no longer own drop out; none left means everything
+  const chosenSets = useMemo(() => picked.filter((k) => sets.has(k)), [picked, sets]);
+  const chosen = chosenSets.join(' + ');
   const setOptions: PickerOption[] = useMemo(
     () => [...sets].map(([k, s]) => ({ value: k, label: k, group: mediumLabel(s.medium), hint: `${s.n} colors` }))
       .sort((a, b) => (a.group ?? '').localeCompare(b.group ?? '') || a.label.localeCompare(b.label)),
     [sets],
   );
-  function pickSet(v: string) {
-    setSet(v);
-    try { localStorage.setItem(`${SET_KEY}:${projectId}`, v); localStorage.setItem(SET_KEY, v); } catch {}
+  function pickSets(v: string[]) {
+    setPicked(v);
+    try { const s = JSON.stringify(v); localStorage.setItem(`${SET_KEY}:${projectId}`, s); localStorage.setItem(SET_KEY, s); } catch {}
   }
 
-  const inSet = useMemo(() => (chosen ? entries.filter((e) => setKey(e) === chosen) : entries), [entries, chosen]);
+  const inSet = useMemo(() => {
+    if (!chosenSets.length) return entries;
+    const on = new Set(chosenSets);
+    return entries.filter((e) => on.has(setKey(e)));
+  }, [entries, chosenSets]);
   const found = useMemo(() => {
     const s = q.trim().toLowerCase();
     return s ? inSet.filter((e) => [e.code, e.altCode, e.name, e.brand, e.line, ...e.tags].some((v) => v?.toLowerCase().includes(s))) : inSet;
@@ -101,7 +111,7 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
       <h3 className="text-[1.4rem]">Color to drop</h3>
       <div className="grid gap-2">
         <div className="label min-w-0"><span>Colors from</span>
-          <Picker title="Colors from" none="All my supplies" value={chosen} onChange={pickSet} options={setOptions} />
+          <MultiPicker title="Colors from" none="All my supplies" value={chosenSets} onChange={pickSets} options={setOptions} />
         </div>
         <div className="label min-w-0"><span>Palette</span>
           <Picker title="Palette" none="No palette" value={pal} onChange={pickPalette}
@@ -141,7 +151,7 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
         ))}
       </div>
       {!shown.length && <p className="sub text-sm">{q ? `Nothing matches “${q}”${chosen ? ` in ${chosen}` : ''}.` : 'No colors here yet.'}</p>}
-      {shown.length < found.length && <p className="sub text-xs">Showing {shown.length} of {found.length}. Search, or pick one set above.</p>}
+      {shown.length < found.length && <p className="sub text-xs">Showing {shown.length} of {found.length}. Search, or pick sets above.</p>}
     </section>
   );
 }
