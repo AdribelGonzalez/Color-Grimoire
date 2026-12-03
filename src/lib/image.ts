@@ -82,7 +82,7 @@ export function dominantColors(data: Uint8ClampedArray, k = 5, iterations = 12, 
   return res.slice(0, k).map((c) => c.hex);
 }
 
-function clusterColors(data: Uint8ClampedArray, k: number, iterations: number): { hex: string; share: number }[] {
+export function clusterColors(data: Uint8ClampedArray, k: number, iterations: number): { hex: string; share: number }[] {
   const pts: { rgb: RGB; lab: number[] }[] = [];
   const step = Math.max(1, Math.floor(data.length / 4 / 6000));
   for (let i = 0; i < data.length; i += 4 * step) {

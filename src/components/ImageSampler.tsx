@@ -135,7 +135,6 @@ export function ImageSampler({
       </div>
       {!ready && !failed && <p className="sub text-center">Loading image…</p>}
       {failed && <p className="note">This image couldn&apos;t be read for colors. Try uploading it again.</p>}
-      <p className="sub text-center">Press and drag to aim the magnifier, then lift to pick the color.</p>
     </div>
   );
 }
