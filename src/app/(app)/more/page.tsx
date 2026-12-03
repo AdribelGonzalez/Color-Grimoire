@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Blend, BookOpen, Download, Layers, LogOut, Moon, Paintbrush, Printer, Sparkles, Sun, SunMoon, Tag, Trophy } from 'lucide-react';
+import { Blend, BookOpen, Camera, Download, Layers, LogOut, Moon, Paintbrush, Printer, Sparkles, Sun, SunMoon, Tag, Trophy } from 'lucide-react';
 import { buildBackup, download, stashCsv } from '@/lib/backup';
 import { storageUsage, supabase } from '@/lib/supabase';
 import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
@@ -83,6 +83,7 @@ export default function MorePage() {
           <Link href="/tags" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Tag size={26} /><b>Moods</b><span className="sub text-xs">Everything by tag</span></Link>
           <Link href="/templates" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Printer size={26} /><b>Templates</b><span className="sub text-xs">Print sheets</span></Link>
           <Link href="/paper" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Layers size={26} /><b>Paper lab</b><span className="sub text-xs">How colors look on your paper</span></Link>
+          <Link href="/calibrate" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Camera size={26} /><b>Color matching</b><span className="sub text-xs">Your own hex, one color at a time</span></Link>
           <Link href="/catalog" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Sparkles size={26} /><b>My sets</b><span className="sub text-xs">Mark what you own</span></Link>
           <Link href="/finished" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Trophy size={26} /><b>Finished pages</b><span className="sub text-xs">Everything you&apos;ve colored</span></Link>
           <Link href="/books" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><BookOpen size={26} /><b>Books</b><span className="sub text-xs">Your coloring books</span></Link>
