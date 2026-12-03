@@ -14,6 +14,7 @@ import { InspirationBoard } from '@/components/InspirationBoard';
 import { TagsSheet } from '@/components/TagsSheet';
 import { colorOnFor, ProjectFields, type ProjectLinks } from '@/components/ProjectFields';
 import { ErrorNote, Loading, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
+import { PagePhotoSheet } from '@/components/PagePhoto';
 
 export default function PlannerPage() {
   const { data, error, loading } = useAsync(loadProjects);
@@ -98,6 +99,8 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
   const [links, setLinks] = useState<ProjectLinks>({ bookId: '', paletteId: '', paperId: '', colorOn: '' });
   const [from, setFrom] = useState<'book' | 'photo'>('book');
   const [file, setFile] = useState<File | null>(null);
+  const [cleaning, setCleaning] = useState(false);
+  const [ready, setReady] = useState<{ blob: Blob; url: string } | null>(null); // the page after cleanup (or the photo as it is)
   const [page, setPage] = useState<BookPage | null>(null);
   const [lb, setLb] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -110,7 +113,7 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
     if (!name) return toast('Give the page a title');
     setBusy(true);
     try {
-      const image_path = from === 'book' ? page?.image_path ?? null : file ? await uploadImage(await compressImage(file, 2000, 0.86), 'projects', 'page') : null;
+      const image_path = from === 'book' ? page?.image_path ?? null : ready ? await uploadImage(ready.blob, 'projects', 'page') : file ? await uploadImage(await compressImage(file, 2000, 0.86), 'projects', 'page') : null;
       const id = await createProject({
         title: name, book_id: links.bookId || null, palette_id: links.paletteId || null, paper_id: links.paperId || null,
         color_on: colorOnFor(links, opts), image_path, book_page_id: from === 'book' ? page?.id ?? null : null, page_number: from === 'book' ? page?.page_number ?? null : null,
@@ -154,10 +157,20 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
           )
         )}
         {from === 'photo' && (
-          <label className="btn justify-self-start">
-            <ImagePlus size={18} /> {file ? file.name.slice(0, 24) : 'Choose photo or image'}
-            <input type="file" accept="image/*" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            {ready && <img src={ready.url} alt="Your page" className="h-24 w-auto rounded-lg border-2 border-[var(--ink)] bg-white" />}
+            <label className="btn justify-self-start">
+              <ImagePlus size={18} /> {file ? 'Choose another photo' : 'Choose or take a photo'}
+              <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ''; setFile(f); setReady(null); if (f) setCleaning(true); }} />
+            </label>
+            {file && <button type="button" className="btn small" onClick={() => setCleaning(true)}>Adjust cleanup</button>}
+            <p className="sub w-full text-sm">A phone photo works like a scan: the page gets straightened, shadows removed and the paper turned white.</p>
+          </div>
+        )}
+        {cleaning && file && (
+          <PagePhotoSheet file={file} onClose={() => setCleaning(false)}
+            onUse={(blob) => { setReady((r) => { if (r) URL.revokeObjectURL(r.url); return { blob, url: URL.createObjectURL(blob) }; }); setCleaning(false); }}
+            onSkip={(blob) => { setReady((r) => { if (r) URL.revokeObjectURL(r.url); return { blob, url: URL.createObjectURL(blob) }; }); setCleaning(false); }} />
         )}
         <label className="label"><span>Title</span><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={page ? 'Defaults to book + page number' : 'Rainy café window'} /></label>
         <button className="btn primary" disabled={busy}>{busy ? 'Creating…' : 'Start planning'}</button>

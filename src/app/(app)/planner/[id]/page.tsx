@@ -2,10 +2,9 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Copy, Eye, EyeOff, ImagePlus, MapPin, PaintBucket, Printer, Send, Trash2, Trophy, Undo2, Users, ZoomIn, ZoomOut } from 'lucide-react';
+import { Copy, Eye, EyeOff, ImagePlus, MapPin, PaintBucket, Printer, Send, Trash2, Trophy, Undo2, Users, Wand2, ZoomIn, ZoomOut } from 'lucide-react';
 import { isDark, isHex } from '@/lib/color';
 import { loadStash, sortEntries } from '@/lib/data';
-import { compressImage } from '@/lib/image';
 import { loadLineArt, renderFills, type LineArt } from '@/lib/fill';
 import { loadPalette } from '@/lib/palettes';
 import { indexEntries, nearest } from '@/lib/match';
@@ -20,6 +19,7 @@ import { ColorSections } from '@/components/ColorSections';
 import { copySections, loadSections, type SectionColor } from '@/lib/sections';
 import { BackButton, ErrorNote, Loading, PageHead, PencilButton, Sheet, TagInput, useAsync, useToast } from '@/components/ui';
 import { tagSuggestions } from '@/lib/tags';
+import { PagePhotoButton, PagePhotoSheet } from '@/components/PagePhoto';
 
 interface Pin { id: string; stash_item_id: string | null; hex: string; label: string; x: number; y: number; note: string | null; fill: boolean; created_at?: string }
 interface Brush { hex: string; label: string; sub?: string }
@@ -340,8 +340,8 @@ export default function PlannerPage() {
             {!data.img ? (
               <div className="empty">
                 <p>Add a photo of the blank page to start dropping pins.</p>
-                <UploadButton label="Upload page photo" onFile={async (f) => {
-                  const path = await uploadImage(await compressImage(f), 'projects', 'page');
+                <PagePhotoButton label="Upload page photo" onBlob={async (f) => {
+                  const path = await uploadImage(f, 'projects', 'page');
                   await supabase().from('projects').update({ image_path: path }).eq('id', project.id);
                   reload();
                 }} />
@@ -540,22 +540,6 @@ export default function PlannerPage() {
   );
 }
 
-function UploadButton({ label, onFile }: { label: string; onFile: (f: File) => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
-  const toast = useToast();
-  return (
-    <label className="btn primary">
-      <ImagePlus size={18} /> {busy ? 'Uploading…' : label}
-      <input type="file" accept="image/*" hidden disabled={busy} onChange={async (e) => {
-        const f = e.target.files?.[0];
-        if (!f) return;
-        setBusy(true);
-        try { await onFile(f); } catch (err) { toast(err instanceof Error ? err.message : 'Upload failed'); } finally { setBusy(false); }
-      }} />
-    </label>
-  );
-}
-
 function EditProject({ project, onClose, onSaved, onDeleted, onAddFinished }: { project: Project; onClose: () => void; onSaved: () => void; onDeleted: () => void; onAddFinished: () => void }) {
   const { data: opts, setData: setOpts } = useProjectOptions();
   const [title, setTitle] = useState(project.title);
@@ -576,8 +560,9 @@ function EditProject({ project, onClose, onSaved, onDeleted, onAddFinished }: { 
     }).eq('id', project.id);
     if (error) toast(error.message); else onSaved();
   }
-  async function replace(f: File) {
-    const path = await uploadImage(await compressImage(f, 2000, 0.86), 'projects', 'page');
+  const [recleaning, setRecleaning] = useState<Blob | null>(null);
+  async function replace(f: Blob) {
+    const path = await uploadImage(f, 'projects', 'page');
     if (ownsImage) await removeImage(project.image_path);
     await supabase().from('projects').update({ image_path: path, book_page_id: null }).eq('id', project.id);
     toast('Photo saved');
@@ -597,9 +582,15 @@ function EditProject({ project, onClose, onSaved, onDeleted, onAddFinished }: { 
         <ProjectFields opts={opts} value={links} onChange={setLinks} onOptions={(o) => setOpts(o)} />
         <label className="label"><span>Notes</span><textarea className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         <div className="flex flex-wrap gap-2">
-          <UploadButton label="Replace page image" onFile={replace} />
+          <PagePhotoButton label="Replace page image" onBlob={replace} />
+          {project.image_path && (
+            <button className="btn" type="button" onClick={async () => {
+              try { setRecleaning(await downloadImage(project.image_path!)); } catch (e) { toast(e instanceof Error ? e.message : 'Could not open the image'); }
+            }}><Wand2 size={18} /> Straighten &amp; clean this image</button>
+          )}
           <button className="btn" type="button" onClick={onAddFinished}><Trophy size={18} /> Add finished photo</button>
         </div>
+        {recleaning && <PagePhotoSheet file={recleaning} onClose={() => setRecleaning(null)} onUse={async (b) => { await replace(b); setRecleaning(null); }} />}
         <div className="flex flex-wrap gap-2">
           <button className="btn primary" onClick={save}>Save</button>
           <button className="btn small ghost" onClick={remove}><Trash2 size={14} /> Delete page</button>
