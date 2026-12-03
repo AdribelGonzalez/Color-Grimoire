@@ -138,7 +138,7 @@ export default function PalettePage() {
               <button className="btn small" onClick={() => navigator.clipboard.writeText(codes).then(() => toast('Marker list copied'))}><Copy size={16} /> Copy marker list</button>
               {cardSections.length > 0 && <button className="btn small" onClick={() => setCard(true)}><Printer size={16} /> Swatch card</button>}
               {data.mine && <Link href={`/templates?add=palette:${p.id}`} className="btn small"><Printer size={16} /> Add to basket</Link>}
-              {data.mine && <Link href={`/patterns?make&palette=${p.id}`} className="btn small" title="Make a pattern with this palette's colors">🧩 Make a pattern</Link>}
+              {data.mine && <Link href={`/patterns?picture&palette=${p.id}`} className="btn small">🧩 Add a pattern</Link>}
             </div>
           </div>
           {data.img && (

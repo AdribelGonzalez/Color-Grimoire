@@ -17,13 +17,13 @@ import {
   FROM, FROM_TXT, LAYOUTS, PTAGS, SIMPLE, clampCrop, copyPattern, loadFriendPatterns, cropCanvas, deletePattern, dims, forgetPicture, loadPatterns, matchAll, photoColors, photoUrl,
   restorePattern, savePattern, setPatternColors, squareBlob, wholeCrop, type Crop, type Found, type PFrom, type PSpec, type Pattern, type Pick,
 } from '@/lib/library/patterns';
-import { closeness, dE, labOf, loadMarkers, missingOf, plain, swapToSet, tableMissing, useColoringWith, type LColor, type Marker, type Markers, type MSet } from '@/lib/library/markers';
+import { closeness, dE, labOf, loadMarkers, missingOf, plain, swapToSet, tableMissing, useColoringWith, type LColor, type Markers, type MSet } from '@/lib/library/markers';
 import type { Lab } from '@/lib/color';
 import type { FromFriend } from '@/lib/sharing';
 import { FromTag, MineOrShared, ShareSwitch } from '@/components/Share';
 import { BySet, CardSvg, ColBtn, LibModal, ModeChips, NeedsUpdate, SetBadge, SetBar, Spots, SrcChips, addCard, colId, poolOf, useCardStyle, useToastBar, type Toast } from './common';
 
-type Maker = { kind: 'pic'; p: Pattern | null } | { kind: 'make'; p: Pattern | null; spec?: PSpec; name?: string; src?: string; was?: Record<string, string>; pal?: string };
+type Maker = { kind: 'pic'; p: Pattern | null; pal?: string } | { kind: 'make'; p: Pattern | null; spec?: PSpec; name?: string; src?: string; was?: Record<string, string>; pal?: string };
 const shortLink = (u: string) => { const s = u.replace(/^https?:\/\/(www\.)?/, ''); return s.length > 28 ? s.slice(0, 28) + '…' : s; };
 const motifName = (k: string) => SIMPLE.find((x) => x[0] === k)?.[1] ?? SH.labels?.[k] ?? k;
 
@@ -50,7 +50,7 @@ export function PatternsView() {
   }
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    if (q.has('picture')) setMaker({ kind: 'pic', p: null });
+    if (q.has('picture')) setMaker({ kind: 'pic', p: null, pal: q.get('palette') || undefined });
     else if (q.has('make')) setMaker({ kind: 'make', p: null, pal: q.get('palette') || undefined });
     if (q.size) history.replaceState(null, '', window.location.pathname);
   }, []);
@@ -159,7 +159,7 @@ export function PatternsView() {
           )}
         </section>
       </main>
-      {maker && m && maker.kind === 'pic' && <PictureImport p={maker.p} m={m} set={set} ctx={ctx} toast={toast} onClose={() => setMaker(null)} onSaved={saved} onDelete={remove} />}
+      {maker && m && maker.kind === 'pic' && <PictureImport p={maker.p} pal={maker.pal} m={m} set={set} ctx={ctx} toast={toast} onClose={() => setMaker(null)} onSaved={saved} onDelete={remove} />}
       {maker && m && maker.kind === 'make' && <PatternMaker start={maker} m={m} set={set} ctx={ctx} toast={toast} onClose={() => setMaker(null)} onSaved={saved} onDelete={remove} />}
       {toastNode}
     </>
@@ -196,8 +196,8 @@ function PatternTile({ p, set, photo, onEdit, onPalette, onAdd, onSwap, onShared
 // ------------------------------------------------------------------ a picture: crop to the pattern, find its colors, match them to my markers
 type Img = HTMLImageElement | ImageBitmap;
 type FoundL = Found & { lab: Lab };
-function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
-  p: Pattern | null; m: Markers; set: MSet | null; ctx: Ctx; toast: Toast; onClose: () => void; onSaved: (p: Pattern, add: boolean) => void; onDelete: (p: Pattern) => void;
+function PictureImport({ p, pal, m, set, ctx, toast, onClose, onSaved, onDelete }: {
+  p: Pattern | null; pal?: string; m: Markers; set: MSet | null; ctx: Ctx; toast: Toast; onClose: () => void; onSaved: (p: Pattern, add: boolean) => void; onDelete: (p: Pattern) => void;
 }) {
   const [img, setImg] = useState<Img | null>(null);
   const [view, setView] = useState<string | null>(null);
@@ -221,16 +221,20 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
   const wrapRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; cx: number; cy: number; k: number } | null>(null);
   const [dragging, setDragging] = useState(false);
-  // match the picture's colors to my markers, or to one of my saved palettes
-  const [matchPal, setMatchPal] = useState('');
-  const pool: Marker[] = useMemo(() => {
-    if (!matchPal) return set?.list ?? m.pool;
-    return poolOf(m, 'p:' + matchPal).map((c, i) => ('lab' in c ? (c as Marker) : { ...c, key: c.key ?? `pal:${i}:${c.hex}`, lab: labOf(c), line: null, brand: '' }));
-  }, [matchPal, set, m]);
-  const palName = matchPal ? m.palettes.find((x) => x.id === matchPal)?.name ?? 'the palette' : '';
-  const match = (fl: Found[], snap: boolean) => matchAll(fl, snap, pool).map((c) => (c && c.key?.startsWith('pal:') ? { ...c, key: null } : c));
-  // colors typed in by code, like on palettes (kept after the ones found in the picture)
-  const [typed, setTyped] = useState<LColor[]>([]);
+  const pool = set?.list ?? m.pool;
+  const match = (fl: Found[], snap: boolean) => matchAll(fl, snap, pool);
+  // the colors: all of one of my palettes, or the ones found in the picture (plus any typed in by code)
+  const palCols = (id: string) => poolOf(m, 'p:' + id).filter((c, i, a) => a.findIndex((x) => colId(x) === colId(c)) === i).map(plain);
+  const startPal = pal && m.palettes.some((x) => x.id === pal) ? pal : '';
+  const [palId, setPalId] = useState(startPal);
+  const [byPal, setByPal] = useState(!!startPal || (!!p && !p.found.length && p.colors.length > 0));
+  const palName = m.palettes.find((x) => x.id === palId)?.name ?? '';
+  const [typed, setTyped] = useState<LColor[]>(() => (startPal ? palCols(startPal) : []));
+  function pickPalette(id: string) {
+    if (!id) { setByPal(false); setPalId(''); setTyped([]); return; }
+    if (id === '_') return;
+    setPalId(id); setByPal(true); setTyped(palCols(id)); setFound([]); setPicks([]); setOff(new Set());
+  }
   const [typing, setTyping] = useState(false);
   const stash = useAsync(() => loadStash(), []);
   const codeIdx = useMemo(() => {
@@ -276,13 +280,14 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
     const h = setTimeout(() => {
       const cv = cropCanvas(img, crop, 480);
       setShot(cv.toDataURL('image/jpeg', 0.85));
+      if (byPal) return;
       const fl = photoColors(cv, k, opt.white, opt.black);
       setFound(fl);
       setPicks(match(fl, opt.snap));
       setOff(new Set());
     }, 150);
     return () => clearTimeout(h);
-  }, [img, crop, k, opt, dragging, pool]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [img, crop, k, opt, dragging, byPal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // paste a picture (Ctrl + V)
   useEffect(() => {
@@ -350,7 +355,7 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
     </>
   ) : (
     <>
-      <h3>1. Put the square on the pattern <span className="sub">Drag it, or tap where it should go. Only what&apos;s inside is kept.</span></h3>
+      <h3>1. Crop</h3>
       <div className="lb-croparea">
         <div className="lb-cropwrap" ref={wrapRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -362,28 +367,28 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
         <input type="range" min={15} max={100} value={pct} onChange={(e) => { if (img && crop) { setNewPhoto(true); setCrop(clampCrop(img, { ...crop, side: (+e.target.value / 100) * minSide })); } }} />
         <span>{pct}%</span></label>
       {!p && <div className="lb-row"><button className="btn small" onClick={() => { setImg(null); setView(null); setFound([]); setPicks([]); setShot(null); }}>Use a different picture</button></div>}
-      <h3>2. The colors in it <span className="sub">{matchPal ? `each one matched to the closest color in ${palName}` : `each one matched to your closest marker${set ? ` in ${set.short} (you can change the set on the page)` : ''}`}</span></h3>
+      <h3>2. Colors</h3>
       {m.palettes.length > 0 && (
-        <div className="lb-row">
-          <label className="text-sm">🎨 Match to{' '}
-            <select value={matchPal} onChange={(e) => { setMatchPal(e.target.value); if (e.target.value && !opt.snap) setOpt({ ...opt, snap: true }); }}>
-              <option value="">{set ? `my ${set.short} markers` : `all my ${m.what}`}</option>
-              {m.palettes.map((x) => <option key={x.id} value={x.id}>palette: {x.name} · {x.colors.length}</option>)}
-            </select>
-          </label>
-          {matchPal && <span className="sub text-sm">Each palette color is used once, so a picture with more colors than the palette keeps only its closest ones.</span>}
-        </div>
+        <label className="lb-field">Palette
+          <select value={byPal ? palId || '_' : ''} onChange={(e) => pickPalette(e.target.value)}>
+            <option value="">None, find them in the picture</option>
+            {byPal && !palId && <option value="_">Saved colors</option>}
+            {m.palettes.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.colors.length}</option>)}
+          </select>
+        </label>
       )}
+      {!byPal && <>
       <div className="tp-chips"><span className="sub">Find up to:</span>
         {[3, 4, 5, 6, 7, 8].map((n) => <button key={n} className="filter" aria-pressed={k === n} onClick={() => setK(n)}>{n}</button>)}
-        <span className="sub">colors · found {found.length}</span></div>
+        <span className="sub">found {found.length}</span></div>
       <div className="lb-row" style={{ fontSize: '.85rem' }}>
-        <label><input type="checkbox" checked={opt.white} onChange={(e) => setOpt({ ...opt, white: e.target.checked })} /> Leave out the white paper</label>
+        <label><input type="checkbox" checked={opt.white} onChange={(e) => setOpt({ ...opt, white: e.target.checked })} /> Leave out white</label>
         <label><input type="checkbox" checked={opt.black} onChange={(e) => setOpt({ ...opt, black: e.target.checked })} /> Leave out black lines</label>
-        <label><input type="checkbox" checked={opt.snap} onChange={(e) => setOpt({ ...opt, snap: e.target.checked })} /> {matchPal ? <>Use the closest colors in <b>{palName}</b></> : <>Use my closest markers{set ? <> in <b>{set.short}</b></> : ''}</>} (off = the exact colors from the picture)</label>
+        <label><input type="checkbox" checked={opt.snap} onChange={(e) => setOpt({ ...opt, snap: e.target.checked })} /> Use my markers{set ? <> in <b>{set.short}</b></> : ''}</label>
       </div>
+      </>}
       <div className="lb-picols">
-        {found.length ? found.map((f, i) => {
+        {byPal ? null : found.length ? found.map((f, i) => {
           const c = picks[i], isOff = off.has(i);
           if (!c) return null;
           return (
@@ -399,29 +404,27 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
               <button className="tp-x" title={isOff ? 'Put it back' : 'Leave this color out'} onClick={() => { const s = new Set(off); if (isOff) s.delete(i); else s.add(i); setOff(s); }}>{isOff ? '↺' : '✕'}</button>
             </div>
           );
-        }) : <p className="sub">No colors found. Try turning off “Leave out the white paper”, or type the codes below.</p>}
-        {typed.map((c) => (
-          <div key={c.key ?? c.code} className="lb-pirow">
-            <i style={{ background: c.hex }} /><span>⌨️</span><i style={{ background: c.hex }} title="Typed in" />
-            <span><b>{c.code}</b> {c.name}<span className="near">typed in</span></span>
+        }) : <p className="sub">No colors found.</p>}
+        {typed.map((c, i) => (
+          <div key={i} className="lb-pirow">
+            <i style={{ background: c.hex }} />
+            <span><b>{c.code || c.hex}</b> {c.name}</span>
             <button className="tp-x" title="Take it out" onClick={() => setTyped(typed.filter((x) => x !== c))}>✕</button>
           </div>
         ))}
       </div>
       <div className="lb-row">
         <button className="btn small" aria-pressed={typing} onClick={() => setTyping(!typing)}>{typing ? 'Done typing' : '⌨️ Type marker codes'}</button>
-        {typing && <span className="sub text-sm">Tap a letter, then the numbers{set ? <>; codes from <b>{set.short}</b> come first</> : ''}. Or paste a list.</span>}
       </div>
       {typing && (stash.data ? <CodePad idx={codeIdx} onAdd={addTyped} addedKeys={new Set(typed.map((c) => c.key ?? ''))} /> : <Loading what="your markers" />)}
-      <h3>3. Name it and say where it&apos;s from</h3>
+      <h3>3. Details</h3>
       <label className="lb-field">Name<input value={name} placeholder="Give it a name" onChange={(e) => setName(e.target.value)} /></label>
-      <div className="tp-chips"><span className="sub">Where it&apos;s from:</span>
+      <div className="tp-chips"><span className="sub">From:</span>
         {FROM.map(([v, l]) => <button key={v} className="filter" aria-pressed={from === v} onClick={() => setFrom(v)}>{l}</button>)}</div>
       {(from === 'online' || from === 'book') && (
-        <label className="lb-field">{from === 'online' ? 'Link, so you can find it again (and remember who made it)' : 'Which book and page'}
+        <label className="lb-field">{from === 'online' ? 'Link' : 'Book and page'}
           <input value={link} placeholder={from === 'online' ? 'Paste the link' : 'Book, page'} onChange={(e) => setLink(e.target.value)} /></label>
       )}
-      {from === 'online' && <p className="lb-note">Pictures from online stay in your own library, for practice and color ideas.</p>}
       <div className="tp-chips"><span className="sub">Tags:</span>
         {PTAGS.map((t) => <button key={t} className="filter" aria-pressed={tags.has(t)} onClick={() => { const s = new Set(tags); if (s.has(t)) s.delete(t); else s.add(t); setTags(s); }}>{t}</button>)}</div>
     </>
@@ -434,14 +437,11 @@ function PictureImport({ p, m, set, ctx, toast, onClose, onSaved, onDelete }: {
         <b>Your pattern card</b>
         <ModeChips mode={mode} setMode={setMode} />
         <CardSvg w={144} h={189} body={patternCard({ name: finalName, spec: null, photo: shot, colors: cardColors }, false, { ...ctx, mode })} scale={1.6} />
-        <p className="sub">1 square on the print sheet (2 × 2.6 in). When you add it you can pick a tall card instead, with room for 10 colors. The picture always prints in color.</p>
       </> : <>
-        <b>What happens next</b>
-        <p className="sub" style={{ textAlign: 'left' }}>1. Drag a square onto the part with the pattern.<br />2. The app finds its main colors and matches each one to your closest marker.<br />3. Name it, say where it&apos;s from, and save.</p>
-        <p className="sub" style={{ textAlign: 'left' }}>Only the square is kept, saved small like your Inspiration board, so it doesn&apos;t fill up your storage.</p>
+        {byPal && palName && <><b>Palette</b><span className="sub">{palName}</span><Spots cols={typed} /></>}
       </>}
       foot={<>
-        <span>{p ? <button className="btn small lb-del" onClick={() => onDelete(p)}>🗑 Delete this pattern</button> : <span className="sub">{img ? 'Save puts it in your pattern library.' : 'Nothing is saved until you tap Save.'}</span>}</span>
+        <span>{p ? <button className="btn small lb-del" onClick={() => onDelete(p)}>🗑 Delete this pattern</button> : <span />}</span>
         <div className="tp-opts">
           <button className="btn" onClick={onClose}>Cancel</button>
           {img && <button className="btn" disabled={busy} onClick={() => save(false)}>Save</button>}
@@ -476,26 +476,29 @@ function PatternMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete }:
   const [was] = useState<Record<string, string>>(start.was ?? {});
   const [busy, setBusy] = useState(false);
   const up = (x: Partial<PSpec>) => setSpec((s) => ({ ...s, ...x }));
-  // pull in a saved palette: its colors fill the spots, and the colors to pick from become that palette
-  const [pal, setPal] = useState<{ id: string; at: number } | null>(startPal ? { id: startPal, at: 0 } : null);
-  const palCols = (id: string) => poolOf(m, 'p:' + id).filter((c, i, a) => a.findIndex((x) => colId(x) === colId(c)) === i);
-  const n = Math.max(1, spec.cols.length);
-  function pullPalette(id: string, at = 0, count = 3) {
+  // pull in a saved palette: all its colors come with the pattern, the first ones fill the spots,
+  // and the colors to pick from become that palette
+  const palCols = (id: string) => poolOf(m, 'p:' + id).filter((c, i, a) => a.findIndex((x) => colId(x) === colId(c)) === i).map(plain);
+  const [pal, setPal] = useState<string | null>(startPal);
+  const [extra, setExtra] = useState<LColor[]>(() => {
+    if (startPal && !start.spec && !p?.spec) return palCols(startPal);
+    const drawn = p?.spec ? [p.spec.bg, ...p.spec.cols].filter((c): c is LColor => !!c).map(colId) : [];
+    return (p?.colors ?? []).filter((c) => !drawn.includes(colId(c)));
+  });
+  function pullPalette(id: string) {
     const cols = palCols(id);
     if (!cols.length) return;
-    const take = Math.min(count, cols.length);
-    up({ cols: Array.from({ length: take }, (_, i) => plain(cols[(at + i) % cols.length])) });
+    up({ cols: cols.slice(0, 3) });
+    setExtra(cols);
     setSrc('p:' + id);
     setSlot(0);
-    setPal({ id, at });
+    setPal(id);
   }
-  const palNow = pal ? m.palettes.find((x) => x.id === pal.id) ?? null : null;
-  const palLen = pal ? palCols(pal.id).length : 0;
 
   const cellish = !SIMPLE.some(([k]) => k === spec.motif) || spec.motif === 'dots';
   const auto = `${spec.cols[0]?.name || spec.cols[0]?.code || 'Plain'} ${motifName(spec.motif).toLowerCase()}`;
   const finalName = name.trim() || auto;
-  const colors = [...spec.cols, ...(spec.bg ? [spec.bg] : [])].filter((c, i, a) => a.findIndex((x) => colId(x) === colId(c)) === i);
+  const colors = [...spec.cols, ...(spec.bg ? [spec.bg] : []), ...extra].filter((c, i, a) => a.findIndex((x) => colId(x) === colId(c)) === i);
   const bw = mode === 'bw', c0 = spec.cols[0]?.hex ?? '#fff', pool = poolOf(m, src);
   const mini = (k: string) => SIMPLE.some(([x]) => x === k)
     ? `<svg viewBox="0 0 34 34" width="32" height="32"><rect width="34" height="34" fill="${spec.bg?.hex ?? '#fff'}"/>${patternArt({ ...spec, motif: k, size: k === 'dots' ? 8 : k === 'scales' ? 11 : 5, gap: k === 'dots' ? 4 : 3, layout: 'brick', turn: 0 }, 34, 34, false)}</svg>`
@@ -523,24 +526,22 @@ function PatternMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete }:
         <label className="lb-field">Name<input value={name} placeholder={auto} onChange={(e) => setName(e.target.value)} /></label>
         <h3>Pattern</h3>
         <div className="lb-motifs">{SIMPLE.map(([k, l]) => <button key={k} className="lb-motif" aria-pressed={spec.motif === k} onClick={() => up({ motif: k, ...(k === 'gingham' || k === 'scales' ? { gap: Math.min(spec.gap, k === 'scales' ? 2 : 24) } : {}) })}><span dangerouslySetInnerHTML={{ __html: mini(k) }} />{l}</button>)}</div>
-        <h3>Or one of your shapes <span className="sub">the same shapes as your palette cards</span></h3>
+        <h3>Or one of your shapes</h3>
         <div className="lb-motifs">{SH.order.map((k) => <button key={k} className="lb-motif" aria-pressed={spec.motif === k} title={motifName(k)} onClick={() => up({ motif: k })}><span dangerouslySetInnerHTML={{ __html: mini(k) }} />{motifName(k)}</button>)}</div>
         {cellish && <div className="tp-chips"><span className="sub">Layout:</span>{LAYOUTS.map(([k, l]) => <button key={k} className="filter" aria-pressed={spec.layout === k} onClick={() => up({ layout: k })}>{l}</button>)}</div>}
         <div>{RANGES.map(([k, l, a, b]) => (
           <label key={k} className="lb-rng"><span>{k === 'turn' && !cellish ? 'Direction' : l}</span>
             <input type="range" min={a} max={b} value={spec[k]} onChange={(e) => up({ [k]: +e.target.value })} /><span>{spec[k]}{k === 'turn' ? '°' : ''}</span></label>
         ))}</div>
-        <h3>Colors <span className="sub">tap a spot, then tap a marker below</span></h3>
+        <h3>Colors</h3>
         {m.palettes.length > 0 && (
           <div className="lb-row">
-            <label className="text-sm">🎨 Use one of my palettes{' '}
-              <select value={pal?.id ?? ''} onChange={(e) => { if (e.target.value) pullPalette(e.target.value); else setPal(null); }}>
+            <label className="text-sm">🎨 Palette{' '}
+              <select value={pal ?? ''} onChange={(e) => { if (e.target.value) pullPalette(e.target.value); else { setPal(null); setExtra([]); } }}>
                 <option value="">Pick a palette…</option>
                 {m.palettes.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.colors.length}</option>)}
               </select>
             </label>
-            {pal && palLen > n && <button className="btn small" title="The next colors of this palette" onClick={() => pullPalette(pal.id, (pal.at + n) % palLen, n)}>↻ Next {n} colors</button>}
-            {palNow && <span className="sub text-sm">{palLen > n ? `${palNow.name} has ${palLen} colors. Tap a spot and pick any of them below, or try the next ones.` : `The spots now use ${palNow.name}.`}</span>}
           </div>
         )}
         <div className="lb-slots">
@@ -561,17 +562,15 @@ function PatternMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete }:
       side={<>
         <b>Your pattern</b>
         <span style={{ display: 'block', width: '100%', lineHeight: 0 }} dangerouslySetInnerHTML={{ __html: `<svg class="lb-big" viewBox="0 0 216 216" xmlns="http://www.w3.org/2000/svg">${spec.bg && !bw ? `<rect width="216" height="216" fill="${spec.bg.hex}"/>` : ''}${patternArt(spec, 216, 216, bw)}</svg>` }} />
-        <p className="sub">Actual size on paper: 3 × 3 in.</p>
         <ModeChips mode={mode} setMode={setMode} />
         <div className="tp-chips" style={{ justifyContent: 'center' }}>
           <button className="filter" aria-pressed={!tall} onClick={() => setTall(false)}>Small card</button>
           <button className="filter" aria-pressed={tall} onClick={() => setTall(true)}>Tall card</button>
         </div>
         <CardSvg w={144} h={tall ? 378 : 189} body={patternCard({ name: finalName, spec, colors }, tall, { ...ctx, mode })} scale={tall ? 1.05 : 1.45} />
-        <p className="sub">{bw ? 'In black & white the pattern prints as outlines, so you can practice coloring it.' : 'Black & white prints the pattern as outlines, to practice coloring it.'}</p>
       </>}
       foot={<>
-        <span>{p ? <button className="btn small lb-del" onClick={() => onDelete(p)}>🗑 Delete this pattern</button> : <span className="sub">Save puts it in your pattern library, under 🧩 Made here.</span>}</span>
+        <span>{p ? <button className="btn small lb-del" onClick={() => onDelete(p)}>🗑 Delete this pattern</button> : <span />}</span>
         <div className="tp-opts">
           <button className="btn" onClick={onClose}>Cancel</button>
           <button className="btn" disabled={busy || !spec.cols.length} onClick={() => save(false)}>Save</button>
