@@ -10,6 +10,7 @@ import { createProject } from '@/lib/projects';
 import { removeImage, supabase } from '@/lib/supabase';
 import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
 import { Thumb } from '@/components/Thumb';
+import { PagePhotoSheet } from '@/components/PagePhoto';
 import { Lightbox } from '@/components/Lightbox';
 import { TagsSheet } from '@/components/TagsSheet';
 import { HeartButton } from '@/components/HeartButton';
@@ -256,29 +257,53 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
   const toast = useToast();
   const [files, setFiles] = useState<File[]>([]);
   const [start, setStart] = useState(String(nextPage));
+  const [clean, setClean] = useState(true);
   const [progress, setProgress] = useState<number | null>(null);
-  async function run() {
+  // cleanup goes one photo at a time; the finished pages wait here until the last one
+  const [at, setAt] = useState<number | null>(null);
+  const cleaned = useRef<Blob[]>([]);
+  async function upload(list: Blob[], prepared: boolean) {
     setProgress(0);
     try {
-      await importPhotoPages(bookId, files, start ? +start : null, setProgress);
-      toast(`Added ${files.length} page${files.length === 1 ? '' : 's'}`);
+      await importPhotoPages(bookId, list, start ? +start : null, setProgress, prepared);
+      toast(`Added ${list.length} page${list.length === 1 ? '' : 's'}`);
       onDone();
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Upload failed');
       setProgress(null);
     }
   }
+  function run() {
+    if (!clean) return upload(files, false);
+    cleaned.current = [];
+    setAt(0);
+  }
+  function next(b: Blob) {
+    cleaned.current.push(b);
+    const i = (at ?? 0) + 1;
+    if (i < files.length) setAt(i);
+    else { setAt(null); upload(cleaned.current, true); }
+  }
   return (
     <section className="card grid gap-3">
       <h2>Add pages from photos</h2>
-      <p className="sub">Snap the pages flat and straight-on in good light, or pick screenshots and images. You can choose several at once.</p>
+      <p className="sub">Snap each page from straight above in good light, with no glare. You can choose several at once.</p>
       <label className="btn primary justify-self-start">
         <Camera size={18} /> {files.length ? `${files.length} image${files.length > 1 ? 's' : ''} chosen` : 'Choose photos'}
         <input type="file" accept="image/*" multiple hidden onChange={(e) => setFiles([...(e.target.files ?? [])])} />
       </label>
+      <label className="flex items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} />
+        Straighten and clean each photo (white paper, crisp lines)
+      </label>
       <label className="label max-w-[200px]"><span>Number them from page</span><input className="input" type="number" min={1} value={start} onChange={(e) => setStart(e.target.value)} placeholder="leave empty for no number" /></label>
       {progress != null ? <p className="sub">{progress} of {files.length} saved…</p> : (
-        <button className="btn primary justify-self-start" disabled={!files.length} onClick={run}>Add {files.length || ''} page{files.length === 1 ? '' : 's'}</button>
+        <button className="btn primary justify-self-start" disabled={!files.length} onClick={run}>{clean && files.length ? 'Clean up and add' : 'Add'} {files.length || ''} page{files.length === 1 ? '' : 's'}</button>
+      )}
+      {at != null && files[at] && (
+        <PagePhotoSheet key={at} file={files[at]} step={files.length > 1 ? `${at + 1} of ${files.length}` : undefined}
+          onUse={next} onSkip={next}
+          onClose={() => { setAt(null); if (cleaned.current.length && confirm(`Save the ${cleaned.current.length} page${cleaned.current.length === 1 ? '' : 's'} you already cleaned?`)) upload(cleaned.current, true); }} />
       )}
     </section>
   );
