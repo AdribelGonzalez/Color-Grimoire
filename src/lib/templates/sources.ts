@@ -2,6 +2,7 @@
 // What the print templates draw from: my palettes and my page plans, read live (nothing is copied),
 // so a card on the print sheet changes when its palette changes.
 import { currentUserId, fetchAll, signedUrl, supabase } from '@/lib/supabase';
+import { liveHexes } from '@/lib/palettes';
 import { isHex } from '@/lib/color';
 import { loadStash, type StashEntry } from '@/lib/data';
 import { indexEntries, nearest } from '@/lib/match';
@@ -83,17 +84,20 @@ export async function loadSources(): Promise<Sources> {
   if (projs.error) throw new Error(projs.error.message);
   const palRows = (pals.data ?? []) as PalRow[];
   const projRows = (projs.data ?? []) as unknown as ProjRow[];
-  const names = await namesFor([
-    ...palRows.flatMap((p) => p.palette_colors.map((c) => c.source_key ?? '')),
-    ...pins.map((p) => (p.stash_item_id ? 's:' + p.stash_item_id : '')),
-  ].filter(Boolean));
+  const [names, live] = await Promise.all([
+    namesFor([
+      ...palRows.flatMap((p) => p.palette_colors.map((c) => c.source_key ?? '')),
+      ...pins.map((p) => (p.stash_item_id ? 's:' + p.stash_item_id : '')),
+    ].filter(Boolean)),
+    liveHexes(palRows.flatMap((p) => p.palette_colors.map((c) => c.source_key))),
+  ]);
 
   const palettes: TPalette[] = palRows.map((p) => ({
     key: 'p:' + p.id,
     name: p.name,
     colors: [...p.palette_colors].sort((a, b) => a.position - b.position).map((c) => ({
       code: (c.label ?? '').trim(),
-      hex: c.hex,
+      hex: (c.source_key && live.get(c.source_key)) || c.hex,
       name: (c.source_key && names.get(c.source_key)) || (c.label ? '' : c.hex),
       key: c.source_key,
     })),
