@@ -307,6 +307,7 @@ export function SessionFind({ src, insp, using, paper, has, onAdd, onCard }: {
 
       {swatch && stash && createPortal(
         <SwatchSheet key={swatch.key} entry={swatch} index={stash.index} allTags={stash.tags} onClose={() => setSwatch(null)} onOpen={setSwatch}
+          stepsFrom={using ? { index, label: using.short } : undefined}
           onSaved={() => { setSwatch(null); getStash().then(setStash).catch(() => {}); }} />,
         document.body,
       )}

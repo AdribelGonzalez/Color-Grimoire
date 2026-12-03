@@ -152,6 +152,12 @@ a { color: var(--lav-deep); }
 
 .filter { border: 2px solid var(--ink); border-radius: 999px; background: var(--field); padding: 2px 11px; font-size: .86rem; white-space: nowrap; }
 .filter[aria-pressed="true"] { background: var(--butter); color: #2f2734; }
+/* a section that folds away (swatch sheet): the arrow turns when it is open */
+.sw-fold-arrow { transition: transform .15s ease; }
+.sw-fold[open] .sw-fold-arrow { transform: rotate(180deg); }
+/* color theory tiles: a small bold label on one line (so every flower sits on the same line), the set under it */
+.sw-tlabel { display: block; width: 100%; color: var(--ink-soft); font-size: .625rem; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.sw-tset { display: block; width: 100%; color: var(--ink-soft); font-size: .68rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .chip {
   display: inline-flex; align-items: baseline; gap: 6px; border: 2px solid var(--ink); border-radius: 12px;

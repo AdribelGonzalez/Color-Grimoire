@@ -1,17 +1,18 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { ChevronDown, MessageCircle, Pencil } from 'lucide-react';
 import { familyLabel, FAMILIES, isHex } from '@/lib/color';
 import { mediumLabel, savePersonal, saveShared, updateCatalogColor, type StashEntry, type StashItem } from '@/lib/data';
 import type { Indexed } from '@/lib/match';
-import { nearest } from '@/lib/match';
+import { nearest, valueSteps, type Step } from '@/lib/match';
+import { THEORY_HINTS, theoryPicks } from '@/lib/theory';
 import { addPairNote, deletePairNote, loadNotesFor, updatePairNote, type PairNote } from '@/lib/pairNotes';
 import { currentUserId } from '@/lib/supabase';
 import { ColorEditor } from './ColorEditor';
 import { Flower } from './Flower';
 import { MatchRow } from './Matches';
 import { MediumIcon } from './MediumIcon';
-import { PencilButton, Sheet, STARTER_TAGS, useToast } from './ui';
+import { Sheet, STARTER_TAGS, useToast } from './ui';
 import { TagInput } from './TagInput';
 
 type Editing = null | 'paper' | 'shared' | 'details';
@@ -23,6 +24,7 @@ export function SwatchSheet({
   onClose,
   onSaved,
   onOpen,
+  stepsFrom,
 }: {
   entry: StashEntry;
   index: Indexed[];
@@ -30,6 +32,8 @@ export function SwatchSheet({
   onClose: () => void;
   onSaved: () => void;
   onOpen: (e: StashEntry) => void;
+  /** where the next lighter / darker colors come from (a session's chosen sets); default: all my supplies of this kind */
+  stepsFrom?: { index: Indexed[]; label: string };
 }) {
   const toast = useToast();
   const [editing, setEditing] = useState<Editing>(null);
@@ -76,35 +80,97 @@ export function SwatchSheet({
   const shownKeys = new Set(closest.map((m) => m.e.key));
   const otherNotes = pairNotes.filter((n) => !shownKeys.has(n.key_a === entry.key ? n.key_b : n.key_a));
 
+  // the next lighter and darker color, from the sets I'm coloring with (in a session) or else from all my
+  // supplies of the same kind (alcohol markers with alcohol markers…)
+  const pool = useMemo(() => stepsFrom?.index ?? index.filter((x) => x.e.medium === entry.medium), [stepsFrom, index, entry.medium]);
+  const steps = useMemo(
+    () => (isHex(entry.hex) ? valueSteps(pool, entry.hex, entry.key, (e) => e.brand === entry.brand && e.line === entry.line) : null),
+    [pool, entry],
+  );
+  const stepsLabel = stepsFrom?.label ?? `your ${mediumLabel(entry.medium).toLowerCase()}s`;
+  const theory = useMemo(() => (isHex(entry.hex) ? theoryPicks(pool, entry.hex, entry.key) : null), [pool, entry]);
+  const toggle = (what: Exclude<Editing, null>) => setEditing(editing === what ? null : what);
+
   return (
     <Sheet title={<span className="inline-flex items-center gap-2">{entry.code || entry.name || 'Swatch'} <MediumIcon medium={entry.medium} size={26} /></span>} onClose={onClose}>
-      <div className="mb-4 flex flex-wrap items-center gap-4">
-        <Flower hex={entry.hex} size={120} stroke={4} face tilt={entry.key} split={entry.paperHex && entry.officialHex && entry.paperHex !== entry.officialHex ? entry.officialHex : undefined} />
-        <div className="grid min-w-0 flex-1 gap-1.5">
-          {entry.name && <p className="text-lg font-semibold">{entry.name}</p>}
-          <p className="sub">{entry.brand} {entry.line} · {mediumLabel(entry.medium)}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {entry.altCode && <span className="chip"><b>OLD</b>{entry.altCode}</span>}
-            <span className="chip"><b>{entry.paperHex ? 'ON PAPER' : 'HEX'}</b>{entry.hex ?? 'needs swatch'}</span>
-            {entry.paperHex && <span className="chip"><b>CHART</b>{entry.officialHex ?? '—'}</span>}
-            <span className="chip"><b>FAMILY</b>{familyLabel(entry.family)}</span>
-          </div>
-          {entry.brandFamily && <p className="sub text-xs">Brand family: {entry.brandFamily}</p>}
-          {entry.status !== 'owned' && <p className="sub">Status: {entry.status}</p>}
+      {/* the color in the middle, the next lighter one on the left and the next darker on the right */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+        {steps ? <StepButton side="lighter" step={steps.lighter} onOpen={onOpen} /> : <span />}
+        <Flower hex={entry.hex} size={112} stroke={4} face tilt={entry.key} split={entry.paperHex && entry.officialHex && entry.paperHex !== entry.officialHex ? entry.officialHex : undefined} />
+        {steps ? <StepButton side="darker" step={steps.darker} onOpen={onOpen} /> : <span />}
+      </div>
+      <div className="mt-3 mb-4 grid justify-items-center gap-1.5 text-center">
+        {entry.name && <p className="text-lg leading-tight font-semibold">{entry.name}</p>}
+        <p className="sub text-sm">{entry.brand} {entry.line} · {mediumLabel(entry.medium)}</p>
+        <div className="flex flex-wrap justify-center gap-1.5">
+          {entry.altCode && <span className="chip"><b>OLD</b>{entry.altCode}</span>}
+          <span className="chip"><b>{entry.paperHex ? 'ON PAPER' : 'HEX'}</b>{entry.hex ?? 'needs swatch'}</span>
+          <span className="chip" title={entry.brandFamily ? `The brand calls it ${entry.brandFamily}` : undefined}><b>FAMILY</b>{familyLabel(entry.family)}{entry.brandFamily ? ` · ${entry.brandFamily}` : ''}</span>
+          {entry.tags.map((t) => <span key={t} className="filter text-xs">#{t}</span>)}
         </div>
+        {entry.status !== 'owned' && <p className="sub text-sm">Status: {entry.status}</p>}
+        {entry.notes && <p className="text-sm whitespace-pre-wrap"><span className="sub text-xs">My note: </span>{entry.notes}</p>}
       </div>
 
-      {/* --- color: on paper (shared for catalog colors) --- */}
-      <section className="mb-3 rounded-[18px] p-3" style={{ border: '2.5px solid var(--ink)' }}>
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h3 className="text-[1.35rem]">How it looks on paper</h3>
-            <p className="sub text-xs">{isCatalog ? 'Shared with everyone. Matching uses it.' : 'Matching uses it.'} Left half of the flower = on paper, right = chart.</p>
-          </div>
-          <PencilButton label="Edit paper color" onClick={() => setEditing(editing === 'paper' ? null : 'paper')} />
+      {/* color theory (open) and the closest colors in my other sets (closed): each folds away */}
+      {theory && (
+        <Fold title="Color theory" open>
+          <ul className="m-0 flex list-none flex-wrap justify-center gap-x-1.5 gap-y-3 p-0">
+            {theory.picks.map((p) => <li key={p.id} className="w-[92px] min-w-0"><TheoryTile label={p.label} step={p.step} onOpen={onOpen} /></li>)}
+          </ul>
+          {theory.neutral && <p className="sub text-center text-xs">Grays and near-whites sit in the middle of the color wheel, so they go with anything: only shadow and highlight apply.</p>}
+          <details className="sub text-xs">
+            <summary className="cursor-pointer">What these mean</summary>
+            <ul className="mt-1 grid gap-1 pl-4">
+              {THEORY_HINTS.filter(([l]) => !theory.neutral || l === 'Shadow' || l === 'Highlight').map(([l, h]) => <li key={l}><b>{l}:</b> {h}</li>)}
+              <li>Lighter, darker and these are picked from {stepsLabel}, on the painter&apos;s color wheel (red across from green, blue from orange, yellow from purple).</li>
+            </ul>
+          </details>
+        </Fold>
+      )}
+
+      {(closest.length > 0 || otherNotes.length > 0) && (
+        <Fold title="Closest in your other sets" note={pairNotes.length ? `${pairNotes.length} note${pairNotes.length > 1 ? 's' : ''}` : undefined}>
+          {closest.length > 0 && (
+            <ul className="m-0 grid list-none gap-2 p-0">
+              {closest.map((m) => (
+                <MatchRow key={m.e.key} target={entry.hex!} e={m.e} de={m.de} onOpen={onOpen}>
+                  <PairNotes self={entry} other={m.e} notes={notesWith(m.e)} me={me} onChange={reloadNotes} />
+                </MatchRow>
+              ))}
+            </ul>
+          )}
+          {otherNotes.length > 0 && (
+            <div className="mt-1 grid gap-2">
+              <h4 className="text-[1.1rem]">Other pairing notes</h4>
+              {otherNotes.map((n) => (
+                <NoteLine key={n.id} n={n} mine={n.created_by === me} otherLabel={n.key_a === entry.key ? n.label_b : n.label_a} onChange={reloadNotes} />
+              ))}
+            </div>
+          )}
+        </Fold>
+      )}
+
+      {/* fixing this color: small, out of the way, opened only when needed */}
+      <section className="mt-5 grid gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
+          <span className="sub text-xs">Edit:</span>
+          <button type="button" className="filter inline-flex items-center gap-1" aria-pressed={editing === 'paper'} aria-expanded={editing === 'paper'} onClick={() => toggle('paper')}>
+            {entry.paperHex ? <span className="inline-block h-3 w-3 rounded-full" style={{ background: entry.paperHex, border: '1.5px solid var(--ink)' }} /> : <Pencil size={12} />} On paper
+          </button>
+          {isCatalog && (
+            <button type="button" className="filter inline-flex items-center gap-1" aria-pressed={editing === 'shared'} aria-expanded={editing === 'shared'} onClick={() => toggle('shared')}>
+              <Pencil size={12} /> Chart color
+            </button>
+          )}
+          <button type="button" className="filter inline-flex items-center gap-1" aria-pressed={editing === 'details'} aria-expanded={editing === 'details'} onClick={() => toggle('details')}>
+            <Pencil size={12} /> Tags & notes
+          </button>
         </div>
+
         {editing === 'paper' && (
-          <div className="mt-3 grid gap-3">
+          <div className="grid gap-3 rounded-[18px] p-3" style={{ border: '2.5px solid var(--ink)' }}>
+            <p className="sub text-xs">How it looks on your paper. {isCatalog ? 'Shared with everyone. ' : ''}Matching uses it. The left half of the flower is on paper, the right half the chart.</p>
             <ColorEditor value={draftHex} compareTo={entry.officialHex} onChange={setDraftHex} />
             <div className="flex flex-wrap gap-2">
               <button className="btn primary" disabled={busy || !isHex(draftHex)} onClick={() => run(() => saveShared(entry, { paper_hex: draftHex }), 'Paper color saved')}>Save</button>
@@ -114,44 +180,17 @@ export function SwatchSheet({
             </div>
           </div>
         )}
-      </section>
 
-      {/* --- color: shared chart --- */}
-      {isCatalog && (
-        <section className="mb-3 rounded-[18px] p-3" style={{ border: '2.5px dashed var(--ink)' }}>
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-[1.35rem]">Chart color</h3>
-              <p className="sub text-xs">The color from the brand&apos;s chart. Shared; edits are saved in history.</p>
-            </div>
-            <PencilButton label="Edit chart color" onClick={() => setEditing(editing === 'shared' ? null : 'shared')} />
+        {editing === 'shared' && isCatalog && (
+          <div className="grid gap-3 rounded-[18px] p-3" style={{ border: '2.5px dashed var(--ink)' }}>
+            <p className="sub text-xs">The color from the brand&apos;s chart. Shared; edits are saved in history.</p>
+            <ColorEditor value={sharedHex} compareTo={entry.officialHex} onChange={setSharedHex} />
+            <button className="btn primary justify-self-start" disabled={busy || !isHex(sharedHex)} onClick={() => run(() => updateCatalogColor(entry.catalogColorId!, { hex: sharedHex }), 'Chart color updated')}>Save for everyone</button>
           </div>
-          {editing === 'shared' && (
-            <div className="mt-3 grid gap-3">
-              <ColorEditor value={sharedHex} compareTo={entry.officialHex} onChange={setSharedHex} />
-              <button className="btn primary justify-self-start" disabled={busy || !isHex(sharedHex)} onClick={() => run(() => updateCatalogColor(entry.catalogColorId!, { hex: sharedHex }), 'Chart color updated')}>Save for everyone</button>
-            </div>
-          )}
-        </section>
-      )}
+        )}
 
-      {/* --- details --- */}
-      <section className="mb-3 rounded-[18px] p-3" style={{ border: '2.5px solid var(--ink)' }}>
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[1.35rem]">Tags & notes</h3>
-          <PencilButton label="Edit details" onClick={() => setEditing(editing === 'details' ? null : 'details')} />
-        </div>
-        {editing !== 'details' ? (
-          <div className="mt-2 grid gap-1.5">
-            {entry.tags.length ? (
-              <div className="flex flex-wrap gap-1.5">{entry.tags.map((t) => <span key={t} className="filter">#{t}</span>)}</div>
-            ) : (
-              <p className="sub">No tags yet.</p>
-            )}
-            {entry.notes && <p className="whitespace-pre-wrap"><span className="sub text-xs">My note: </span>{entry.notes}</p>}
-          </div>
-        ) : (
-          <div className="mt-3 grid gap-3">
+        {editing === 'details' && (
+          <div className="grid gap-3 rounded-[18px] p-3" style={{ border: '2.5px solid var(--ink)' }}>
             <div className="grid grid-cols-2 gap-2">
               <label className="label"><span>Code{isCatalog ? ' (shared)' : ''}</span><input className="input" value={code} onChange={(e) => setCode(e.target.value)} /></label>
               <label className="label"><span>Name{isCatalog ? ' (shared)' : ''}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
@@ -192,29 +231,66 @@ export function SwatchSheet({
           </div>
         )}
       </section>
-
-      {closest.length > 0 && (
-        <section className="grid gap-2">
-          <h3 className="text-[1.35rem]">Closest in your other sets</h3>
-          <p className="sub -mt-1 text-xs">Tap 💬 to leave a note about a pairing. Notes are shared and show up from either color.</p>
-          <ul className="m-0 grid list-none gap-2 p-0">
-            {closest.map((m) => (
-              <MatchRow key={m.e.key} target={entry.hex!} e={m.e} de={m.de} onOpen={onOpen}>
-                <PairNotes self={entry} other={m.e} notes={notesWith(m.e)} me={me} onChange={reloadNotes} />
-              </MatchRow>
-            ))}
-          </ul>
-        </section>
-      )}
-      {otherNotes.length > 0 && (
-        <section className="mt-3 grid gap-2">
-          <h3 className="text-[1.2rem]">Other pairing notes</h3>
-          {otherNotes.map((n) => (
-            <NoteLine key={n.id} n={n} mine={n.created_by === me} otherLabel={n.key_a === entry.key ? n.label_b : n.label_a} onChange={reloadNotes} />
-          ))}
-        </section>
-      )}
     </Sheet>
+  );
+}
+
+/** A section that folds away: its heading is the toggle, with the arrow on the right. */
+function Fold({ title, open, note, children }: { title: string; open?: boolean; note?: string; children: React.ReactNode }) {
+  return (
+    <details className="sw-fold mb-4" open={open}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 py-1 [&::-webkit-details-marker]:hidden">
+        <h3 className="text-[1.35rem]">{title}</h3>
+        {note && <span className="filter text-xs" aria-pressed>{note}</span>}
+        <ChevronDown size={22} className="sw-fold-arrow ml-auto shrink-0" aria-hidden />
+      </summary>
+      <div className="mt-2 grid gap-2">{children}</div>
+    </details>
+  );
+}
+
+/** One color theory pick: what it is, the color, its code. Tap it to open that color. */
+function TheoryTile({ label, step, onOpen }: { label: string; step: Step | null; onOpen: (e: StashEntry) => void }) {
+  if (!step) {
+    return (
+      <div className="grid justify-items-center gap-1 text-center">
+        <span className="sw-tlabel">{label}</span>
+        <span className="inline-block h-[54px] w-[54px] rounded-full" style={{ border: '2.5px dashed var(--ink)', opacity: 0.35 }} aria-hidden />
+        <span className="sw-tset">No match</span>
+      </div>
+    );
+  }
+  const e = step.e;
+  return (
+    <button type="button" className="grid w-full min-w-0 justify-items-center gap-1 text-center" onClick={() => onOpen(e)} title={`${label}: ${e.label}${e.name ? ' · ' + e.name : ''}`} aria-label={`${label}: ${e.label}`}>
+      <span className="sw-tlabel">{label}</span>
+      <Flower hex={e.hex} size={58} stroke={3} tilt={e.key} />
+      <b className="text-sm leading-tight">{e.code || e.name}</b>
+      <span className="sw-tset">{e.line || e.brand}</span>
+    </button>
+  );
+}
+
+/** The next lighter or darker color, beside the big flower. Tap it to open that color. */
+function StepButton({ side, step, onOpen }: { side: 'lighter' | 'darker'; step: Step | null; onOpen: (e: StashEntry) => void }) {
+  const label = side === 'lighter' ? '← Lighter' : 'Darker →';
+  if (!step) {
+    return (
+      <div className="grid justify-items-center gap-1 text-center">
+        <span className="sub text-xs">{label}</span>
+        <span className="inline-block h-[84px] w-[84px] rounded-full" style={{ border: '2.5px dashed var(--ink)', opacity: 0.35 }} aria-hidden />
+        <span className="sub text-xs leading-tight">Nothing {side}</span>
+      </div>
+    );
+  }
+  const e = step.e;
+  return (
+    <button type="button" className="grid min-w-0 justify-items-center gap-1 text-center" onClick={() => onOpen(e)} title={`${e.label}${e.name ? ' · ' + e.name : ''}`} aria-label={`${side === 'lighter' ? 'Next lighter' : 'Next darker'}: ${e.label}`}>
+      <span className="sub text-xs">{label}</span>
+      <Flower hex={e.hex} size={90} stroke={3.5} tilt={e.key} />
+      <b className="leading-tight">{e.code || e.name}</b>
+      <span className="sub block w-full truncate text-xs leading-tight">{e.line || e.brand}</span>
+    </button>
   );
 }
 
