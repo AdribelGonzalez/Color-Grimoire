@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { ImagePlus, Lock, Plus, Users } from 'lucide-react';
-import { loadPalettes, PALETTE_COLS, sortColors, type Palette } from '@/lib/palettes';
+import { loadPalettes, PALETTE_COLS, sortColors, withLiveHexes, type Palette } from '@/lib/palettes';
 import { loadSharedWithMe } from '@/lib/sharing';
 import { FromTag, MineOrShared } from '@/components/Share';
 import { Flower } from '@/components/Flower';
@@ -11,7 +11,7 @@ import { ViewToggle, useView } from '@/components/ViewToggle';
 
 export default function PalettesPage() {
   const mine = useAsync(loadPalettes);
-  const friends = useAsync(() => loadSharedWithMe<Palette>('palettes', PALETTE_COLS, 'updated_at').then((xs) => xs.map((p) => ({ ...sortColors(p), owner_name: p.owner_name }))));
+  const friends = useAsync(() => loadSharedWithMe<Palette>('palettes', PALETTE_COLS, 'updated_at').then((xs) => withLiveHexes(xs.map((p) => ({ ...sortColors(p), owner_name: p.owner_name })))));
   const [whose, setWhose] = useState<'mine' | 'shared'>('mine');
   const { data, error, loading } = whose === 'mine' ? mine : friends;
   const [tag, setTag] = useState<string | null>(null);

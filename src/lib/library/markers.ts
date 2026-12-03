@@ -77,7 +77,7 @@ async function build(): Promise<Markers> {
     name: p.name,
     colors: [...p.palette_colors].sort((a, b) => a.position - b.position).filter((c) => isHex(c.hex)).map((c) => {
       const m = c.source_key ? byKey.get(c.source_key) : undefined;
-      return { key: c.source_key, code: (c.label ?? m?.code ?? '').trim(), hex: c.hex.toLowerCase(), name: m?.name ?? '' };
+      return { key: c.source_key, code: (c.label ?? m?.code ?? '').trim(), hex: (isHex(m?.hex) ? m!.hex! : c.hex).toLowerCase(), name: m?.name ?? '' };
     }),
   }));
   const what = usable.every((e) => MARKERS.has(e.medium)) ? 'markers' : 'supplies';
