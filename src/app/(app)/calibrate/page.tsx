@@ -1,8 +1,8 @@
 'use client';
-// Color matching, one color at a time: the shared on-paper color (from a photo), or my own screen tweak on top.
+// Color matching, one color at a time: fix the chart color for everyone (from a photo), or my own screen tweak on top.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
-import { loadStash, saveMyHex, saveShared, type StashEntry } from '@/lib/data';
+import { loadChartEdits, loadStash, saveChartHex, saveMyHex, type StashEntry } from '@/lib/data';
 import { isHex } from '@/lib/color';
 import { setsOf } from '@/components/SetChooser';
 import { ColorMatch } from '@/components/ColorMatch';
@@ -12,9 +12,12 @@ import { ErrorNote, Loading, PageHead, useAsync, useToast } from '@/components/u
 const LAST = 'cg-calibrate-set';
 export default function CalibratePage() {
   const toast = useToast();
-  const { data, error, loading, reload } = useAsync(loadStash);
+  const { data, error, loading, reload } = useAsync(async () => {
+    const [st, edits] = await Promise.all([loadStash(), loadChartEdits()]);
+    return { ...st, edits };
+  });
   const [set, setSet] = useState<string | null>(null);
-  const [mode, setMode] = useState<'paper' | 'screen'>('paper');
+  const [mode, setMode] = useState<'chart' | 'screen'>('chart');
   const [todo, setTodo] = useState(true);
   const [idx, setIdx] = useState(0);
   const [draft, setDraft] = useState<string | null>(null);
@@ -30,8 +33,13 @@ export default function CalibratePage() {
   }, [sets, set]);
 
   const sk = (e: StashEntry) => mode + ':' + e.key;
-  const mine = (e: StashEntry) => (sk(e) in saved ? saved[sk(e)] : mode === 'paper' ? e.paperHex : e.myHex);
-  const paperOf = (e: StashEntry) => (('paper:' + e.key) in saved ? saved['paper:' + e.key] : e.paperHex) ?? e.officialHex;
+  const chartOf = (e: StashEntry) => ('chart:' + e.key) in saved ? saved['chart:' + e.key] : e.officialHex;
+  const chartDone = (e: StashEntry) => {
+    if (('chart:' + e.key) in saved) return saved['chart:' + e.key];
+    const before = e.catalogColorId ? data?.edits.get(e.catalogColorId) : undefined;
+    return before?.some((h) => h !== e.officialHex?.toLowerCase()) ? e.officialHex : null;
+  };
+  const mine = (e: StashEntry) => (mode === 'chart' ? chartDone(e) : sk(e) in saved ? saved[sk(e)] : e.myHex);
   const all = useMemo(() => (data?.entries ?? []).filter((e) => setsOf(e).includes(set ?? '') && e.status !== 'wishlist'), [data, set]);
   // the to-do list is fixed when the set or filter changes, so saving doesn't make colors jump
   const list = useMemo(
@@ -41,8 +49,8 @@ export default function CalibratePage() {
   );
   const done = all.filter((e) => mine(e)).length;
   const entry = list[Math.min(idx, list.length - 1)] ?? null;
-  const base = entry ? (mode === 'paper' ? entry.officialHex : paperOf(entry)) : null;
-  const current = entry ? mine(entry) ?? base : null;
+  const base = entry ? chartOf(entry) : null;
+  const current = entry ? (mode === 'chart' ? base : mine(entry) ?? base) : null;
 
   useEffect(() => {
     setDraft(current);
@@ -61,7 +69,7 @@ export default function CalibratePage() {
     if (!entry) return;
     setBusy(true);
     try {
-      if (mode === 'paper') await saveShared(entry, { paper_hex: hex });
+      if (mode === 'chart') { if (hex) await saveChartHex(entry, hex); }
       else await saveMyHex(entry, hex);
       setSaved((s) => ({ ...s, [sk(entry)]: hex }));
       if (hex) {
@@ -89,7 +97,7 @@ export default function CalibratePage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button type="button" className="filter" aria-pressed={mode === 'paper'} onClick={() => { setMode('paper'); setIdx(0); }}>On paper</button>
+          <button type="button" className="filter" aria-pressed={mode === 'chart'} onClick={() => { setMode('chart'); setIdx(0); }}>Chart color</button>
           <button type="button" className="filter" aria-pressed={mode === 'screen'} onClick={() => { setMode('screen'); setIdx(0); }}>My screen</button>
         </div>
 
@@ -113,7 +121,7 @@ export default function CalibratePage() {
               <button type="button" className="btn small ghost" aria-label="Next" disabled={idx >= list.length - 1} onClick={() => go(1)}><ChevronRight size={18} /></button>
             </div>
 
-            {mode === 'paper' ? (
+            {mode === 'chart' ? (
               <ColorMatch key={entry.key} draft={draft} current={current} onChange={setDraft} />
             ) : (
               <ColorEditor value={draft} compareTo={base} onChange={setDraft} />
@@ -122,7 +130,7 @@ export default function CalibratePage() {
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" className="btn primary" disabled={busy || !isHex(draft)} onClick={() => save(draft)}><Check size={18} /> Save</button>
               {current && draft !== current && <button type="button" className="btn small ghost" onClick={() => setDraft(current)}><RotateCcw size={16} /></button>}
-              {mine(entry) && <button type="button" className="btn small ghost ml-auto" disabled={busy} onClick={() => save(null)}>Reset</button>}
+              {mode === 'screen' && mine(entry) && <button type="button" className="btn small ghost ml-auto" disabled={busy} onClick={() => save(null)}>Reset</button>}
             </div>
           </section>
         )}

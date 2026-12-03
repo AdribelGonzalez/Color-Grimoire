@@ -90,7 +90,7 @@ export interface StashEntry {
   officialHex: string | null;
   paperHex: string | null;
   myHex: string | null; // my own calibrated color (only mine)
-  hex: string | null; // effective: my color, else paper hex, else official
+  hex: string | null; // effective: my screen color, else the chart color
   family: string | null;
   tags: string[];
   notes: string | null;
@@ -223,6 +223,24 @@ export async function loadMyHexes(): Promise<Map<string, string>> {
   }
 }
 
+/** Fix the brand/chart color for everyone (history keeps the old one). */
+export async function saveChartHex(e: StashEntry, hex: string) {
+  if (e.catalogColorId) return updateCatalogColor(e.catalogColorId, { hex });
+  await savePersonal(e, { hex });
+}
+
+/** Catalog colors whose chart hex has been changed at some point: id -> the hexes it had before. */
+export async function loadChartEdits(): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  try {
+    const rows = await fetchAll<{ row_id: string; old_hex: string | null }>((from, to) =>
+      supabase().from('catalog_history').select('row_id, old_hex:old_row->>hex').eq('table_name', 'catalog_colors').eq('action', 'UPDATE').range(from, to),
+    );
+    for (const r of rows) if (r.old_hex) out.set(r.row_id, [...(out.get(r.row_id) ?? []), r.old_hex.toLowerCase()]);
+  } catch { /* history is a nice-to-have here */ }
+  return out;
+}
+
 /** Save (or clear, with null) my own color for a swatch. */
 export async function saveMyHex(e: StashEntry, hex: string | null) {
   if (!e.catalogColorId) {
@@ -263,7 +281,8 @@ function merge(
   const paperHex = c ? c.paper_hex ?? it?.paper_hex ?? null : it?.paper_hex ?? null;
   const tags = c ? [...new Set([...(c.tags ?? []), ...(it?.tags ?? [])])] : it?.tags ?? [];
   const myHex = isHex(own) ? own : c ? null : isHex(it?.paper_hex) ? it!.paper_hex : null;
-  const hex = myHex ?? (isHex(paperHex) ? paperHex : officialHex);
+  // on-paper colors are kept but hidden for now (may come back as per-paper tests)
+  const hex = myHex ?? officialHex;
   return {
     key: c ? 'c:' + c.id : 's:' + it!.id,
     catalogColorId: c?.id ?? null,
