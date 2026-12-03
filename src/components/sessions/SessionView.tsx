@@ -2,7 +2,8 @@
 // One coloring session: the page palette, inspiration photos, and palette, blend and pattern cards, all on one
 // screen to keep open while coloring. The cards are drawn exactly like the Templates cards (same shapes, font
 // and print style), filled in with their colors and codes by default. Tap any card or photo to see it big.
-// Phone: one column with a jump bar at the top. iPad and desktop: the sections flow into two or three columns.
+// At the top, always in reach: a look-up bar (hex, marker code, tutorial; see SessionFind) and a jump bar.
+// Phone: one column. iPad and desktop: the sections flow into two or three columns.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -15,6 +16,7 @@ import { loadInspirations, type Inspiration } from '@/lib/inspiration';
 import { Lightbox } from '@/components/Lightbox';
 import { Thumb } from '@/components/Thumb';
 import { ErrorNote, Loading, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
+import { SessionFind } from './SessionFind';
 import '@/components/templates/templates.css';
 import './sessions.css';
 
@@ -87,6 +89,7 @@ export function SessionView({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState<SKind | null>(null);
   const [view, setView] = useState<number | null>(null);
+  const [peek, setPeek] = useState<Card | null>(null); // a card found with the look-up bar, shown big
   const [photo, setPhoto] = useState<number | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
   const [artV, setArtV] = useState(0);
@@ -177,14 +180,24 @@ export function SessionView({ id }: { id: string }) {
       <main className="wrap ss-wrap">
         {local && <p className="note">This session is saved on this device for now. Once database update {SESSIONS_UPDATE} is run in Supabase, it moves into your account and shows on all your devices.</p>}
 
-        {(shown.length > 1 || editing) && (
-          <nav className="ss-jump" aria-label="Jump to">
-            {shown.map((sec) => {
-              const n = s.items.filter((x) => x.t === sec.k).length;
-              return <button key={sec.k} className="filter" onClick={() => jump(sec.k)}>{sec.jump}{n ? ` · ${n}` : ''}</button>;
-            })}
-          </nav>
-        )}
+        {/* stays at the top of the screen: the look-up bar, and the chips that jump to each section */}
+        <div className="ss-top">
+          <SessionFind
+            src={src}
+            insp={data.insp}
+            has={(t, i) => s.items.some((x) => x.t === t && x.id === i)}
+            onAdd={(t, i) => add(t, [i])}
+            onCard={(t, i) => { const c = cardOf({ t, id: i }, src, mode, set); if (c) setPeek(c); }}
+          />
+          {(shown.length > 1 || editing) && (
+            <nav className="ss-jump" aria-label="Jump to">
+              {shown.map((sec) => {
+                const n = s.items.filter((x) => x.t === sec.k).length;
+                return <button key={sec.k} className="filter" onClick={() => jump(sec.k)}>{sec.jump}{n ? ` · ${n}` : ''}</button>;
+              })}
+            </nav>
+          )}
+        </div>
 
         {editing && (
           <section className="card ss-settings">
@@ -278,6 +291,7 @@ export function SessionView({ id }: { id: string }) {
 
       {adding && <AddSheet kind={adding} src={src} insp={data.insp} have={new Set(s.items.filter((x) => x.t === adding).map((x) => x.id))} onClose={() => setAdding(null)} onAdd={(ids) => add(adding, ids)} />}
       {view !== null && cards[view] && <CardViewer cards={cards} index={view} onIndex={setView} onClose={() => setView(null)} svg={(c) => svgOf(c, true)} />}
+      {peek && <CardViewer cards={[peek]} index={0} onIndex={() => {}} onClose={() => setPeek(null)} svg={(c) => svgOf(c, true)} />}
       {photo !== null && photos[photo] && (
         <Lightbox items={photos.map((p) => ({ id: p.id, path: p.image_path, caption: p.note || p.source || 'Inspiration' }))} index={photo} onIndex={setPhoto} onClose={() => setPhoto(null)} />
       )}
