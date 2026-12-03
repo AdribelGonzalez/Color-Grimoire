@@ -1,0 +1,74 @@
+# Ohuhu Halawa 72 oil-based colored pencils — code | name | hex
+# Order is the printed swatch card, row by row. Hex values are estimates read from the person's swatched card.
+02 | Desert Yellow | #E7E6B8
+124 | Persimmon | #D97236
+370 | Lavender Aroma | #DEC8D4
+342 | Fuchsia Blue | #8D68AE
+157 | Cobalt Blue Greenish | #3879A6
+60 | Light Green | #4BA846
+65 | Moss Green | #2E6435
+321 | Light Blush | #D9CDC7
+78 | Pale Brown Grey | #8F8A86
+21 | L. lemon Yellow | #D6D448
+34 | Light Red | #D54E2A
+71 | Pink | #D88EB2
+53 | Dark Violet | #5A519A
+50 | Ultramarine | #2B4B96
+66 | Peppermint | #349C5C
+163 | Dark Green | #1A5C48
+323 | Beauty Bush | #C9B2B2
+87 | Warm Grey | #7E7C7A
+25 | Lemon Yellow | #DFD742
+136 | Watermelon | #CF4646
+116 | Light Rose | #D27BB0
+91 | Blue Violet | #3E3C8F
+161 | Celadon | #6BB8A8
+334 | Dark Jade Green | #1D8C56
+147 | Cinnamon | #A66E60
+75 | Light Flesh | #E2C5AE
+89 | Deep Warm Grey | #615E5C
+125 | Dark Cadmium Yellow | #E5BD38
+135 | Goose Crown Red | #C23C4B
+114 | Peach | #C34A82
+174 | Ice Blue | #A6C2D4
+76 | Azure Blue | #1D9492
+69 | Foliage Green | #256436
+359 | Tan | #B69E74
+05 | English Rose | #D9C5C7
+90 | Paynes Grey | #4E545C
+29 | Yellow Brown | #BA8838
+134 | Geranium Lake | #B6384B
+348 | Brilliant Magenta | #8B437A
+325 | Seagull Blue | #95AAC4
+186 | Rich Blue Green | #287488
+318 | Sycamore | #6F7C54
+349 | Dark Brown Ochre | #7E5A3E
+111 | Ivory | #E6DFCC
+10 | Black | #1F1F21
+22 | Saffron | #CC982A
+32 | Light Vermilion | #BE4B38
+59 | Red Violet | #644A8E
+171 | Deep Sky Blue | #5C83B8
+64 | Yellow Green | #87B046
+105 | Bamboo Cyan | #527B58
+43 | Dark Brown | #4C3428
+314 | Mongoose | #6D5D32
+80 | Gold | #9E8A4C
+121 | Apricot Red | #D6642E
+11 | Geranium Red | #AE3236
+395 | Cymbidium | #B8B2BE
+54 | Ceruleam Blue | #2B78BA
+331 | Lettuce Green | #93B874
+351 | Earth Green Yellowish | #5E7644
+144 | Bistre | #594432
+397 | French Grey | #6E7175
+85 | Silver | #8E9296
+122 | Bright Tangerine | #DA7628
+38 | Carmine | #8A2A34
+303 | Lavender | #A28EC0
+178 | Sea Blue | #1D64A8
+333 | Bermuda | #74A882
+352 | Permanent Green Olive | #486438
+145 | Van Dyke Brown | #463830
+398 | Silver Fish | #A8ACB0
+01 | White | #F4F3EE
