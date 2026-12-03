@@ -1,7 +1,7 @@
 'use client';
 // "Download my data": everything that belongs to me, plus the shared catalog rows I reference.
 import { fetchAll, supabase } from './supabase';
-import { loadStash } from './data';
+import { loadLineColors, loadStash } from './data';
 
 const PERSONAL = ['profiles', 'owned_lines', 'stash_items', 'tools', 'my_papers', 'my_books', 'palettes', 'palette_colors', 'projects', 'project_pins', 'paper_tests', 'match_feedback', 'book_pages', 'inspirations', 'finished_pieces', 'page_sections', 'print_sheets', 'blends', 'patterns'] as const;
 const SHARED = ['brands', 'product_lines', 'papers', 'books', 'pair_notes'] as const;
@@ -15,7 +15,7 @@ export async function buildBackup() {
   }
   const ownedIds = (out.owned_lines as { line_id: string }[]).map((o) => o.line_id);
   out.catalog_colors_for_my_sets = ownedIds.length
-    ? await fetchAll((f, to) => sb.from('catalog_colors').select('*').in('line_id', ownedIds).range(f, to))
+    ? await loadLineColors(ownedIds)
     : [];
   return { app: 'Color Grimoire', version: 1, exported_at: new Date().toISOString(), tables: out };
 }

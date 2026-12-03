@@ -14,7 +14,7 @@ import { Flower } from '@/components/Flower';
 import { ScreenshotView, type CardSection } from '@/components/ColorSections';
 import { Legend, MatchRow } from '@/components/Matches';
 import { SwatchSheet } from '@/components/SwatchSheet';
-import { SetChooser, setKey, useMatchSets } from '@/components/SetChooser';
+import { SetChooser, inSet, useMatchSets } from '@/components/SetChooser';
 import { ErrorNote, Loading, PageHead, useAsync, useToast } from '@/components/ui';
 
 async function load(id: string) {
@@ -58,8 +58,8 @@ export default function PalettePage() {
   const rows = p.palette_colors.map((c) => {
     const src = c.source_key ? index.find((x) => x.e.key === c.source_key) : undefined;
     const perSet = sets.chosen.map((set) => {
-      if (src && setKey(src.e) === set) return { set, m: { e: src.e, de: de00(lab(c.hex), src.lab) } };
-      return { set, m: nearest(index, c.hex, 1, (e) => setKey(e) === set)[0] as { e: StashEntry; de: number } | undefined };
+      if (src && inSet(src.e, set)) return { set, m: { e: src.e, de: de00(lab(c.hex), src.lab) } };
+      return { set, m: nearest(index, c.hex, 1, (e) => inSet(e, set))[0] as { e: StashEntry; de: number } | undefined };
     });
     return { c, src, perSet };
   });

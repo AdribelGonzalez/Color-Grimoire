@@ -6,7 +6,7 @@ import { Camera, Check, ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-r
 import { loadStash, saveMyHex, type StashEntry } from '@/lib/data';
 import { dominantColors } from '@/lib/image';
 import { hexToRgb, isHex, rgbToHex, rgbToLab, type RGB } from '@/lib/color';
-import { setKey } from '@/components/SetChooser';
+import { setsOf } from '@/components/SetChooser';
 import { ColorEditor } from '@/components/ColorEditor';
 import { ImageSampler } from '@/components/ImageSampler';
 import { Flower } from '@/components/Flower';
@@ -68,7 +68,7 @@ export default function CalibratePage() {
   const gainsRef = useRef<[number, number, number]>([1, 1, 1]);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const sets = useMemo(() => [...new Set((data?.entries ?? []).filter((e) => e.status !== 'wishlist').map(setKey))].filter(Boolean).sort(), [data]);
+  const sets = useMemo(() => [...new Set((data?.entries ?? []).filter((e) => e.status !== 'wishlist').flatMap(setsOf))].filter(Boolean).sort(), [data]);
   useEffect(() => {
     if (set || !sets.length) return;
     let last: string | null = null;
@@ -77,7 +77,7 @@ export default function CalibratePage() {
   }, [sets, set]);
 
   const mine = (e: StashEntry) => (e.key in saved ? saved[e.key] : e.myHex);
-  const all = useMemo(() => (data?.entries ?? []).filter((e) => setKey(e) === set && e.status !== 'wishlist'), [data, set]);
+  const all = useMemo(() => (data?.entries ?? []).filter((e) => setsOf(e).includes(set ?? '') && e.status !== 'wishlist'), [data, set]);
   // the to-do list is fixed when the set or filter changes, so saving doesn't make colors jump
   const list = useMemo(
     () => (todo ? all.filter((e) => !mine(e)) : all),

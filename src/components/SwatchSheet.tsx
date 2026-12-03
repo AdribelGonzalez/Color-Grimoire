@@ -14,6 +14,7 @@ import { MatchRow } from './Matches';
 import { MediumIcon } from './MediumIcon';
 import { Sheet, STARTER_TAGS, useToast } from './ui';
 import { TagInput } from './TagInput';
+import { setsOf } from './SetChooser';
 
 type Editing = null | 'paper' | 'shared' | 'details';
 
@@ -71,8 +72,10 @@ export function SwatchSheet({
     }
   }
 
+  const mySets = useMemo(() => setsOf(entry), [entry]);
+  const sameSet = (e: StashEntry) => setsOf(e).some((s) => mySets.includes(s));
   const closest = useMemo(
-    () => (isHex(entry.hex) ? nearest(index, entry.hex, 5, (e) => e.line !== entry.line || e.brand !== entry.brand, entry.key) : []),
+    () => (isHex(entry.hex) ? nearest(index, entry.hex, 5, (e) => !sameSet(e), entry.key) : []),
     [index, entry],
   );
   const notesWith = (other: StashEntry) => pairNotes.filter((n) => n.key_a === other.key || n.key_b === other.key);
@@ -84,7 +87,7 @@ export function SwatchSheet({
   // supplies of the same kind (alcohol markers with alcohol markers…)
   const pool = useMemo(() => stepsFrom?.index ?? index.filter((x) => x.e.medium === entry.medium), [stepsFrom, index, entry.medium]);
   const steps = useMemo(
-    () => (isHex(entry.hex) ? valueSteps(pool, entry.hex, entry.key, (e) => e.brand === entry.brand && e.line === entry.line) : null),
+    () => (isHex(entry.hex) ? valueSteps(pool, entry.hex, entry.key, sameSet) : null),
     [pool, entry],
   );
   const stepsLabel = stepsFrom?.label ?? `your ${mediumLabel(entry.medium).toLowerCase()}s`;
@@ -101,7 +104,7 @@ export function SwatchSheet({
       </div>
       <div className="mt-3 mb-4 grid justify-items-center gap-1.5 text-center">
         {entry.name && <p className="text-lg leading-tight font-semibold">{entry.name}</p>}
-        <p className="sub text-sm">{entry.brand} {entry.line} · {mediumLabel(entry.medium)}</p>
+        <p className="sub text-sm">{entry.allSets?.length > 1 ? entry.allSets.join(' · ') : `${entry.brand} ${entry.line}`} · {mediumLabel(entry.medium)}</p>
         <div className="flex flex-wrap justify-center gap-1.5">
           {entry.altCode && <span className="chip"><b>OLD</b>{entry.altCode}</span>}
           <span className="chip"><b>{entry.paperHex ? 'ON PAPER' : 'HEX'}</b>{entry.hex ?? 'needs swatch'}</span>

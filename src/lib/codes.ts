@@ -36,7 +36,7 @@ export function buildCodeIndex(entries: StashEntry[]): CodeIndex {
   const byNew = new Map<string, StashEntry[]>(), byOld = new Map<string, StashEntry[]>(), byName = new Map<string, StashEntry[]>();
   for (const e of usable) {
     add(byNew, norm(e.code), e);
-    if (e.altCode) add(byOld, norm(e.altCode), e);
+    for (const a of e.altCodes?.length ? e.altCodes : [e.altCode]) if (a) add(byOld, norm(a), e);
     if (e.name) add(byName, normName(e.name), e);
   }
   const count = (keys: Iterable<string>) => {

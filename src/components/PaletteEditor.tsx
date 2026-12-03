@@ -13,7 +13,7 @@ import { indexEntries, nearest } from '@/lib/match';
 import { buildCodeIndex, resolveCode, resolveName, type CodeHit } from '@/lib/codes';
 import { CodePad } from './CodePad';
 import { CropReader } from './CropReader';
-import { SetChooser, setKey, useMatchSets } from './SetChooser';
+import { SetChooser, setsOf, useMatchSets } from './SetChooser';
 import { downloadImage, removeImage, signedUrl, uploadImage } from '@/lib/supabase';
 import { ColorEditor } from './ColorEditor';
 import { Flower } from './Flower';
@@ -55,7 +55,7 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
   const snapIndex = useMemo(() => indexEntries((stash.data?.entries ?? []).filter(sets.filter)), [stash.data, sets.filter]);
   // codes resolve within the chosen sets, preferred set first (old codes differ between Honolulu and Oahu)
   const codeIdx = useMemo(() => {
-    const order = (e: StashEntry) => { const i = sets.chosen.indexOf(setKey(e)); return i < 0 ? 999 : i; };
+    const order = (e: StashEntry) => Math.min(999, ...setsOf(e).map((k) => sets.chosen.indexOf(k)).filter((i) => i >= 0));
     return buildCodeIndex((stash.data?.entries ?? []).filter(sets.filter).sort((a, b) => order(a) - order(b)));
   }, [stash.data, sets.chosen, sets.filter]);
   const entryByKey = useMemo(() => new Map((stash.data?.entries ?? []).map((e) => [e.key, e])), [stash.data]);

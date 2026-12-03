@@ -10,7 +10,7 @@ import { loadPalettes } from '@/lib/palettes';
 import { supabase } from '@/lib/supabase';
 import { Flower } from './Flower';
 import { MultiPicker, Picker, type PickerOption } from './Picker';
-import { setKey } from './SetChooser';
+import { setsOf } from './SetChooser';
 import { useAsync, useToast } from './ui';
 
 export interface DropBrush { hex: string; label: string; sub?: string }
@@ -46,10 +46,10 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
   const sets = useMemo(() => {
     const by = new Map<string, { medium: string; n: number }>();
     for (const e of entries) {
-      const k = setKey(e);
-      if (!k) continue;
-      const s = by.get(k);
-      if (s) s.n++; else by.set(k, { medium: e.medium, n: 1 });
+      for (const k of setsOf(e)) {
+        const s = by.get(k);
+        if (s) s.n++; else by.set(k, { medium: e.medium, n: 1 });
+      }
     }
     return by;
   }, [entries]);
@@ -69,7 +69,7 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
   const inSet = useMemo(() => {
     if (!chosenSets.length) return entries;
     const on = new Set(chosenSets);
-    return entries.filter((e) => on.has(setKey(e)));
+    return entries.filter((e) => setsOf(e).some((k) => on.has(k)));
   }, [entries, chosenSets]);
   const found = useMemo(() => {
     const s = q.trim().toLowerCase();

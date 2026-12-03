@@ -11,13 +11,14 @@ async function loadAll() {
   const [lines, owned, counts] = await Promise.all([
     loadLines(),
     loadOwnedLines(),
-    fetchAll<{ line_id: string; hex: string | null }>((f, t) => supabase().from('catalog_colors').select('line_id, hex').range(f, t)),
+    fetchAll<{ line_id: string; catalog_colors: { hex: string | null } | null }>((f, t) =>
+      supabase().from('catalog_color_sets').select('line_id, catalog_colors(hex)').order('color_id').order('line_id').range(f, t) as unknown as PromiseLike<{ data: { line_id: string; catalog_colors: { hex: string | null } | null }[] | null; error: { message: string } | null }>),
   ]);
   const c = new Map<string, { n: number; missing: number }>();
   for (const r of counts) {
     const x = c.get(r.line_id) ?? { n: 0, missing: 0 };
     x.n++;
-    if (!r.hex) x.missing++;
+    if (!r.catalog_colors?.hex) x.missing++;
     c.set(r.line_id, x);
   }
   return { lines, owned, counts: c };
