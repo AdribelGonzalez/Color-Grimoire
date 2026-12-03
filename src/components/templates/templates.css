@@ -218,9 +218,49 @@
 
 @media (max-width: 860px) {
   .tp-arrange, .tp-mbody, .tp-builder, .tp-trio, .tp-onestep { grid-template-columns: 1fr; }
+  /* stacked: the list on top keeps its height, the options under it get the rest and scroll */
+  .tp-mbody { grid-template-rows: auto minmax(0, 1fr); }
   .tp-basket { position: static; max-height: none; }
   .tp-srcs { border-right: 0; border-bottom: 2px dashed var(--lav); max-height: 220px; }
   .tp-row { grid-template-columns: 1fr; }
+}
+
+/* phones (Galaxy S22 Ultra and the like) */
+@media (max-width: 640px) {
+  /* the "Add cards" picker fills the screen; the tabs stay on one line and slide sideways */
+  .tp-modal { padding: 0; place-items: stretch; }
+  .tp-mbox { width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; box-shadow: none; }
+  .tp-mhead { padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 6px; }
+  .tp-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0 12px; }
+  .tp-tabs::-webkit-scrollbar { display: none; }
+  .tp-tab { flex: none; font-size: 1.05rem; padding: 4px 10px; }
+  .tp-tab[aria-selected="true"] { padding-bottom: 7px; }
+  /* the list and the options scroll together, so nothing gets cut off in a tiny box */
+  .tp-mbody { display: block; overflow-y: auto; overscroll-behavior: contain; }
+  .tp-opts2 { overflow: visible; padding: 12px; }
+  .tp-srcs { max-height: 34dvh; padding: 10px 12px; }
+  /* palettes and pages: one row that slides sideways (where the browser can tell them apart) */
+  .tp-srcs:has(> .tp-src) { display: flex; max-height: none; overflow-x: auto; overflow-y: hidden; }
+  .tp-srcs > .tp-src { flex: 0 0 168px; align-content: start; }
+  .tp-srcs:has(.tp-pages) { max-height: none; }
+  .tp-srcs .tp-pages { display: flex; overflow-x: auto; padding-bottom: 4px; }
+  .tp-srcs .tp-page { flex: 0 0 128px; }
+  .tp-otiles { grid-template-columns: minmax(0, 1fr); }
+  .tp-mfoot { padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .tp-mfoot .tp-opts { width: 100%; justify-content: flex-end; }
+
+  /* the template examples: two to a row instead of one lonely card per line */
+  .tp-sizes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; align-items: end; }
+  .tp-sizes figure { justify-items: stretch; }
+  .tp-sizes .tp-paper { width: 100%; }
+  /* "Fill with" pickers take the whole line, and the dropdown shrinks to it (a dropdown is otherwise as wide
+     as its longest choice, which pushed it off the screen with Samsung Internet's bigger text) */
+  .tp-fillwith, .tp-sample label { flex: 1 1 100%; min-width: 0; }
+  .tp-fillwith .select, .tp-sample select { flex: 1 1 0; width: 0; min-width: 0; max-width: none; }
+  .tp-shape { font-size: .92rem; }
+  .tp-stepbtn { font-size: 1.1rem; }
+  .tp-rhead .tp-big { font-size: 2rem; }
+  .tp-rhead h3 { font-size: 1.6rem; }
 }
 
 /* what prints: only the sheets, at their real size */

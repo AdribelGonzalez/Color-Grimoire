@@ -184,7 +184,7 @@ export default function PalettePage() {
                               </span>
                             </>
                           ) : <span className="sub text-xs">—</span>}
-                          {stacked && <span className="sub ml-auto shrink-0 truncate text-[10px]">{set}</span>}
+                          {stacked && <span className="sub ml-auto min-w-0 max-w-[48%] truncate text-right text-[10px]" title={set}>{set}</span>}
                         </div>
                       ))}
                       </div>

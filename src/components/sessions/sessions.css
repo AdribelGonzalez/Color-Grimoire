@@ -1,0 +1,79 @@
+/* Coloring sessions: the list, the board (one column on a phone, two or three on iPad and desktop), the big
+   card viewer and the "Add" picker. */
+
+/* ---------- the list ---------- */
+.ss-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.ss-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: center; text-decoration: none; color: var(--ink); padding: 12px 14px; height: 100%; }
+.ss-row:hover { transform: translateY(-1px); }
+.ss-rowname { font-size: 1.6rem; overflow-wrap: anywhere; }
+.ss-nopic { aspect-ratio: 4 / 5; border: 2.5px dashed var(--ink-soft); border-radius: 16px; display: grid; place-items: center; font-size: 2rem; background: var(--field); }
+.ss-pagepick { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; max-height: 46dvh; overflow: auto; padding: 2px; }
+.ss-pageopt { border: 2.5px solid var(--ink); border-radius: 14px; background: var(--field); padding: 5px; display: grid; gap: 4px; align-content: start; text-align: left; font-size: .78rem; color: var(--ink); min-width: 0; }
+.ss-pageopt b { font-family: var(--font-display); font-size: 1rem; line-height: 1.1; overflow-wrap: anywhere; }
+.ss-pageopt[aria-pressed="true"] { background: var(--lav-soft); box-shadow: inset 0 0 0 3px var(--lav-deep); }
+.ss-pageopt .ss-nopic { border-radius: 12px; font-size: 1.6rem; }
+
+/* ---------- the board ---------- */
+.ss-wrap { max-width: 1500px; }
+/* the jump bar stays at the top of the screen on a phone, so every section is one tap away */
+.ss-jump {
+  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 6px); z-index: 20;
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  background: var(--card); border: 2.5px solid var(--ink); border-radius: 999px; padding: 5px 6px; box-shadow: 0 3px 0 var(--shadow);
+}
+.ss-jump::-webkit-scrollbar { display: none; }
+.ss-jump .filter { flex: none; font-family: var(--font-display); font-weight: 700; font-size: 1rem; }
+.ss-settings { display: grid; gap: 14px; }
+@media (min-width: 760px) { .ss-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+
+.ss-board { columns: 380px 3; column-gap: 20px; }
+.ss-sec { display: grid; gap: 12px; break-inside: avoid; -webkit-column-break-inside: avoid; margin: 0 0 20px; scroll-margin-top: 72px; }
+.ss-sechead { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.ss-sechead h2 { font-size: clamp(1.6rem, 4.5vw, 2rem); }
+
+.ss-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 14px 12px; align-items: start; }
+.ss-cards-page { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+/* palette cards carry a name under every code, so they get more room than blends and patterns */
+.ss-cards-palette { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); justify-items: center; }
+.ss-cards-palette .ss-item { width: min(100%, 260px); }
+.ss-cards-page .ss-item { width: min(100%, 460px); }
+.ss-item { position: relative; margin: 0; display: grid; gap: 4px; justify-items: stretch; min-width: 0; }
+.ss-item.wide { grid-column: 1 / -1; }
+.ss-cards:not(.ss-cards-page) .ss-item.wide { width: min(100%, 320px); justify-self: center; }
+.ss-cardbtn { display: block; width: 100%; border: 0; padding: 0; background: none; cursor: zoom-in; }
+.ss-paper { display: block; width: 100%; height: auto; }
+.ss-item figcaption { font-size: .8rem; text-align: center; color: var(--ink-soft); line-height: 1.2; overflow-wrap: anywhere; }
+.ss-remove { position: absolute; top: -9px; right: -9px; z-index: 2; box-shadow: 0 2px 0 var(--ink); }
+.ss-gone { min-height: 80px; place-items: center; border: 2.5px dashed var(--ink-soft); border-radius: 14px; padding: 8px; text-align: center; }
+
+.ss-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.ss-photo { display: block; width: 100%; border: 0; padding: 0; background: none; cursor: zoom-in; }
+
+/* ---------- one card, big ---------- */
+.ss-viewer {
+  position: fixed; inset: 0; z-index: 70; background: rgba(20, 14, 30, .94);
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 10px calc(env(safe-area-inset-bottom, 0px) + 10px);
+}
+.ss-vbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #fffbf3; }
+.ss-vname { font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; line-height: 1.1; min-width: 0; overflow-wrap: anywhere; }
+.ss-vname small { font-family: var(--font-body); font-weight: 400; font-size: .8rem; opacity: .7; }
+.ss-vstage { min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.ss-vstage svg { width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 4px; }
+.ss-vnav { display: flex; justify-content: center; gap: 18px; }
+
+/* ---------- the Add picker ---------- */
+.ss-optgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+.ss-optlist { display: grid; gap: 8px; }
+.ss-opt { position: relative; text-align: left; border: 2.5px solid var(--ink); border-radius: 14px; background: var(--field); padding: 6px 8px; color: var(--ink); font-size: .85rem; min-width: 0; }
+.ss-optlist .ss-opt { display: flex; gap: 10px; align-items: center; }
+.ss-optlist .ss-opt > span:not(.tp-check):not(.ss-optpic) { flex: 1; }
+.ss-optgrid .ss-opt { display: grid; gap: 4px; align-content: start; padding: 5px; }
+.ss-optgrid .ss-opt .tp-check { position: absolute; top: 9px; right: 9px; }
+.ss-opt b { font-family: var(--font-display); font-size: 1.15rem; line-height: 1.1; display: block; overflow-wrap: anywhere; }
+.ss-optgrid .ss-opt b { font-size: 1rem; }
+.ss-opt[aria-pressed="true"] { background: var(--lav-soft); box-shadow: inset 0 0 0 2px var(--lav-deep); }
+.ss-opt[aria-pressed="true"] .tp-check { background: var(--lav-deep); color: #fff; }
+.ss-opt:disabled { opacity: .6; cursor: default; }
+.ss-optpic { width: 46px; flex: none; }
+.ss-addbar { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom, 0px)); display: flex; flex-wrap: wrap; gap: 8px; background: var(--card); padding: 10px 0 12px; border-top: 2px dashed var(--lav); }

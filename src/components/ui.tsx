@@ -112,7 +112,7 @@ export function PageHead({ eyebrow, title, lede, children, back }: { eyebrow?: s
           <h1 className="text-[clamp(2.3rem,7vw,3.6rem)] uppercase tracking-wide">{title}</h1>
           {children && <div className="flex flex-wrap gap-2">{children}</div>}
         </div>
-        {lede && <p className="mt-1 max-w-[38rem]">{lede}</p>}
+        {lede && <p className="mt-2.5 max-w-[38rem]">{lede}</p>}
       </div>
     </header>
   );

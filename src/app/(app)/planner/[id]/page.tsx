@@ -2,7 +2,7 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Copy, Eye, EyeOff, ImagePlus, MapPin, PaintBucket, Printer, Send, Trash2, Trophy, Undo2, Users, Wand2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Copy, Eye, EyeOff, ImagePlus, MapPin, PaintBucket, Paintbrush, Printer, Send, Trash2, Trophy, Undo2, Users, Wand2, ZoomIn, ZoomOut } from 'lucide-react';
 import { isDark, isHex } from '@/lib/color';
 import { loadStash, sortEntries } from '@/lib/data';
 import { loadLineArt, renderFills, type LineArt } from '@/lib/fill';
@@ -288,6 +288,7 @@ export default function PlannerPage() {
       >
         <a className="btn small" href={`/print/project/${project.id}`}><Printer size={16} /> Print</a>
         {mine && data.img && <a className="btn small" href={`/templates?add=plan:${project.id}`}>＋ Add to basket</a>}
+        {mine && <Link className="btn small" href={`/sessions?page=${project.id}`}><Paintbrush size={16} /> Session</Link>}
         {mine && <PencilButton label="Edit page" onClick={() => setEditing(true)} />}
       </PageHead>
       <main className="wrap">

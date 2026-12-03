@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Dices, Heart, MapPin, Palette as PaletteIcon, Plus, Search, Sparkles, Tag } from 'lucide-react';
+import { ArrowRight, Dices, Heart, MapPin, Paintbrush, Palette as PaletteIcon, Plus, Search, Sparkles, Tag } from 'lucide-react';
 import { loadFavoritePages, type FavoritePage } from '@/lib/books';
 import { loadInspirations, type Inspiration } from '@/lib/inspiration';
 import { loadPalettes, type Palette } from '@/lib/palettes';
@@ -139,6 +139,7 @@ export default function HomePage() {
                   )}
                   <div className="mt-1 flex flex-wrap gap-2">
                     <Link href={`/planner/${data.hero.id}`} className="btn primary"><MapPin size={18} /> Keep coloring</Link>
+                    <Link href={`/sessions?page=${data.hero.id}`} className="btn"><Paintbrush size={18} /> Session</Link>
                   </div>
                 </div>
                 {data.desk.length > 0 && (

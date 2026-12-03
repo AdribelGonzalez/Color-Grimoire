@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Blend, BookOpen, Download, Layers, LogOut, Moon, Printer, Sparkles, Sun, SunMoon, Tag, Trophy } from 'lucide-react';
+import { Blend, BookOpen, Download, Layers, LogOut, Moon, Paintbrush, Printer, Sparkles, Sun, SunMoon, Tag, Trophy } from 'lucide-react';
 import { buildBackup, download, stashCsv } from '@/lib/backup';
 import { storageUsage, supabase } from '@/lib/supabase';
 import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
@@ -78,6 +78,7 @@ export default function MorePage() {
       <PageHead eyebrow="Settings" title="More" />
       <main className="wrap">
         <nav className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="More places">
+          <Link href="/sessions" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Paintbrush size={26} /><b>Sessions</b><span className="sub text-xs">Page, photos and cards in one view while you color</span></Link>
           <Link href="/blends" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Blend size={26} /><b>Blends</b><span className="sub text-xs">Your blend library and the blend maker</span></Link>
           <Link href="/tags" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Tag size={26} /><b>Moods</b><span className="sub text-xs">Everything by tag</span></Link>
           <Link href="/templates" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Printer size={26} /><b>Templates</b><span className="sub text-xs">Print sheets</span></Link>
