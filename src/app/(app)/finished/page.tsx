@@ -2,7 +2,8 @@
 // Finished pages: a gallery of everything I've finished coloring, from planned pages or not.
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { BookOpen, ImagePlus, MapPin, Palette as PaletteIcon, Pencil, Trophy } from 'lucide-react';
+import { BookOpen, ImagePlus, MapPin, Palette as PaletteIcon, Pencil, Tag, Trophy } from 'lucide-react';
+import { TagsSheet } from '@/components/TagsSheet';
 import { loadFinished, loadFriendFinished, prettyDate, type FinishedPiece } from '@/lib/finished';
 import { FromTag, MineOrShared, ShareSwitch } from '@/components/Share';
 import { Thumb } from '@/components/Thumb';
@@ -27,6 +28,7 @@ export default function FinishedPage() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<FinishedPiece | null>(null);
   const [lb, setLb] = useState<number | null>(null);
+  const [tagging, setTagging] = useState<string | null>(null);
   const all = (list.data ?? []) as (FinishedPiece & { owner_name?: string })[];
   const books = useMemo(() => [...new Map(all.filter((it) => it.books).map((it) => [it.books!.id, it.books!])).values()].sort((a, b) => a.title.localeCompare(b.title)), [all]);
   const items = all.filter((it) =>
@@ -91,6 +93,7 @@ export default function FinishedPage() {
                   <span className="ml-auto" />
                   <ShareSwitch compact table="finished_pieces" id={it.id} shared={it.shared !== false} what="this piece"
                     onChange={(on) => mine.setData((d) => (d ?? []).map((x) => (x.id === it.id ? { ...x, shared: on } : x)))} />
+                  <button className="btn small icon" aria-label="Tags" onClick={() => setTagging(it.id)}><Tag size={13} /></button>
                   <button className="btn small icon" aria-label="Edit" onClick={() => setEditing(it)}><Pencil size={13} /></button>
                 </div>
               )}
@@ -112,11 +115,13 @@ export default function FinishedPage() {
                 <Link className="btn primary" href={paletteHref(it)}><PaletteIcon size={16} /> Make a palette</Link>
                 {!theirs && it.projects && <Link className="btn" href={`/planner/${it.projects.id}`}><MapPin size={16} /> Open page</Link>}
                 {!theirs && <button className="btn" onClick={() => { setLb(null); setEditing(it); }}><Pencil size={16} /> Edit</button>}
+                {!theirs && <button className="btn" onClick={() => { setLb(null); setTagging(it.id); }}><Tag size={16} /> Tags</button>}
               </>
             );
           }}
         />
       )}
+      {tagging && <TagsSheet table="finished_pieces" id={tagging} title="Tags" onClose={() => setTagging(null)} onSaved={() => setTagging(null)} />}
       {adding && <FinishedSheet onClose={() => setAdding(false)} onSaved={() => { setAdding(false); mine.reload(); }} />}
       {editing && <FinishedSheet piece={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); mine.reload(); }} />}
     </>

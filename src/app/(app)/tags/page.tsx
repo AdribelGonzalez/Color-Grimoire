@@ -1,11 +1,15 @@
 'use client';
-// Tags: pick a word ("coastal") and see everything tagged with it in one view:
-// colors from my stash, palettes, inspiration (by category), planned pages and book pages.
+// Tags: pick one or more words (a mood: "spring", "cozy") and see everything tagged with them in one view:
+// colors, palettes, books, book pages, planned pages, patterns, blends, finished pages and inspiration.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, MapPin, Palette as PaletteIcon, Search, Sparkles, Tag } from 'lucide-react';
-import { CATEGORIES, categoryLabel, loadTagIndex, mergeTags, withTag, type TagIndex } from '@/lib/tags';
+import { Blend, BookOpen, MapPin, Palette as PaletteIcon, Search, Shapes, Sparkles, Tag, Trophy, X } from 'lucide-react';
+import { CATEGORIES, categoryLabel, loadTagIndex, mergeTags, withTags, type TagIndex } from '@/lib/tags';
+import { gradCss } from '@/lib/library/markers';
+import { photoUrl } from '@/lib/library/patterns';
+import { patternSwatch } from '@/lib/templates/draw';
+import { Cover } from '@/components/BookBits';
 import { duplicateGroups } from '@/lib/tagMatch';
 import { indexEntries } from '@/lib/match';
 import { createProject } from '@/lib/projects';
@@ -20,24 +24,36 @@ export default function TagsPage() {
   const { data, error, loading, reload } = useAsync(loadTagIndex);
   const router = useRouter();
   const toast = useToast();
-  const [tag, setTag] = useState<string | null>(null);
+  const [sel, setSel] = useState<string[]>([]);
+  const [mode, setMode] = useState<'any' | 'all'>('any');
+  const [, setArt] = useState(0);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<StashEntry | null>(null);
   const [lb, setLb] = useState<{ items: LightboxItem[]; index: number; kind: 'insp' | 'page' } | null>(null);
 
-  useEffect(() => { const t = new URLSearchParams(window.location.search).get('t'); if (t) setTag(t.toLowerCase()); }, []);
-  const pick = (t: string | null) => {
-    setTag(t);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const t = q.getAll('t').flatMap((x) => x.split(',')).map((x) => x.trim().toLowerCase()).filter(Boolean);
+    if (t.length) setSel([...new Set(t)]);
+    if (q.get('m') === 'all') setMode('all');
+  }, []);
+  const save = (next: string[], m = mode) => {
+    setSel(next);
+    setMode(m);
     const u = new URL(window.location.href);
-    if (t) u.searchParams.set('t', t); else u.searchParams.delete('t');
+    u.searchParams.delete('t');
+    u.searchParams.delete('m');
+    for (const t of next) u.searchParams.append('t', t);
+    if (m === 'all' && next.length > 1) u.searchParams.set('m', 'all');
     window.history.replaceState(null, '', u);
-    if (t) window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+  const toggle = (t: string) => save(sel.includes(t) ? sel.filter((x) => x !== t) : [...sel, t]);
+  const tag = sel.length ? sel[0] : null;
 
   const index = useMemo(() => indexEntries(data?.stash ?? []), [data]);
   const allTags = useMemo(() => (data?.counts ?? []).map((c) => c[0]), [data]);
-  const hit = useMemo(() => (data && tag ? withTag(data, tag) : null), [data, tag]);
-  const total = hit ? hit.colors.length + hit.palettes.length + hit.inspiration.length + hit.projects.length + hit.pages.length : 0;
+  const hit = useMemo(() => (data && sel.length ? withTags(data, sel, mode) : null), [data, sel, mode]);
+  const total = hit ? Object.values(hit).reduce((n, l) => n + l.length, 0) : 0;
   const cloud = (data?.counts ?? []).filter(([t]) => !q.trim() || t.includes(q.trim().toLowerCase()));
   const max = Math.max(1, ...(data?.counts ?? []).map((c) => c[1]));
 
@@ -52,9 +68,9 @@ export default function TagsPage() {
 
   return (
     <>
-      <PageHead back={{ href: '/more', label: 'More' }} eyebrow="Tags" title={tag ? `#${tag}` : 'Tag grimoire'}
-        lede={tag ? `${total} thing${total === 1 ? '' : 's'} tagged “${tag}”: colors, palettes, inspiration and pages.` : 'Pick a word and see everything you tagged with it: colors, palettes, inspiration and pages, together.'}>
-        {tag && <button className="btn" onClick={() => pick(null)}><Tag size={18} /> All tags</button>}
+      <PageHead back={{ href: '/more', label: 'More' }} eyebrow="Moods" title={sel.length ? sel.map((t) => `#${t}`).join(' ') : 'What are you in the mood for?'}
+        lede={hit ? `${total} thing${total === 1 ? '' : 's'}` : undefined}>
+        {tag && <button className="btn" onClick={() => save([])}><X size={18} /> Clear</button>}
       </PageHead>
       <main className="wrap">
         {loading && !data && <Loading what="your tags" />}
@@ -69,15 +85,21 @@ export default function TagsPage() {
               </label>
             )}
             {data.counts.length === 0 ? (
-              <p className="sub">No tags yet. Add tags to colors (tap a flower in your Stash), palettes, inspiration screenshots and pages, and they all gather here.</p>
+              <p className="sub">No tags yet.</p>
             ) : (
               <div className={tag ? 'scroll-x' : 'flex flex-wrap gap-2'}>
-                {cloud.map(([t, n]) => (
-                  <button key={t} className="filter" aria-pressed={tag === t} onClick={() => pick(tag === t ? null : t)}
+                {[...cloud.filter(([t]) => sel.includes(t)), ...cloud.filter(([t]) => !sel.includes(t))].map(([t, n]) => (
+                  <button key={t} className="filter" aria-pressed={sel.includes(t)} onClick={() => toggle(t)}
                     style={tag ? undefined : { fontSize: `${0.9 + 0.5 * (n / max)}rem` }}>
                     #{t} <span className="opacity-60">{n}</span>
                   </button>
                 ))}
+              </div>
+            )}
+            {sel.length > 1 && (
+              <div className="flex gap-2">
+                <button className="mode" aria-pressed={mode === 'any'} onClick={() => save(sel, 'any')}>Any</button>
+                <button className="mode" aria-pressed={mode === 'all'} onClick={() => save(sel, 'all')}>All</button>
               </div>
             )}
           </section>
@@ -111,6 +133,60 @@ export default function TagsPage() {
                         {p.palette_colors.slice(0, 12).map((c) => <span key={c.id} className="flex-1" style={{ background: c.hex }} />)}
                       </div>
                     </Link>
+                  ))}
+                </div>
+              </Section>
+            )}
+
+            {hit.books.length > 0 && (
+              <Section icon={<BookOpen size={20} />} title="Books" count={hit.books.length}>
+                <div className="scroll-x !gap-3">
+                  {hit.books.filter((b) => b.books).map((b) => (
+                    <Link key={b.id} href={`/books/${b.book_id}`} className="grid w-[96px] shrink-0 gap-1 no-underline" style={{ color: 'var(--ink)' }}>
+                      <Cover book={b.books!} width={96} />
+                      <span className="line-clamp-2 text-xs leading-tight font-semibold">{b.books!.title}</span>
+                    </Link>
+                  ))}
+                </div>
+              </Section>
+            )}
+
+            {hit.patterns.length > 0 && (
+              <Section icon={<Shapes size={20} />} title="Patterns" count={hit.patterns.length}>
+                <div className="scroll-x !gap-3">
+                  {hit.patterns.map((p) => (
+                    <Link key={p.id} href={`/patterns?tag=${encodeURIComponent(p.tags.find((t) => sel.includes(t.toLowerCase())) ?? sel[0])}`} className="grid w-[96px] shrink-0 gap-1 no-underline" style={{ color: 'var(--ink)' }}>
+                      <div className="overflow-hidden rounded-xl" style={{ border: '2px solid var(--ink)' }}
+                        dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%">${patternSwatch(p.spec, photoUrl(p.image_path, () => setArt((v) => v + 1)), 0.5, 0.5, 119, 119, 9, false)}</svg>` }} />
+                      <span className="line-clamp-2 text-xs leading-tight font-semibold">{p.name}</span>
+                    </Link>
+                  ))}
+                </div>
+              </Section>
+            )}
+
+            {hit.blends.length > 0 && (
+              <Section icon={<Blend size={20} />} title="Blends" count={hit.blends.length}>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {hit.blends.map((b) => (
+                    <Link key={b.id} href="/blends" className="grid gap-1.5 rounded-2xl p-2.5 no-underline" style={{ color: 'var(--ink)', border: '2.5px solid var(--ink)' }}>
+                      <b className="font-[family-name:var(--font-display)] text-lg leading-none">{b.name}</b>
+                      <div className="h-6 rounded-full" style={{ border: '2px solid var(--ink)', background: gradCss((b.colors ?? []).map((c) => (c ? { key: null, code: '', name: '', hex: c.hex } : null))) }} />
+                    </Link>
+                  ))}
+                </div>
+              </Section>
+            )}
+
+            {hit.finished.length > 0 && (
+              <Section icon={<Trophy size={20} />} title="Finished pages" count={hit.finished.length}>
+                <div className="scroll-x !gap-3">
+                  {hit.finished.map((f, i) => (
+                    <button key={f.id} type="button" className="grid w-[104px] shrink-0 gap-1 text-left"
+                      onClick={() => setLb({ kind: 'insp', index: i, items: hit.finished.map((x) => ({ id: x.id, path: x.image_path, caption: x.title || 'Finished piece' })) })}>
+                      <Thumb path={f.thumb_path ?? f.image_path} ratio="aspect-[4/5]" />
+                      {f.title && <span className="line-clamp-2 text-xs leading-tight font-semibold">{f.title}</span>}
+                    </button>
                   ))}
                 </div>
               </Section>
@@ -165,7 +241,7 @@ export default function TagsPage() {
               </Section>
             )}
 
-            {total === 0 && <section className="card empty"><p>Nothing tagged “{tag}” yet.</p></section>}
+            {total === 0 && <section className="card empty"><p>Nothing tagged {sel.map((t) => `#${t}`).join(mode === 'all' ? ' + ' : ' or ')} yet.</p></section>}
           </>
         )}
       </main>

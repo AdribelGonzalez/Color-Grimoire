@@ -3,6 +3,7 @@
 // one set, or one palette), or a palette's color family saved as it is. Each one prints as a blend card,
 // and editing a blend changes its cards on the print sheet too.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { TagsSheet } from '@/components/TagsSheet';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
 import { BLEND_MAX, blendCard, type Mode } from '@/lib/templates/draw';
 import { copyBlend, deleteBlend, loadBlends, loadFriendBlends, restoreBlend, saveBlend, type Blend } from '@/lib/library/blends';
@@ -116,6 +117,7 @@ function BlendTile({ b, m, set, onEdit, onAdd, onSwap, onShared, friend, onCopy 
   b: Blend; m: Markers; set: MSet | null; onEdit?: () => void; onAdd?: () => void; onSwap?: () => void;
   onShared?: (on: boolean) => void; friend?: string; onCopy?: () => void;
 }) {
+  const [tagging, setTagging] = useState(false);
   const n = b.colors.length, k = b.colors.filter(Boolean).length, pc = palCount(b.colors, m.palettes), miss = set ? missingOf(b.colors, set).length : 0;
   return (
     <div className={`lb-tile${miss ? ' dim' : ''}`}>
@@ -131,9 +133,11 @@ function BlendTile({ b, m, set, onEdit, onAdd, onSwap, onShared, friend, onCopy 
           <button className="btn small" onClick={onEdit}>✏️ Edit</button>
           <button className="btn primary small" onClick={onAdd}>＋ Basket</button>
           {miss > 0 && set && <button className="btn small" title={`A copy where each missing color is swapped for your closest ${set.short} marker`} onClick={onSwap}>🔁 {set.short} version</button>}
+          <button className="btn small" onClick={() => setTagging(true)}>🏷 Tags</button>
           {onShared && <ShareSwitch table="blends" id={b.id} shared={b.shared !== false} what="this blend" onChange={onShared} />}
         </div>
       )}
+      {tagging && <TagsSheet table="blends" id={b.id} title={b.name} onClose={() => setTagging(false)} onSaved={() => setTagging(false)} />}
     </div>
   );
 }

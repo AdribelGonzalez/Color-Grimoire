@@ -12,7 +12,7 @@ import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/c
 import { Thumb } from '@/components/Thumb';
 import { PagePhotoSheet } from '@/components/PagePhoto';
 import { Lightbox } from '@/components/Lightbox';
-import { TagsSheet } from '@/components/TagsSheet';
+import { TagsButton, TagsSheet } from '@/components/TagsSheet';
 import { HeartButton } from '@/components/HeartButton';
 import { ErrorNote, Loading, PageHead, PencilButton, useAsync, useToast } from '@/components/ui';
 
@@ -28,7 +28,12 @@ async function load(id: string) {
   const paperId = (book as Book | null)?.paper_id;
   const { data: paper } = paperId ? await sb.from('papers').select('name, brand').eq('id', paperId).maybeSingle() : { data: null };
   const paperName = paper ? `${paper.brand ? `${paper.brand} ` : ''}${paper.name}` : null;
-  return { book: book as Book | null, mine: (mine as MyBook | null) ?? null, pages, paperName };
+  // tags (update 023); a missing column just means no tags yet
+  const { data: t } = mine ? await sb.from('my_books').select('tags').eq('id', (mine as MyBook).id).maybeSingle() : { data: null };
+  const bookTags = ((t as { tags?: string[] } | null)?.tags ?? []) as string[];
+  const { data: pt } = await sb.from('book_pages').select('id, tags').eq('book_id', id);
+  const pageTags = new Map(((pt ?? []) as { id: string; tags: string[] | null }[]).map((r) => [r.id, r.tags ?? []]));
+  return { book: book as Book | null, mine: (mine as MyBook | null) ?? null, pages, paperName, bookTags, pageTags };
 }
 
 export default function BookPage() {
@@ -40,11 +45,12 @@ export default function BookPage() {
   const [adding, setAdding] = useState<null | 'pdf' | 'photo'>(null);
   const [lb, setLb] = useState<number | null>(null);
   const [tagging, setTagging] = useState<string | null>(null);
+  const [tagBook, setTagBook] = useState(false);
 
   if (loading && !data) return <main className="wrap"><Loading what="this book" /></main>;
   if (error) return <main className="wrap"><ErrorNote error={error} /></main>;
   if (!data?.book) return <main className="wrap"><p className="empty">Book not found.</p></main>;
-  const { book, mine, pages, paperName } = data;
+  const { book, mine, pages, paperName, bookTags, pageTags } = data;
 
   async function plan(p: BookPage) {
     try {
@@ -86,6 +92,7 @@ export default function BookPage() {
             </dl>
             {paperNotes(book) && <p className="text-sm" style={{ color: 'var(--warn)' }}>{paperNotes(book)}</p>}
             <ShelfButtons bookId={book.id} mine={mine} onChange={reload} />
+            {mine && <div><TagsButton tags={bookTags} onClick={() => setTagBook(true)} /></div>}
             {mine?.notes && <p className="text-sm">{mine.notes}</p>}
             <div className="flex flex-wrap gap-2">
               {mine?.drive_url && <a className="btn small" href={mine.drive_url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Open PDF in Drive</a>}
@@ -118,6 +125,7 @@ export default function BookPage() {
                   <div className="flex flex-wrap gap-1">
                     <button className="btn small" onClick={() => plan(p)}><MapPin size={13} /> Plan</button>
                     <a className="btn small" href={`/print/page/${p.id}`}><Printer size={13} /> Print</a>
+                    <button className="btn small" aria-label="Tags" onClick={() => setTagging(p.id)}><Tag size={13} />{(pageTags.get(p.id) ?? []).length ? ' ' + pageTags.get(p.id)!.map((t) => `#${t}`).join(' ') : ''}</button>
                   </div>
                 </div>
               ))}
@@ -141,7 +149,8 @@ export default function BookPage() {
           )}
         />
       )}
-      {tagging && <TagsSheet table="book_pages" id={tagging} title="Tag this page" onClose={() => setTagging(null)} onSaved={() => setTagging(null)} />}
+      {tagging && <TagsSheet table="book_pages" id={tagging} title="Tag this page" onClose={() => setTagging(null)} onSaved={() => { setTagging(null); reload(); }} />}
+      {tagBook && mine && <TagsSheet table="my_books" id={mine.id} title="Tag this book" onClose={() => setTagBook(false)} onSaved={() => { setTagBook(false); reload(); }} />}
       {editing && <BookSheet book={book} mine={mine} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); }} />}
     </>
   );

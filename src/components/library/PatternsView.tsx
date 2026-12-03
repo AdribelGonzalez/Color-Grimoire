@@ -56,6 +56,7 @@ export function PatternsView() {
     const q = new URLSearchParams(window.location.search);
     if (q.has('picture')) setMaker({ kind: 'pic', p: null, pal: q.get('palette') || undefined });
     else if (q.has('make')) setMaker({ kind: 'make', p: null, pal: q.get('palette') || undefined });
+    if (q.get('tag')) setFt([q.get('tag')!]);
     if (q.size) history.replaceState(null, '', window.location.pathname);
   }, []);
 

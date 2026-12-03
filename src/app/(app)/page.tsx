@@ -213,18 +213,8 @@ export default function HomePage() {
               ) : <p className="sub text-sm">No palettes yet. Pull one from a screenshot, or mix one from your supplies.</p>}
             </section>
 
-            {/* 4. browse by tag */}
-            {data.tags.length > 0 && (
-              <section className="card grid grid-cols-1 gap-2 [&>*]:min-w-0">
-                <div className="flex flex-wrap items-end justify-between gap-2">
-                  <h2 className="text-[1.7rem]"><Tag size={20} className="mr-1 inline" />Browse by tag</h2>
-                  <Link href="/tags" className="btn small">All tags <ArrowRight size={14} /></Link>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {data.tags.map(([t, n]) => <Link key={t} href={`/tags?t=${encodeURIComponent(t)}`} className="filter no-underline">#{t} <span className="opacity-60">{n}</span></Link>)}
-                </div>
-              </section>
-            )}
+            {/* 4. in the mood for… (tags) */}
+            {data.tags.length > 0 && <MoodPrompt tags={data.tags} />}
 
             {/* 5. inspiration */}
             {data.inspiration.length > 0 && (
@@ -284,5 +274,24 @@ function NextPageSheet({ page, canShuffle, onShuffle, onColor, onClose }: { page
         </div>
       </div>
     </Sheet>
+  );
+}
+
+/** Pick one or more moods (tags) and open everything carrying them. */
+function MoodPrompt({ tags }: { tags: [string, number][] }) {
+  const [sel, setSel] = useState<string[]>([]);
+  const href = sel.length ? `/tags?${sel.map((t) => `t=${encodeURIComponent(t)}`).join('&')}` : '/tags';
+  return (
+    <section className="card grid grid-cols-1 gap-2 [&>*]:min-w-0">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <h2 className="text-[1.7rem]"><Tag size={20} className="mr-1 inline" />In the mood for…</h2>
+        <Link href={href} className={`btn small${sel.length ? ' primary' : ''}`}>{sel.length ? 'Show' : 'All moods'} <ArrowRight size={14} /></Link>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {tags.map(([t]) => (
+          <button key={t} type="button" className="filter" aria-pressed={sel.includes(t)} onClick={() => setSel(sel.includes(t) ? sel.filter((x) => x !== t) : [...sel, t])}>#{t}</button>
+        ))}
+      </div>
+    </section>
   );
 }
