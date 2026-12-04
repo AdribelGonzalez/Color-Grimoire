@@ -448,8 +448,9 @@ const greyBox = (x: number, y: number, w: number, h: number) => `<rect x="${x}" 
 /** The sheet's 4 × 4 grid of cut squares, centered on the paper. */
 export const gridOrigin = (paper: PaperKey) => { const { w, h } = PAPERS[paper]; return { pw: w, ph: h, gx: (w - 576) / 2, gy: (h - 756) / 2 }; };
 export interface Placed { body: string; span: [number, number]; c: number; r: number }
-/** One printed sheet: the cards where they sit, blank cards (or "free" marks) in the gaps, and cut marks. */
-export function sheetSVG(list: Placed[], paper: PaperKey, ctx: Ctx, fillGaps: boolean, showFree = false, cls = 'tp-paper'): string {
+/** One printed sheet: the cards where they sit, blank cards (or "free" marks) in the gaps, and cut marks.
+ *  fill: what goes in the empty squares (see gapCards); null leaves them empty, with a "free" mark when showFree. */
+export function sheetSVG(list: Placed[], paper: PaperKey, ctx: Ctx, fill: GapFill | null, showFree = false, cls = 'tp-paper'): string {
   const { pw, ph, gx, gy } = gridOrigin(paper);
   const g: boolean[][] = Array.from({ length: 4 }, () => Array(4).fill(false));
   let s = '';
@@ -458,11 +459,12 @@ export function sheetSVG(list: Placed[], paper: PaperKey, ctx: Ctx, fillGaps: bo
     const x = gx + c * 144, y = gy + r * 189;
     s += `<g transform="translate(${x},${y})">${body}</g>` + greyBox(x, y, span[0] * 144, span[1] * 189);
   }
-  const blank = fillGaps ? paletteCard(8, null, { ...ctx, mode: 'bw' }) : '';
-  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (!g[r][c]) {
+  if (fill) for (const { body, span, c, r } of gapCards(g.map((row) => row.map((v) => !v)), fill, ctx)) {
     const x = gx + c * 144, y = gy + r * 189;
-    if (fillGaps) s += `<g transform="translate(${x},${y})">${blank}</g>` + greyBox(x, y, 144, 189);
-    else if (showFree) s += `<rect x="${x + 6}" y="${y + 6}" width="132" height="177" rx="10" fill="#faf8fd" stroke="#d6cfe3" stroke-width="1.4" stroke-dasharray="6 5"/>` + T(x + 72, y + 100, 'free', 15, LABEL, { anchor: 'middle', fill: '#bdb4cc' });
+    s += `<g transform="translate(${x},${y})">${body}</g>` + greyBox(x, y, span[0] * 144, span[1] * 189);
+  } else if (showFree) for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (!g[r][c]) {
+    const x = gx + c * 144, y = gy + r * 189;
+    s += `<rect x="${x + 6}" y="${y + 6}" width="132" height="177" rx="10" fill="#faf8fd" stroke="#d6cfe3" stroke-width="1.4" stroke-dasharray="6 5"/>` + T(x + 72, y + 100, 'free', 15, LABEL, { anchor: 'middle', fill: '#bdb4cc' });
   }
   s += cutGrid(gx, gy, 144, 189, 4, 4);
   return `<svg class="${cls}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${pw} ${ph}" style="aspect-ratio:${pw}/${ph}">${s}</svg>`;
@@ -579,4 +581,57 @@ export function patternCard(p: PatternSlot, tall: boolean, ctx: Ctx): string {
     s += notesRow(11, h - 11, w - 11, p.foot);
   }
   return s;
+}
+
+// ------------------------------------------------------------------ filling a sheet's empty squares
+/** The blank card a sheet's empty squares get, and the biggest it may be, in squares: 1 small, 2 tall, 4 big (2 × 2). */
+export type GapKind = 'card' | 'pattern' | 'blend' | 'page';
+export type GapSize = 1 | 2 | 4;
+export interface GapFill { kind: GapKind; size: GapSize }
+export const DEFAULT_GAP_FILL: GapFill = { kind: 'card', size: 1 };
+/** Each kind of blank card, and the sizes it comes in, each with the most spots that size holds. */
+export const GAP_CARDS: Record<GapKind, { label: string; sizes: Partial<Record<GapSize, number>> }> = {
+  card: { label: 'Blank palette cards', sizes: { 1: 8, 2: 16, 4: 24 } },
+  pattern: { label: 'Blank pattern cards', sizes: { 1: PATTERN_SPOTS(false), 2: PATTERN_SPOTS(true) } },
+  blend: { label: 'Blank blend cards', sizes: { 2: BLEND_MAX } },
+  page: { label: 'Blank page palettes', sizes: { 4: PAGE_SPOTS[1] } },
+};
+export const GAP_SIZE_TXT: Record<GapSize, string> = { 1: 'Small', 2: 'Tall', 4: 'Big' };
+/** The sizes a kind comes in, smallest first. */
+export const gapSizesOf = (kind: GapKind) => ([1, 2, 4] as GapSize[]).filter((k) => GAP_CARDS[kind].sizes[k]);
+/** A kind's size closest to the one asked for: the biggest it has up to that, or else its smallest. */
+export function gapSizeFor(kind: GapKind, want: number): GapSize {
+  const has = gapSizesOf(kind);
+  return [...has].reverse().find((k) => k <= want) ?? has[0];
+}
+const GAP_SPAN: Record<GapSize, [number, number]> = { 1: [1, 1], 2: [1, 2], 4: [2, 2] };
+function gapBody(kind: GapKind, size: GapSize, ctx: Ctx): string {
+  const n = GAP_CARDS[kind].sizes[size] ?? 8;
+  if (kind === 'pattern') return patternCard({ name: '', spec: null, colors: Array<null>(n).fill(null), blank: true }, size === 2, ctx);
+  if (kind === 'blend') return blendCard(null, n, ctx);
+  if (kind === 'page') return blankPage(n, ctx);
+  return paletteCard(n, null, ctx);
+}
+/** Blank cards (black & white) for a sheet's empty squares (free[r][c]). The chosen kind at the biggest size
+ *  allowed goes everywhere it fits, then the same kind a size smaller in what's left, down to one square; each
+ *  with all the spots its size holds. A square that kind has no card small enough for gets a small blank palette card. */
+export function gapCards(free: boolean[][], fill: GapFill, ctx: Ctx): Placed[] {
+  const bw: Ctx = { ...ctx, mode: 'bw' }, g = free.map((row) => [...row]), out: Placed[] = [], drawn = new Map<string, string>();
+  const put = (kind: GapKind, size: GapSize, c: number, r: number) => {
+    const span = GAP_SPAN[size], k = kind + size;
+    if (!drawn.has(k)) drawn.set(k, gapBody(kind, size, bw));
+    for (let i = 0; i < span[0]; i++) for (let j = 0; j < span[1]; j++) g[r + j][c + i] = false;
+    out.push({ body: drawn.get(k)!, span, c, r });
+  };
+  for (const size of gapSizesOf(fill.kind).filter((k) => k <= fill.size).reverse()) {
+    const [w, h] = GAP_SPAN[size];
+    // the top and bottom halves of the sheet first (so a column of 4 free squares takes two tall cards), then anywhere else they fit
+    for (const r of h === 2 ? [0, 2, 1] : [0, 1, 2, 3]) for (const c of w === 2 ? [0, 2, 1] : [0, 1, 2, 3]) {
+      let ok = r + h <= 4 && c + w <= 4;
+      for (let i = 0; ok && i < w; i++) for (let j = 0; ok && j < h; j++) ok = g[r + j][c + i];
+      if (ok) put(fill.kind, size, c, r);
+    }
+  }
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (g[r][c]) put('card', 1, c, r);
+  return out;
 }

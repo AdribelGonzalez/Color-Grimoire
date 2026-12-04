@@ -89,6 +89,7 @@ export function TemplatesView({ data = REAL }: { data?: TemplateData }) {
 
   const api = usePrintSheet({
     sheet: doc.sheet, setSheet, src, ctx, paper: doc.paper, fillGaps: doc.fillGaps, setFillGaps: (v) => update({ fillGaps: v }),
+    gapFill: doc.gapFill, setGapFill: (v) => update({ gapFill: v }),
     body, samplePal: samplePal?.key ?? null, builderRef,
   });
 

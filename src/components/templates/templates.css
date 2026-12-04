@@ -148,6 +148,11 @@
 .tp-bitem.sel { box-shadow: inset 0 0 0 3px var(--lav-deep); background: var(--lav-soft); }
 .tp-bitem:focus-visible { outline: 3px solid var(--lav); outline-offset: 1px; }
 .tp-bstats { margin: 4px 0 0; }
+/* "Fill empty squares with": the blank card and its size */
+.tp-gapfill { display: grid; gap: 4px; }
+.tp-gaprow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tp-gaprow .select { width: auto; flex: 1 1 auto; padding: 4px 8px; font-size: .88rem; border-radius: 12px; }
+.tp-gaprow .select:disabled { opacity: .5; }
 /* a template section's title with its own "fill with" picker */
 .tp-sechead { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
 .tp-fillwith { display: flex; gap: 6px; align-items: center; font-size: .9rem; font-weight: 600; }

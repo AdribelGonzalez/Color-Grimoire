@@ -5,8 +5,8 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
-  BLEND_MAX, BLEND_MIN, CARD_SIZES, MODES, PAGE_MODES, MODE_TXT, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SIZES, blendGroups, esc, inchOf, sheetSVG, sizeFor, thumbSVG,
-  type Ctx, type Mode, type PaperKey,
+  BLEND_MAX, BLEND_MIN, CARD_SIZES, GAP_CARDS, GAP_SIZE_TXT, MODES, PAGE_MODES, MODE_TXT, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SIZES, blendGroups, esc, gapSizeFor, gapSizesOf, inchOf, sheetSVG, sizeFor, thumbSVG,
+  type Ctx, type GapFill, type GapKind, type GapSize, type Mode, type PaperKey,
 } from '@/lib/templates/draw';
 import type { Sources, TPalette, TPlan } from '@/lib/templates/sources';
 import { bySetFirst, missingOf, useColoringWith } from '@/lib/library/markers';
@@ -33,6 +33,9 @@ export interface SheetEnv {
   paper: PaperKey;
   fillGaps: boolean;
   setFillGaps: (v: boolean) => void;
+  /** which blank card fills the empty squares, and how big it may be */
+  gapFill: GapFill;
+  setGapFill: (v: GapFill) => void;
   /** the card's drawing (cached) */
   body: (it: Item) => string;
   /** what the picker opens on by default */
@@ -289,16 +292,41 @@ export function usePrintSheet(env: SheetEnv) {
 }
 export type SheetApi = ReturnType<typeof usePrintSheet>;
 
+/** "Fill empty squares", and with what: a kind of blank card and the biggest size to use. The biggest size goes
+ *  everywhere it fits, smaller ones of the same card fill what's left; each with all the spots its size holds. */
+function GapFillPick({ env }: { env: SheetEnv }) {
+  const { kind, size } = env.gapFill, sizes = gapSizesOf(kind), off = !env.fillGaps;
+  const spots = (k: GapKind, s: GapSize) => GAP_CARDS[k].sizes[s];
+  const note = sizes[0] > 1 ? 'Squares too small for it get a small blank palette card.' : size === 4 ? 'Squares left over get tall, then small ones.' : size === 2 ? 'Squares left over get small ones.' : null;
+  return (
+    <div className="tp-gapfill">
+      <label className="flex items-center gap-2 text-[.9rem]"><input type="checkbox" checked={env.fillGaps} onChange={(e) => env.setFillGaps(e.target.checked)} /> Fill empty squares with</label>
+      <div className="tp-gaprow">
+        <select className="select" aria-label="Which blank card fills the empty squares" disabled={off} value={kind}
+          onChange={(e) => { const k = e.target.value as GapKind; env.setGapFill({ kind: k, size: gapSizeFor(k, size) }); }}>
+          {(Object.keys(GAP_CARDS) as GapKind[]).map((k) => <option key={k} value={k}>{GAP_CARDS[k].label}</option>)}
+        </select>
+        {sizes.length > 1 ? (
+          <select className="select" aria-label="How big" disabled={off} value={size} onChange={(e) => env.setGapFill({ kind, size: gapSizeFor(kind, +e.target.value) })}>
+            {sizes.map((s) => <option key={s} value={s}>{GAP_SIZE_TXT[s]} · {spots(kind, s)} spots</option>)}
+          </select>
+        ) : <span className="sub text-xs">{GAP_SIZE_TXT[size]} · {spots(kind, size)} spots</span>}
+      </div>
+      {!off && note && <p className="sub m-0 text-xs">{note}</p>}
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ drawing helpers
-function sheetHTML(api: SheetApi, st: SheetState, s: number, fillGaps: boolean, showFree: boolean, cls?: string) {
+function sheetHTML(api: SheetApi, st: SheetState, s: number, fill: GapFill | null, showFree: boolean, cls?: string) {
   const { env } = api;
-  return sheetSVG(onSheet(st, s).map((it) => ({ body: env.body(it), span: spanOf(it), c: it.pos!.c, r: it.pos!.r })), env.paper, env.ctx, fillGaps, showFree, cls);
+  return sheetSVG(onSheet(st, s).map((it) => ({ body: env.body(it), span: spanOf(it), c: it.pos!.c, r: it.pos!.r })), env.paper, env.ctx, fill, showFree, cls);
 }
 /** The whole print sheet as arranged (empty sheets left out), or just a few cards packed onto fresh sheets. */
 function renderSheets(api: SheetApi, items: Item[] | null, fill: boolean) {
   const st = items ? pack(items) : api.env.sheet;
   const used = [...Array(st.sheets).keys()].filter((s) => onSheet(st, s).length);
-  return (used.length ? used : [0]).map((s) => sheetHTML(api, st, s, fill, false));
+  return (used.length ? used : [0]).map((s) => sheetHTML(api, st, s, fill ? api.env.gapFill : null, false));
 }
 /** How many spots a card's − / ＋ can go between: blend cards 2 to 12, a blank pattern card as many as fit. */
 const nRange = (it: Pick<Item, 'kind' | 'tall'>): [number, number] =>
@@ -415,7 +443,7 @@ export function PrintSheet({ api, paperToggle, savedNote }: { api: SheetApi; pap
             </>
           ) : <p className="sub">{over ? 'Drop here' : 'Empty'}</p>}
           <p className="sub tp-bstats">{plural(pl.length, 'card')} on {plural(st.sheets, 'sheet')} of {paperLabel} · {plural(allFree(st), 'free square')}</p>
-          <label className="flex items-center gap-2 text-[.9rem]"><input type="checkbox" checked={env.fillGaps} onChange={(e) => env.setFillGaps(e.target.checked)} /> Fill empty squares</label>
+          <GapFillPick env={env} />
           <div className="tp-shelfbtns">
             {pl.length > 1 && <button className="btn small" onClick={api.act.tidy}>✨ Tidy up the sheets</button>}
             <button className="btn small" onClick={() => api.addSheet()}>📄 Add a sheet</button>
@@ -431,7 +459,7 @@ export function PrintSheet({ api, paperToggle, savedNote }: { api: SheetApi; pap
               <div key={s} className="tp-sheetblock">
                 <div className="tp-sheethead">Sheet {s + 1}<span>{used} of 16 squares used</span>{st.sheets > 1 && <button className="tp-x eye" onClick={() => api.removeSheet(s)}>Remove sheet</button>}</div>
                 <div className="tp-sheetbox">
-                  <div dangerouslySetInnerHTML={{ __html: sheetHTML(api, st, s, false, false) }} />
+                  <div dangerouslySetInnerHTML={{ __html: sheetHTML(api, st, s, null, false) }} />
                   {g.flatMap((row, r) => row.map((v, c) => v == null && (
                     <button key={`f${r}-${c}`} className={`tp-free${moving && nearSpot(st, moving, { s, c, r }) ? ' ok' : ''}`} style={box(c, r, 1, 1)}
                       aria-label={`Free square on Sheet ${s + 1}`} onClick={() => api.onFree(s, c, r)} onDragOver={allow} onDrop={(e) => { const id = dropped(e); if (id != null) api.onFree(s, c, r, id); }}>＋</button>
@@ -518,8 +546,8 @@ function PrintOut({ svgs, paper }: { svgs: string[]; paper: PaperKey }) {
 }
 /** Printing straight from the page (without the preview) prints the whole sheet as arranged. */
 export function SheetPrintOut({ api }: { api: SheetApi }) {
-  const { sheet, body, paper, fillGaps } = api.env;
-  const svgs = useMemo(() => (placed(sheet).length ? renderSheets(api, null, fillGaps) : []), [sheet, body, paper, fillGaps]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { sheet, body, paper, fillGaps, gapFill } = api.env;
+  const svgs = useMemo(() => (placed(sheet).length ? renderSheets(api, null, fillGaps) : []), [sheet, body, paper, fillGaps, gapFill]); // eslint-disable-line react-hooks/exhaustive-deps
   return api.preview ? null : <PrintOut svgs={svgs} paper={paper} />;
 }
 
@@ -530,7 +558,7 @@ export function SheetPreview({ api }: { api: SheetApi }) {
   const [actual, setActual] = useState(false);
   const [fill, setFill] = useState(p?.fill ?? true);
   useEffect(() => { setI(0); setFill(p?.fill ?? true); }, [p]);
-  const svgs = useMemo(() => (p ? renderSheets(api, p.items, fill) : []), [p, fill, api.env.body, api.env.sheet, api.env.paper]); // eslint-disable-line react-hooks/exhaustive-deps
+  const svgs = useMemo(() => (p ? renderSheets(api, p.items, fill) : []), [p, fill, api.env.body, api.env.sheet, api.env.paper, api.env.gapFill]); // eslint-disable-line react-hooks/exhaustive-deps
   const n = svgs.length, k = Math.min(i, Math.max(0, n - 1));
   // iPhone/iPad home-screen app: window.print() does nothing there, so the sheets go out as a PDF via the share sheet
   const [ios] = useState(printBlocked);

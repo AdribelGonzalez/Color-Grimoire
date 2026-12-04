@@ -4,8 +4,8 @@
 import { ownerNames } from '@/lib/sharing';
 import { currentUserId, supabase } from '@/lib/supabase';
 import {
-  BLEND_MAX, BLEND_MIN, CARD_SIZES, DEFAULT_SET, FONTS, MODES, PAGE_MODES, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SH, blankPage, blendCard, blendGroups, blendN, blendSpots, pagePalette, paletteCard, patternCard,
-  type BlendGroup, type Ctx, type FontKey, type Match, type Mode, type PaperKey, type PatSpec, type TColor,
+  BLEND_MAX, BLEND_MIN, CARD_SIZES, DEFAULT_GAP_FILL, DEFAULT_SET, FONTS, GAP_CARDS, MODES, PAGE_MODES, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SH, blankPage, blendCard, blendGroups, blendN, blendSpots, gapSizeFor, pagePalette, paletteCard, patternCard,
+  type BlendGroup, type Ctx, type GapFill, type GapKind, type FontKey, type Match, type Mode, type PaperKey, type PatSpec, type TColor,
 } from './draw';
 import { de00, hexToLab, level } from '@/lib/color';
 import { inkOn } from '@/lib/paper';
@@ -312,13 +312,15 @@ export interface Saved {
   style: Style;
   paper: PaperKey;
   fillGaps: boolean;
+  /** which blank card fills the empty squares, and how big it may be */
+  gapFill: GapFill;
   /** what the template examples are shown with */
   sample: { pal: string | null; plan: string | null };
   sheet: SheetState;
   /** cards of kinds this version can't draw (saved by a newer one): kept as they are and saved back */
   later?: unknown[];
 }
-export const DEFAULT_SAVED: Saved = { v: 1, savedAt: 0, style: DEFAULT_STYLE, paper: 'letter', fillGaps: true, sample: { pal: null, plan: null }, sheet: EMPTY_SHEET };
+export const DEFAULT_SAVED: Saved = { v: 1, savedAt: 0, style: DEFAULT_STYLE, paper: 'letter', fillGaps: true, gapFill: DEFAULT_GAP_FILL, sample: { pal: null, plan: null }, sheet: EMPTY_SHEET };
 
 const KINDS: Kind[] = ['card', 'blend', 'page', 'blankCard', 'blankBlend', 'myBlend', 'pattern', 'blankPattern', 'blankPage'];
 const isMode = (m: unknown): m is Mode => typeof m === 'string' && m in PAGE_MODES;
@@ -375,10 +377,19 @@ function clean(raw: unknown): Saved | null {
     v: 1, savedAt: +(r.savedAt ?? 0) || 0, style,
     paper: r.paper && r.paper in PAPERS ? r.paper : 'letter',
     fillGaps: r.fillGaps !== false,
+    gapFill: cleanGapFill(r.gapFill),
     sample: { pal: r.sample?.pal ?? null, plan: r.sample?.plan ?? null },
     sheet: { sheets, items, next },
     ...(later.length ? { later } : {}),
   };
+}
+
+/** A saved gap fill, checked: a kind this version knows, in a size it comes in. */
+function cleanGapFill(v: unknown): GapFill {
+  const f = v as Partial<GapFill> | null;
+  if (!f || typeof f !== 'object' || typeof f.kind !== 'string' || !(f.kind in GAP_CARDS)) return DEFAULT_GAP_FILL;
+  const kind = f.kind as GapKind;
+  return { kind, size: gapSizeFor(kind, Number(f.size) || 1) };
 }
 
 const LS = 'cg-print-sheet';
