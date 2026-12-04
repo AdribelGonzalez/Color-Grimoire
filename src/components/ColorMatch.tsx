@@ -10,46 +10,44 @@ import { Flower } from './Flower';
 
 const toLin = (c: number) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
 const toSrgb = (c: number) => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
-
-/** Per-channel gains that turn the paper (the brightest tenth of the photo) into pure white. */
-function paperGains(d: Uint8ClampedArray): [number, number, number] {
-  const step = Math.max(1, Math.floor(d.length / 4 / 40000));
-  const px: number[][] = [];
-  for (let i = 0; i < d.length; i += 4 * step) px.push([toLin(d[i]), toLin(d[i + 1]), toLin(d[i + 2])]);
-  px.sort((a, b) => b[0] + b[1] + b[2] - (a[0] + a[1] + a[2]));
-  const top = px.slice(Math.floor(px.length * 0.02), Math.max(2, Math.floor(px.length * 0.12)));
-  const w = [0, 1, 2].map((k) => top.reduce((s, p) => s + p[k], 0) / (top.length || 1));
-  return w.map((v) => Math.min(4, Math.max(0.6, 1 / Math.max(v, 0.01)))) as [number, number, number];
-}
 const balance = (rgb: number[], g: number[]) => rgbToHex(rgb.map((c, k) => toSrgb(Math.min(1, toLin(c) * g[k]))));
 
-/** A white-balanced copy of the middle of the photo (where the swatch usually is), for finding it. */
-function balancedCenter(img: ImageData, g: number[]): Uint8ClampedArray {
-  const lut = g.map((gk) => Array.from({ length: 256 }, (_, c) => Math.round(toSrgb(Math.min(1, toLin(c) * gk)))));
-  const x0 = Math.floor(img.width * 0.2), x1 = Math.ceil(img.width * 0.8);
-  const y0 = Math.floor(img.height * 0.2), y1 = Math.ceil(img.height * 0.8);
-  const step = Math.max(1, Math.floor(Math.sqrt(((x1 - x0) * (y1 - y0)) / 20000)));
-  const out: number[] = [];
-  for (let y = y0; y < y1; y += step)
-    for (let x = x0; x < x1; x += step) {
-      const i = (y * img.width + x) * 4;
-      out.push(lut[0][img.data[i]], lut[1][img.data[i + 1]], lut[2][img.data[i + 2]], 255);
-    }
-  return new Uint8ClampedArray(out);
-}
+const labDist = (p: number[], q: number[]) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 
-/** The swatch: the most colorful sizable area that isn't paper, shadow or a marker body. */
-function findSwatch(data: Uint8ClampedArray): string | null {
-  let best: string | null = null, score = 0;
-  for (const c of clusterColors(data, 6, 12)) {
-    const [L, a, b] = rgbToLab(hexToRgb(c.hex));
-    const chroma = Math.hypot(a, b);
-    if (L > 90 && chroma < 8) continue; // paper
-    if (c.share < 0.03) continue;
-    const sc = c.share * (chroma + 4) * (L < 20 && chroma < 10 ? 0.2 : 1);
-    if (sc > score) { score = sc; best = c.hex; }
-  }
-  return best;
+/**
+ * Reads the photo: the paper is the biggest area (its color sets the white balance), and the swatch is the
+ * biggest area that clearly isn't paper. Returns the white-balance gains and where to put the pin.
+ */
+function analyze(img: ImageData): { gains: [number, number, number]; pin: { x: number; y: number } | null } {
+  const step = Math.max(1, Math.floor(Math.sqrt((img.width * img.height) / 30000)));
+  const px: { x: number; y: number; rgb: RGB; lab: number[] }[] = [];
+  for (let y = 0; y < img.height; y += step)
+    for (let x = 0; x < img.width; x += step) {
+      const i = (y * img.width + x) * 4;
+      const rgb: RGB = [img.data[i], img.data[i + 1], img.data[i + 2]];
+      px.push({ x, y, rgb, lab: rgbToLab(rgb) });
+    }
+  const flat = (list: typeof px) => {
+    const d = new Uint8ClampedArray(list.length * 4);
+    list.forEach((p, j) => { d.set(p.rgb, j * 4); d[j * 4 + 3] = 255; });
+    return d;
+  };
+  // paper: the biggest bright cluster
+  const groups = clusterColors(flat(px), 4, 10);
+  const paperHex = groups.find((g) => rgbToLab(hexToRgb(g.hex))[0] > 45)?.hex ?? groups[0]?.hex ?? '#ffffff';
+  const paper = hexToRgb(paperHex);
+  const gains = paper.map((c) => Math.min(4, Math.max(0.6, 1 / Math.max(toLin(c), 0.01)))) as [number, number, number];
+  // swatch: what's clearly not paper, skipping very dark bits (marker bodies, shadows)
+  const pl = rgbToLab(paper);
+  const ink = px.filter((p) => labDist(p.lab, pl) > 14 && !(p.lab[0] < 22 && Math.hypot(p.lab[1], p.lab[2]) < 12));
+  if (ink.length < px.length * 0.004) return { gains, pin: null };
+  const top = clusterColors(flat(ink), 3, 10)[0];
+  if (!top) return { gains, pin: null };
+  const tl = rgbToLab(hexToRgb(top.hex));
+  const mine = ink.filter((p) => labDist(p.lab, tl) < 14);
+  if (!mine.length) return { gains, pin: null };
+  const med = (a: number[]) => a.sort((p, q) => p - q)[a.length >> 1];
+  return { gains, pin: { x: (med(mine.map((p) => p.x)) / (img.width - 1)) * 100, y: (med(mine.map((p) => p.y)) / (img.height - 1)) * 100 } };
 }
 
 /** Median color in a small square around a point, so paper texture and specks don't skew it. */
@@ -68,6 +66,7 @@ function regionColor(img: ImageData, xPct: number, yPct: number): RGB {
 export function ColorMatch({ draft, current, onChange }: { draft: string | null; current: string | null; onChange: (hex: string) => void }) {
   const [suggest, setSuggest] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
+  const [pin, setPin] = useState<{ x: number; y: number; hex: string } | null>(null);
   const imgRef = useRef<ImageData | null>(null);
   const gainsRef = useRef<[number, number, number]>([1, 1, 1]);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -75,30 +74,29 @@ export function ColorMatch({ draft, current, onChange }: { draft: string | null;
 
   function clearPhoto() {
     setPhoto(null);
+    setPin(null);
     imgRef.current = null;
+  }
+  function pick(x: number, y: number) {
+    if (!imgRef.current) return;
+    const hex = balance(regionColor(imgRef.current, x, y), gainsRef.current);
+    setPin({ x, y, hex });
+    setSuggest(hex);
+    onChange(hex);
   }
   function onReady(img: ImageData) {
     imgRef.current = img;
-    const g = paperGains(img.data);
-    gainsRef.current = g;
-    const hex = findSwatch(balancedCenter(img, g));
-    if (!hex) return;
-    setSuggest(hex);
-    onChange(hex);
-  }
-  function onTap(_hex: string, x: number, y: number) {
-    if (!imgRef.current) return;
-    const hex = balance(regionColor(imgRef.current, x, y), gainsRef.current);
-    setSuggest(hex);
-    onChange(hex);
+    const a = analyze(img);
+    gainsRef.current = a.gains;
+    if (a.pin) pick(a.pin.x, a.pin.y);
   }
 
   return (
     <div className="grid gap-3">
-      <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setPhoto(URL.createObjectURL(f)); e.target.value = ''; }} />
+      <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { setPin(null); setPhoto(URL.createObjectURL(f)); } e.target.value = ''; }} />
       {photo ? (
         <div className="grid gap-2">
-          <ImageSampler src={photo} onReady={onReady} onSample={onTap} maxHeight="55dvh" />
+          <ImageSampler src={photo} onReady={onReady} onSample={(_h, x, y) => pick(x, y)} marks={pin ? [{ x: pin.x, y: pin.y, hex: pin.hex, label: '' }] : []} maxHeight="55dvh" />
           <div className="flex justify-center gap-2">
             <button type="button" className="btn small" onClick={() => fileRef.current?.click()}><Camera size={16} /> Again</button>
             <button type="button" className="btn small ghost" aria-label="Remove photo" onClick={clearPhoto}><X size={16} /></button>
