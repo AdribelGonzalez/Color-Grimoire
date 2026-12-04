@@ -15,7 +15,7 @@ import { TagInput } from '@/components/TagInput';
 import { ViewToggle, useView } from '@/components/ViewToggle';
 import { tagKey } from '@/lib/tagMatch';
 import { savePalette } from '@/lib/palettes';
-import { SH, patternArt, patternCard, patternSwatch, shapePaths, type Ctx, type Mode } from '@/lib/templates/draw';
+import { SH, isBW, patternArt, patternCard, patternSwatch, shapePaths, type Ctx, type Mode } from '@/lib/templates/draw';
 import {
   FROM, FROM_TXT, LAYOUTS, PTAGS, SIMPLE, clampCrop, copyPattern, loadFriendPatterns, cropCanvas, deletePattern, dims, forgetPicture, loadPatterns, matchAll, photoColors, photoUrl,
   restorePattern, savePattern, setPatternColors, squareBlob, wholeCrop, type Crop, type Found, type PFrom, type PSpec, type Pattern, type Pick,
@@ -81,7 +81,7 @@ export function PatternsView() {
       // the picture stays a little while, in case of Undo
       let undone = false;
       const t = setTimeout(() => { if (!undone) forgetPicture(p.image_path); }, 12000);
-      toast(<>Deleted <b>{p.name}</b> from your pattern library. Its cards come off the print sheet next time you open it.</>, {
+      toast(<>Deleted <b>{p.name}</b></>, {
         label: 'Undo', fn: () => { undone = true; clearTimeout(t); restorePattern(p).then(() => setList((l) => [p, ...(l ?? [])])).catch((e) => toast(String(e.message ?? e), undefined, true)); },
       });
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not delete it', undefined, true); }
@@ -127,7 +127,7 @@ export function PatternsView() {
           {markers.error && <ErrorNote error={markers.error} />}
           {(friends.length > 0 || whose === 'shared') && <MineOrShared value={whose} onChange={setWhose} count={friends.length} />}
           {whose === 'shared' ? (
-            !friends.length ? <p className="sub">Nothing shared with you yet. Your friend&apos;s patterns show up here.</p> : (
+            !friends.length ? <p className="sub">Nothing shared yet</p> : (
               <div className="lb-grid one">
                 {friends.map((p) => <PatternTile key={p.id} p={p} set={set} photo={photoUrl(p.image_path, bump)} friend={p.owner_name} onCopy={() => copy(p)} />)}
               </div>
@@ -160,7 +160,6 @@ export function PatternsView() {
               {!list.length ? (
                 <div className="lb-empty">
                   <b>No patterns yet</b>
-                  <span>Tap <b>📷 Add a picture</b> for a pattern you drew or saved, or <b>✏️ Make a pattern</b> to make a simple repeat with your markers.</span>
                 </div>
               ) : !shown.length ? <p className="sub">Nothing matches.</p> : (
                 <div className={`lb-grid ${view === 'grid' ? 'two' : 'one'}`}>
@@ -517,7 +516,7 @@ function PatternMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete }:
   const auto = `${spec.cols[0]?.name || spec.cols[0]?.code || 'Plain'} ${motifName(spec.motif).toLowerCase()}`;
   const finalName = name.trim() || auto;
   const colors = [...spec.cols, ...(spec.bg ? [spec.bg] : []), ...extra].filter((c, i, a) => a.findIndex((x) => colId(x) === colId(c)) === i);
-  const bw = mode === 'bw', c0 = spec.cols[0]?.hex ?? '#fff', pool = poolOf(m, src);
+  const bw = isBW(mode), c0 = spec.cols[0]?.hex ?? '#fff', pool = poolOf(m, src);
   const mini = (k: string) => SIMPLE.some(([x]) => x === k)
     ? `<svg viewBox="0 0 34 34" width="32" height="32"><rect width="34" height="34" fill="${spec.bg?.hex ?? '#fff'}"/>${patternArt({ ...spec, motif: k, size: k === 'dots' ? 8 : k === 'scales' ? 11 : 5, gap: k === 'dots' ? 4 : 3, layout: 'brick', turn: 0 }, 34, 34, false)}</svg>`
     : `<svg viewBox="-1 -1 26 26" width="28" height="28">${shapePaths(k, c0)}</svg>`;

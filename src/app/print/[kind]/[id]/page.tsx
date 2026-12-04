@@ -71,7 +71,6 @@ export default function PrintPage() {
             <label className="flex items-center gap-2"><input type="checkbox" checked={legend} onChange={(e) => setLegend(e.target.checked)} /> Add a legend page</label>
           </div>
         )}
-        <p className="sub text-sm">Tip: in the print dialog, turn off headers/footers and set scale to “Fit”. On iPad, Print opens the share sheet’s printer options.</p>
         {error && <ErrorNote error={error} />}
       </div>
 

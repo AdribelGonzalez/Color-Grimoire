@@ -55,7 +55,7 @@ export function BlendsView() {
       await deleteBlend(b.id);
       setList((l) => (l ?? []).filter((x) => x.id !== b.id));
       setMaker(null);
-      toast(<>Deleted <b>{b.name}</b> from your blend library. Its cards come off the print sheet next time you open it.</>, {
+      toast(<>Deleted <b>{b.name}</b></>, {
         label: 'Undo', fn: () => { restoreBlend(b).then(() => setList((l) => [b, ...(l ?? [])])).catch((e) => toast(String(e.message ?? e), undefined, true)); },
       });
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not delete it', undefined, true); }
@@ -78,7 +78,7 @@ export function BlendsView() {
           {m && <SetBar sets={m.sets} cw={cw} setCw={setCw} />}
           {(friends.length > 0 || whose === 'shared') && <MineOrShared value={whose} onChange={setWhose} count={friends.length} />}
           {whose === 'shared' ? (
-            !m ? <Loading what="shared blends" /> : !friends.length ? <p className="sub">Nothing shared with you yet. Your friend&apos;s blends show up here.</p> : (
+            !m ? <Loading what="shared blends" /> : !friends.length ? <p className="sub">Nothing shared yet</p> : (
               <div className="lb-grid">
                 {friends.map((b) => <BlendTile key={b.id} b={b} m={m} set={set} friend={b.owner_name} onCopy={() => copy(b)} />)}
               </div>
@@ -94,11 +94,9 @@ export function BlendsView() {
               {!list.length ? (
                 <div className="lb-empty">
                   <b>No blends yet</b>
-                  <span>Tap <b>＋ Make a blend</b> and pick 2 to 12 markers, light to dark. You can start from one of a palette&apos;s color families, and the maker suggests a marker you have when two neighbors jump too far apart.</span>
-                  <span>Pick a set in <b>I&apos;m coloring with</b> to make blends from just those markers.</span>
                 </div>
               ) : !shown.length ? (
-                <p className="sub">{f === 'made' ? 'No blends of your own yet. Tap ＋ Make a blend.' : 'None saved from a palette yet. In the blend maker, pick a palette and tap one of its families.'}</p>
+                <p className="sub">None yet</p>
               ) : (
                 <div className={`lb-grid ${view === 'grid' ? 'two' : 'one'}`}>
                   <BySet list={shown} colsOf={(b) => b.colors} set={set} hide={cw.hide} onShow={() => setCw({ hide: false })} what="blends"
@@ -219,19 +217,17 @@ function BlendMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete }: {
       title={b ? 'Edit blend' : 'Make a blend'} onClose={onClose} mainRef={mainRef}
       main={<>
         <label className="lb-field">Name<input value={name} placeholder={auto} onChange={(e) => setName(e.target.value)} /></label>
-        <h3>Your blend <span className="sub">{n} of {BLEND_MAX} spots · light on the left, dark on the right</span></h3>
+        <h3>Your blend <span className="sub">{n} / {BLEND_MAX}</span></h3>
         <div className="lb-gradbig" style={{ background: gradCss(spots) }} />
-        <div className="lb-bmspots">{n ? parts : <p className="sub" style={{ margin: 'auto' }}>Tap colors below to add them, 2 to 12. Or start from one of a palette&apos;s color families.</p>}</div>
+        <div className="lb-bmspots">{n ? parts : null}</div>
         <div className="lb-row">
           <button className="btn small" disabled={k < 2} onClick={() => { const c = spots.filter((x): x is LColor => !!x).sort((x, y) => labOf(y)[0] - labOf(x)[0]); edit([...c, ...Array(n - c.length).fill(null)]); }}>Sort light to dark</button>
           <button className="btn small" disabled={n < 2} onClick={() => edit([...spots].reverse())}>⇄ Flip</button>
           <button className="btn small" disabled={full} onClick={() => edit([...spots, null])}>＋ Empty spot</button>
           <button className="btn small" disabled={!n} onClick={() => { edit([]); setWas({}); }}>Clear</button>
         </div>
-        {sugs > 0 && <p className="lb-note">💡 The dashed ＋ buttons are markers you have{set ? ` in ${set.short}` : ''} that sit between two of your colors. Tap one to put it there and smooth out the jump.</p>}
-        {Object.keys(was).length > 0 && spots.some((c) => c && was[colId(c)]) && <p className="lb-note">🔁 The spots marked “for …” are your closest {srcName(m, src) || 'set'} markers, swapped in for colors that aren&apos;t in the set.</p>}
-        {full && <p className="lb-note">That&apos;s 12, the most a blend card holds. Take one out to add another.</p>}
-        <h3>Add colors <span className="sub">tap one to add it at the end</span></h3>
+        {full && <p className="lb-note">Max 12</p>}
+        <h3>Add colors </h3>
         <SrcChips m={m} cur={src} onPick={setSrc} />
         {fams.length > 0 && (
           <div className="tp-chips"><span className="sub">Start from a family:</span>
@@ -254,7 +250,6 @@ function BlendMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete }: {
         <b>Your blend card</b>
         <ModeChips mode={mode} setMode={setMode} />
         <CardSvg w={144} h={378} body={blendCard({ title: finalName, spots: cardSpots, pal: label, offset: 0 }, 0, { ...ctx, mode })} scale={1.32} />
-        <p className="sub">A tall spot on the print sheet (2 × 5.25 in), like every blend card.</p>
       </>}
       foot={<>
         <span>{b ? <button className="btn small lb-del" onClick={() => onDelete(b)}>🗑 Delete this blend</button> : <span className="sub">{k < 2 ? 'Add at least 2 colors.' : 'Save puts it in your blend library.'}</span>}</span>

@@ -37,13 +37,12 @@ export default function FinishedPage() {
 
   return (
     <>
-      <PageHead back={{ href: '/planner', label: 'Pages' }} eyebrow="Page planner" title="Finished pages"
-        lede="Everything you've finished coloring. Pages you mark Finished in the planner land here, and you can add pieces you colored anywhere else.">
+      <PageHead back={{ href: '/planner', label: 'Pages' }} eyebrow="Page planner" title="Finished pages">
         <button className="btn primary" onClick={() => setAdding(true)}><ImagePlus size={18} /> Add finished piece</button>
       </PageHead>
       <main className="wrap">
         {((friends.data?.length ?? 0) > 0 || theirs) && <MineOrShared value={whose} onChange={(v) => { setWhose(v); setFilter('all'); setBook(null); }} count={friends.data?.length} />}
-        {theirs && list.data && !all.length && <p className="sub">Nothing shared with you yet. Your friend&apos;s finished pages show up here.</p>}
+        {theirs && list.data && !all.length && <p className="sub">Nothing shared yet</p>}
         {all.length > 0 && (
           <div className="grid gap-2">
             <div className="flex flex-wrap gap-2">
@@ -64,7 +63,6 @@ export default function FinishedPage() {
           <section className="card empty">
             <Trophy size={40} />
             <h2>Nothing finished yet</h2>
-            <p>When you mark a planned page <b>Finished</b>, you&apos;ll be asked for a photo and it lands here. You can also add pieces you colored outside the app.</p>
             <button className="btn primary" onClick={() => setAdding(true)}><ImagePlus size={18} /> Add finished piece</button>
           </section>
         )}

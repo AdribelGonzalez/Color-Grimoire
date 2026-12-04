@@ -197,7 +197,7 @@ export function SessionView({ id }: { id: string }) {
       </PageHead>
 
       <main className="wrap ss-wrap">
-        {local && <p className="note">This session is saved on this device for now. Once database update {SESSIONS_UPDATE} is run in Supabase, it moves into your account and shows on all your devices.</p>}
+        {local && <p className="note">Saved on this device only (run update {SESSIONS_UPDATE})</p>}
 
         {/* stays at the top of the screen: the look-up bar, and the chips that jump to each section */}
         <div className="ss-top">
@@ -255,7 +255,6 @@ export function SessionView({ id }: { id: string }) {
                       <span className="tp-check" aria-hidden>{paper?.id === p.id ? '✓' : ''}</span>
                     </button>
                   ))}
-                  <p className="sub text-xs">A preview of how the ink sits on that paper. Add your own papers, with their color, in <Link href="/paper">the Paper lab</Link>.</p>
                 </div>
               </Drop>
             </div>
@@ -291,7 +290,7 @@ export function SessionView({ id }: { id: string }) {
 
         {!s.items.length && !editing && (
           <section className="card empty">
-            <p>This session is empty. Add the page you&apos;re coloring, photos, and cards.</p>
+            <p>Empty session</p>
             <button className="btn primary" onClick={() => setEditing(true)}><Plus size={18} /> Add things</button>
           </section>
         )}
@@ -407,7 +406,6 @@ function SetsMenu({ sets, picked, onChange }: { sets: MSet[]; picked: string[]; 
   const toggle = (id: string) => onChange(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
   return (
     <div className="ss-menulist">
-      <p className="sub text-xs">Pick one or more. Cards switch each color they don&apos;t have to your closest one in them, and the look-up bar only suggests from them.</p>
       {groups.map(([m, list]) => (
         <div key={m} className="ss-menugroup">
           <h4>{mediumLabel(m)}</h4>
@@ -488,7 +486,7 @@ function optionsFor(kind: SKind, src: Sources, insp: Inspiration[]): Opt[] {
 }
 const NONE: Record<SKind, [string, string]> = {
   page: ['No planned pages yet.', '/planner'],
-  insp: ['No inspiration photos yet. Add them on the Planner’s Inspiration tab.', '/planner'],
+  insp: ['No inspiration photos yet.', '/planner'],
   palette: ['No palettes yet.', '/palettes'],
   blend: ['No blends yet.', '/blends'],
   pattern: ['No patterns yet.', '/patterns'],

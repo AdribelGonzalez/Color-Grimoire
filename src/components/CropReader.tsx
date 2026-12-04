@@ -70,7 +70,7 @@ export function CropReader({ src, idx, mode, onAdd }: { src: string; idx: CodeIn
 
   return (
     <div className="grid gap-2">
-      <p className="sub text-sm">Drag a box around the codes. If the writing is tilted, turn the picture until it’s level.</p>
+      <p className="sub text-sm">Box the codes</p>
       <div className="flex flex-wrap items-center gap-1.5">
         <button type="button" className="btn small" onClick={() => setAngle((a) => a - 5)}><RotateCcw size={15} /> 5°</button>
         <button type="button" className="btn small" onClick={() => setAngle((a) => a + 5)}><RotateCw size={15} /> 5°</button>

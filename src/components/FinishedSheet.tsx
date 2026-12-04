@@ -81,7 +81,6 @@ export function FinishedSheet({ preset, piece, prompt, onClose, onSaved }: {
   return (
     <Sheet title={piece ? 'Finished piece' : prompt ? 'You finished it!' : 'Add a finished piece'} onClose={onClose}>
       <div className="grid gap-3">
-        {prompt && !file && <p className="sub">Snap or upload a photo of the finished page and it goes to <b>Finished pages</b>, linked to this page{bookId ? ' and its book' : ''}. You can skip this and add one later.</p>}
         {!piece && (
           preview ? (
             <div className="grid justify-items-start gap-2">

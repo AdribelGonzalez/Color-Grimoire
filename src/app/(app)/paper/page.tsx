@@ -43,7 +43,7 @@ export default function PaperLab() {
   const [tab, setTab] = useState<Tab>('papers');
   return (
     <>
-      <PageHead eyebrow="Paper lab" title="Paper lab" lede="Your papers and test notes, a paper simulator, and real photo comparisons." />
+      <PageHead eyebrow="Paper lab" title="Paper lab" />
       <main className="wrap">
         <div className="flex flex-wrap gap-2">
           <button className="mode" aria-pressed={tab === 'papers'} onClick={() => setTab('papers')}>My papers</button>
@@ -144,7 +144,6 @@ function PaperSheet({ paper, mine, onClose, onSaved }: { paper: Paper | null; mi
   return (
     <Sheet title={paper ? 'Edit paper' : 'Add paper'} onClose={onClose}>
       <div className="grid gap-3">
-        <p className="sub text-xs">The top part is shared with everyone. Your notes are private.</p>
         <div className="grid grid-cols-2 gap-2">
           <label className="label"><span>Brand</span><input className="input" value={brand} onChange={(e) => setBrand(e.target.value)} /></label>
           <label className="label"><span>Name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
@@ -199,7 +198,6 @@ function Simulator({ data }: { data: Data }) {
     <section className="card grid gap-4">
       <div className="grid gap-2">
         <h2>Try colors on paper</h2>
-        <p className="sub">Add supplies or a palette. It&apos;s a preview only: swatch on the real paper before a big piece.</p>
         <input className="input max-w-[360px]" type="search" placeholder="Search your stash" value={q} onChange={(e) => setQ(e.target.value)} />
         {results.length > 0 && (
           <div className="scroll-x">
@@ -292,7 +290,6 @@ function Tests({ data, reload }: { data: Data; reload: () => void }) {
         <h2>Photo tests</h2>
         <button className="btn small ml-auto" onClick={() => setAdding(true)}><ImagePlus size={16} /> Add test</button>
       </div>
-      <p className="sub">Swatch the same marker on different papers and compare them side by side.</p>
       {supplies.length > 0 && (
         <div className="scroll-x">
           <button className="filter" aria-pressed={!supply} onClick={() => setSupply(null)}>All</button>

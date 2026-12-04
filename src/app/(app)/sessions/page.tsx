@@ -45,14 +45,14 @@ export default function SessionsPage() {
 
   return (
     <>
-      <PageHead eyebrow="Coloring companion" title="Sessions" lede="Everything for one coloring session on one screen: the page palette, inspiration photos, and palette, blend and pattern cards. Keep it open while you color.">
+      <PageHead eyebrow="Coloring companion" title="Sessions">
         <button className="btn primary" onClick={() => setAdding(true)}><Plus size={18} /> New session</button>
       </PageHead>
       <main className="wrap">
         {(loading && !data) || starting ? <Loading what={starting ? 'your session' : 'your sessions'} /> : null}
         {error && <ErrorNote error={error} />}
         {data?.local && (
-          <p className="note">Sessions are saved on this device for now. Once database update {SESSIONS_UPDATE} is run in Supabase, they move into your account and show on all your devices.</p>
+          <p className="note">Saved on this device only (run update {SESSIONS_UPDATE})</p>
         )}
         {data && !starting && (data.list.length ? (
           <ul className="ss-list">
@@ -76,7 +76,7 @@ export default function SessionsPage() {
         ) : (
           <section className="card empty">
             <p className="text-4xl" aria-hidden>🎨</p>
-            <p>No sessions yet. Start one for the page you&apos;re about to color, and it brings in that page&apos;s palette and inspiration.</p>
+            <p>No sessions yet</p>
             <button className="btn primary" onClick={() => setAdding(true)}><Plus size={18} /> New session</button>
           </section>
         ))}
@@ -132,7 +132,7 @@ function NewSession({ pages, onClose, onMade }: { pages: Project[]; onClose: () 
         {page && (
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" checked={bring} onChange={(e) => setBring(e.target.checked)} />
-            <span>Bring in this page&apos;s inspiration photos, its palette and the blends saved from that palette</span>
+            <span>Bring in photos, palette and blends</span>
           </label>
         )}
         <button className="btn primary justify-self-start" disabled={busy}>{busy ? 'Starting…' : 'Start session'}</button>

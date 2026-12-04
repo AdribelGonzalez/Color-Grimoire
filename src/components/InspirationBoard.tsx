@@ -90,13 +90,11 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-[1.6rem]">Inspiration</h2>
-            <p className="sub text-xs">Finished versions of this page you&apos;d like to follow.</p>
           </div>
           {addButtons}
         </div>
       ) : (
         <div className="card flex flex-wrap items-center justify-between gap-3 !py-3">
-          <p className="sub text-sm">Pages you love but haven&apos;t planned yet, even from books you don&apos;t own. Inspiration you add while planning a page shows here too. Stored small, still sharp.</p>
           {addButtons}
         </div>
       )}
@@ -124,14 +122,13 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
       {list.loading && !list.data && <Loading what="inspiration" />}
       {list.error && <ErrorNote error={list.error} />}
       {list.data && all.length > 0 && !items.length && <p className="sub text-sm">Nothing matches that filter.</p>}
-      {theirs && list.data && !all.length && <p className="sub text-sm">Nothing shared with you yet. Your friend&apos;s inspiration shows up here.</p>}
+      {theirs && list.data && !all.length && <p className="sub text-sm">Nothing shared yet</p>}
       {!theirs && list.data && !all.length && (onPage ? (
-        <p className="sub text-sm">{readOnly ? 'No inspiration added.' : 'Add screenshots of finished versions of this page: they stay right here while you color.'}</p>
+        <p className="sub text-sm">No inspiration yet</p>
       ) : (
         <section className="card empty">
           <Sparkles size={40} />
           <h2>No inspiration yet</h2>
-          <p>Add screenshots of finished pages you&apos;d like to recreate. Tap one to see it big, or turn its colors into a palette.</p>
         </section>
       ))}
 

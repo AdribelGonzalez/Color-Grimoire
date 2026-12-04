@@ -164,15 +164,14 @@ export function SwatchCard({ colors, onDone }: { colors: CatalogColor[]; onDone:
     </div>
   );
 
-  if (!colors.length) return <section className="card"><p className="empty">Add the set’s codes first (Add codes), in the order they appear on your swatch card.</p></section>;
+  if (!colors.length) return <section className="card"><p className="empty">Add codes first</p></section>;
 
   return (
     <section className="card grid gap-3">
       <h2>Swatch card</h2>
       {!src ? (
         <div className="grid gap-2">
-          <p>Photograph your swatched card: daylight near a window, no flash, card flat and filling the frame, with some bare paper showing.</p>
-          <label className="btn primary justify-self-start">
+                    <label className="btn primary justify-self-start">
             <Camera size={18} /> Choose or take photo
             <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setSrc(URL.createObjectURL(f)); }} />
           </label>
@@ -192,7 +191,7 @@ export function SwatchCard({ colors, onDone }: { colors: CatalogColor[]; onDone:
 
           {step === 'calibrate' && (
             <div className="grid gap-2">
-              <p className="sub text-sm">Tap a bare spot of paper. The app corrects every color so that spot becomes the paper’s real color, which removes the yellow/blue cast from lamps and the camera.</p>
+              <p className="sub text-sm">Tap bare paper</p>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="sub text-xs font-semibold">The paper is:</span>
                 <Picker title="The paper is" className="max-w-[260px]" value={paperTrue} onChange={setPaperTrue}
@@ -214,7 +213,7 @@ export function SwatchCard({ colors, onDone }: { colors: CatalogColor[]; onDone:
               </div>
               {tool === 'grid' ? (
                 <>
-                  <p className="sub text-sm">{quad ? 'Drag the 4 purple corners onto the outer corners of the swatch grid (works on tilted photos). Tap a dot to skip that spot.' : 'Drag a box around all the swatches, edge to edge.'}</p>
+                  <p className="sub text-sm">{quad ? 'Drag the corners to the grid' : 'Box the swatches'}</p>
                   <div className="flex flex-wrap items-center gap-3">
                     {stepper('Rows', rows, setRows)}
                     {stepper('Columns', cols, setCols)}

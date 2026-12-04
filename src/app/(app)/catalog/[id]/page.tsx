@@ -63,7 +63,7 @@ export default function LinePage() {
             {colors.length === 0 ? (
               <div className="empty">
                 <Flower hex={null} size={80} />
-                <p>No colors yet. Add the codes from the box or chart, then fill colors from your swatch card.</p>
+                <p>No colors yet</p>
                 <button className="btn primary" onClick={() => setTab('add')}>Add codes</button>
               </div>
             ) : (
@@ -125,7 +125,6 @@ function CatalogColorSheet({ color, title, onClose, onSaved }: { color: CatalogC
   return (
     <Sheet title={title} onClose={onClose}>
       <div className="grid gap-3">
-        <p className="note">This is the shared chart color. To record how it looks on <i>your</i> paper, edit it from your Stash instead.</p>
         <div className="grid grid-cols-2 gap-2">
           <label className="label"><span>Code</span><input className="input" value={code} onChange={(e) => setCode(e.target.value)} /></label>
           <label className="label"><span>Old code</span><input className="input" value={alt} onChange={(e) => setAlt(e.target.value)} /></label>
@@ -184,7 +183,7 @@ function AddCodes({ lineId, existing, onDone }: { lineId: string; existing: Cata
   return (
     <section className="card grid gap-3">
       <h2>Add codes</h2>
-      <p className="sub">One color per line, in the order they appear on your swatch card. Name and hex are optional: <code>A01, Light Blush, #f6d3d0</code></p>
+      <p className="sub"><code>A01, Light Blush, #f6d3d0</code></p>
       <textarea className="textarea" style={{ minHeight: '12rem', fontFamily: 'ui-monospace, monospace' }} value={text} onChange={(e) => setText(e.target.value)} placeholder={'A01, Light Blush\nA02, Peach\nA03'} />
       {parsed.length > 0 && (
         <p className="sub">{parsed.filter((r) => !r.dup).length} new · {parsed.filter((r) => r.hex).length} with color{parsed.some((r) => r.dup) ? ` · ${parsed.filter((r) => r.dup).length} already in the set (skipped)` : ''}</p>

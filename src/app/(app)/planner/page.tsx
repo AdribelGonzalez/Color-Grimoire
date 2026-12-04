@@ -36,7 +36,7 @@ export default function PlannerPage() {
   const list = sharedTab ? data?.shared ?? [] : (data?.mine ?? []).filter((p) => !status || p.status === status);
   return (
     <>
-      <PageHead eyebrow="Page planner" title="Works in progress" lede="Plan a page from your books or a photo, drop color pins where each marker goes, and share it with your friend.">
+      <PageHead eyebrow="Page planner" title="Works in progress">
         <button className="btn primary" onClick={() => setCreating(true)}><Plus size={18} /> New page</button>
         <Link className="btn" href="/finished"><Trophy size={18} /> Finished pages</Link>
       </PageHead>
@@ -61,11 +61,10 @@ export default function PlannerPage() {
         {!otherTab && data && list.length === 0 && (
           <section className="card empty">
             {sharedTab ? (
-              <p>Nothing shared with you yet. When your friend turns on <b>Share</b> for a page, it shows up here.</p>
+              <p>Nothing shared yet</p>
             ) : (
               <>
                 <h2>No pages planned yet</h2>
-                <p>Start from a page in one of your books, or snap a photo.</p>
                 <button className="btn primary" onClick={() => setCreating(true)}><ImagePlus size={18} /> Plan a page</button>
               </>
             )}
@@ -137,7 +136,7 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
           !links.bookId ? <p className="sub">Pick the book above to see its pages.</p> :
           pages.loading ? <p className="sub">Loading pages…</p> :
           !pages.data?.length ? (
-            <p className="note">No pages imported for this book yet. Import them from its PDF in <Link href={`/books/${links.bookId}`}>Books</Link>, or use a photo.</p>
+            <p className="note">No pages yet. <Link href={`/books/${links.bookId}`}>Import</Link></p>
           ) : (
             <div className="grid max-h-[46dvh] grid-cols-3 gap-2 overflow-auto sm:grid-cols-5">
               {pages.data.map((p, i) => (
@@ -164,7 +163,6 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
               <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ''; setFile(f); setReady(null); if (f) setCleaning(true); }} />
             </label>
             {file && <button type="button" className="btn small" onClick={() => setCleaning(true)}>Adjust cleanup</button>}
-            <p className="sub w-full text-sm">A phone photo works like a scan: the page gets straightened, shadows removed and the paper turned white.</p>
           </div>
         )}
         {cleaning && file && (
@@ -211,7 +209,6 @@ function FavoritesGrid({ pages, loading, reload }: { pages: FavoritePage[] | nul
       <section className="card empty">
         <Heart size={40} />
         <h2>No favorite pages yet</h2>
-        <p>Open a book, tap a page, and hit the heart to save it for future coloring. They all collect here.</p>
         <Link href="/books" className="btn primary">Browse my books</Link>
       </section>
     );

@@ -79,15 +79,15 @@ export default function MorePage() {
       <PageHead eyebrow="Settings" title="More" />
       <main className="wrap">
         <nav className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="More places">
-          <Link href="/sessions" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Paintbrush size={26} /><b>Sessions</b><span className="sub text-xs">Page, photos and cards in one view while you color</span></Link>
-          <Link href="/blends" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Blend size={26} /><b>Blends</b><span className="sub text-xs">Your blend library and the blend maker</span></Link>
-          <Link href="/tags" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Tag size={26} /><b>Moods</b><span className="sub text-xs">Everything by tag</span></Link>
-          <Link href="/templates" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Printer size={26} /><b>Templates</b><span className="sub text-xs">Print sheets</span></Link>
-          <Link href="/paper" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Layers size={26} /><b>Paper lab</b><span className="sub text-xs">How colors look on your paper</span></Link>
-          <Link href="/calibrate" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Camera size={26} /><b>Color matching</b><span className="sub text-xs">Your own hex, one color at a time</span></Link>
-          <Link href="/catalog" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Sparkles size={26} /><b>My sets</b><span className="sub text-xs">Mark what you own</span></Link>
-          <Link href="/finished" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Trophy size={26} /><b>Finished pages</b><span className="sub text-xs">Everything you&apos;ve colored</span></Link>
-          <Link href="/books" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><BookOpen size={26} /><b>Books</b><span className="sub text-xs">Your coloring books</span></Link>
+          <Link href="/sessions" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Paintbrush size={26} /><b>Sessions</b></Link>
+          <Link href="/blends" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Blend size={26} /><b>Blends</b></Link>
+          <Link href="/tags" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Tag size={26} /><b>Moods</b></Link>
+          <Link href="/templates" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Printer size={26} /><b>Templates</b></Link>
+          <Link href="/paper" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Layers size={26} /><b>Paper lab</b></Link>
+          <Link href="/calibrate" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Camera size={26} /><b>Color matching</b></Link>
+          <Link href="/catalog" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Sparkles size={26} /><b>My sets</b></Link>
+          <Link href="/finished" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Trophy size={26} /><b>Finished pages</b></Link>
+          <Link href="/books" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><BookOpen size={26} /><b>Books</b></Link>
         </nav>
         <section className="card grid gap-3">
           <h2>Theme</h2>
@@ -103,7 +103,6 @@ export default function MorePage() {
 
         <section className="card grid gap-3">
           <h2>Back up my data</h2>
-          <p className="sub">Download everything you&apos;ve added: stash, colors you tweaked, palettes, pages and pins, papers, books. Photos stay in the cloud; the backup lists where they are.</p>
           <div className="flex flex-wrap gap-2">
             <button className="btn primary" disabled={!!busy} onClick={exportJson}><Download size={18} /> {busy === 'json' ? 'Packing…' : 'Full backup (.json)'}</button>
             <button className="btn" disabled={!!busy} onClick={exportCsv}><Download size={18} /> {busy === 'csv' ? 'Packing…' : 'Stash spreadsheet (.csv)'}</button>
@@ -112,7 +111,6 @@ export default function MorePage() {
 
         <section className="card grid gap-3">
           <h2>Shared catalog</h2>
-          <p className="sub">Sets, colors, papers and books are shared with everyone who has an account. Anyone can fix them, and every edit can be undone here.</p>
           <Link href="/catalog" className="btn justify-self-start">Manage my sets</Link>
           <h3 className="text-[1.3rem]">Recent edits</h3>
           {history.data?.length ? (
@@ -150,7 +148,6 @@ export default function MorePage() {
             <input className="input max-w-[260px]" type="password" autoComplete="new-password" placeholder="New password" value={pw} onChange={(e) => setPw(e.target.value)} />
             <button className="btn">Set password</button>
           </form>
-          <p className="sub text-xs">To add the app to your iPhone or iPad: open it in Safari, tap Share, then <b>Add to Home Screen</b>.</p>
           <button className="btn small ghost justify-self-start" onClick={async () => { await supabase().auth.signOut(); window.location.href = '/login'; }}><LogOut size={16} /> Sign out</button>
         </section>
       </main>

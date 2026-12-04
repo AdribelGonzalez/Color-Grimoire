@@ -20,7 +20,7 @@ export default function PalettesPage() {
   const shown = (data ?? []).filter((p) => !tag || p.tags.includes(tag)) as (Palette & { owner_name?: string })[];
   return (
     <>
-      <PageHead eyebrow="Palettes" title="Color spells" lede="Save color schemes, pull them out of screenshots, and see which of your markers match.">
+      <PageHead eyebrow="Palettes" title="Color spells">
         <Link href="/palettes/new" className="btn primary"><ImagePlus size={18} /> From screenshot</Link>
         <Link href="/palettes/new?mode=stash" className="btn"><Plus size={18} /> From my supplies</Link>
       </PageHead>
@@ -37,14 +37,13 @@ export default function PalettesPage() {
         {whose === 'shared' && data && data.length === 0 && (
           <section className="card empty">
             <Users size={36} />
-            <p>Nothing shared with you yet. When your friend turns on <b>Share with friends</b> on a palette, it shows up here.</p>
+            <p>Nothing shared yet</p>
           </section>
         )}
         {whose === 'mine' && data && data.length === 0 && (
           <section className="card empty">
             <div className="flex gap-1">{['#c9d8c5', '#f4c7c3', '#f7e3b5', '#b9a3c9', '#8a6f5c'].map((h) => <Flower key={h} hex={h} size={44} tilt={h} />)}</div>
             <h2>No palettes yet</h2>
-            <p>Found a palette on TikTok or Pinterest? Screenshot it and pull the colors out here.</p>
             <Link href="/palettes/new" className="btn primary">Extract from a screenshot</Link>
           </section>
         )}

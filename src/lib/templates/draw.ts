@@ -3,7 +3,9 @@
 // every card sits on a shared cut grid of 2 × 2.625 in squares (144 × 189 pt).
 import SHAPES from './shapes.json';
 
-export type Mode = 'bw' | 'fill' | 'both';
+export type Mode = 'bw' | 'line' | 'fill' | 'both';
+/** Black & white (with or without codes on the page). */
+export const isBW = (m: Mode) => m === 'bw' || m === 'line';
 export type FontKey = 'Gaegu' | 'Fredoka' | 'Mali';
 export type PaperKey = 'letter' | '9x12';
 /** A color on a card: its marker code, hex and name; key = which stash color it is ('c:…' or 's:…'), when known.
@@ -25,8 +27,10 @@ export const SH = SHAPES as unknown as ShapeLib;
 export const MY_SHAPES = SH.order.slice(0, 6);
 export const DEFAULT_SET = ['flower', 'puffy', 'seashell', 'pinwheel', 'bear', 'bubble'];
 
-export const MODES: Record<Mode, string> = { bw: 'Black & white + codes', fill: 'Filled', both: 'Filled + codes' };
-export const MODE_TXT: Record<Mode, string> = { bw: 'B&W + codes', fill: 'Filled', both: 'Filled + codes' };
+/** Print modes for every card; page cards also get PAGE_MODES (line = black & white with no codes on the page). */
+export const MODES: Partial<Record<Mode, string>> = { bw: 'Black & white + codes', fill: 'Filled', both: 'Filled + codes' };
+export const PAGE_MODES: Record<Mode, string> = { bw: 'Black & white + codes', line: 'Black & white', fill: 'Filled', both: 'Filled + codes' };
+export const MODE_TXT: Record<Mode, string> = { bw: 'B&W + codes', line: 'B&W', fill: 'Filled', both: 'Filled + codes' };
 export const FONTS: Record<FontKey, Font> = { Gaegu: { fam: 'Gaegu', w: 700 }, Fredoka: { fam: 'Fredoka', w: 600 }, Mali: { fam: 'Mali', w: 600 } };
 const LABEL: Font = { fam: 'Quicksand', w: 500 }, NAMEF: Font = { fam: 'Quicksand', w: 600 }, NUMF: Font = { fam: 'Quicksand', w: 700 };
 export const PAPERS: Record<PaperKey, { label: string; w: number; h: number }> = {
@@ -128,7 +132,7 @@ export function shapePaths(sh: string, fill: string, sw = STROKE, ink = '#000'):
 /** The dot colors match the Twin / Close / Stand-in pills. */
 export const MATCH_FILL: Record<Match, string> = { twin: '#bdf2ee', close: '#ffeab3', far: '#ffd1de' };
 export function swatch(cx: number, cy: number, size: number, color: TColor | null | undefined, idx: number, ctx: Ctx, mode: Mode = ctx.mode) {
-  const sh = ctx.assign[idx % ctx.assign.length] ?? 'flower', k = size / 24, filled = !!color && mode !== 'bw';
+  const sh = ctx.assign[idx % ctx.assign.length] ?? 'flower', k = size / 24, filled = !!color && !isBW(mode);
   const dot = ctx.badges && color?.match
     ? `<circle cx="${n2(cx + 9.5 * k)}" cy="${n2(cy - 9.5 * k)}" r="${n2(Math.max(2.6, 3.6 * k))}" fill="${MATCH_FILL[color.match]}" stroke="#000" stroke-width="${n2(Math.max(0.6, 0.8 * k))}"><title>${color.match === 'twin' ? 'Twin' : color.match === 'close' ? 'Close' : 'Stand-in'}</title></circle>`
     : '';
@@ -202,6 +206,8 @@ export interface PageSlot {
   foot?: string;
   /** line art (B&W) and the page with its fills (Filled); null while loading */
   lineUrl: string | null; fillUrl: string | null; aspect: number;
+  /** fill the rest of a partial last row with empty spots, to write in extra colors */
+  pad?: boolean;
 }
 export function pagePalette(slot: PageSlot, ctx: Ctx, { w = 288, h = 378, perRow = 8, artH = 240 } = {}): string {
   let s = '';
@@ -215,10 +221,10 @@ export function pagePalette(slot: PageSlot, ctx: Ctx, { w = 288, h = 378, perRow
   let aw = artH * slot.aspect, ah = artH;
   if (aw > boxW) { aw = boxW; ah = boxW / slot.aspect; }
   const ax = (w - aw) / 2, ay = boxTop + (artH - ah) / 2;
-  const url = mode === 'bw' ? slot.lineUrl : slot.fillUrl;
+  const url = isBW(mode) ? slot.lineUrl : slot.fillUrl;
   if (url) s += `<image href="${esc(url)}" x="${n2(ax)}" y="${n2(ay)}" width="${n2(aw)}" height="${n2(ah)}" preserveAspectRatio="xMidYMid meet"/>`;
   else s += `<rect x="${n2(ax)}" y="${n2(ay)}" width="${n2(aw)}" height="${n2(ah)}" rx="6" fill="#faf8fd" stroke="#d6cfe3" stroke-width="1" stroke-dasharray="5 4"/>` + T(w / 2, ay + ah / 2, 'loading the page…', 9, LABEL, { anchor: 'middle', fill: '#9e94ad' });
-  if (mode !== 'fill' && url) { // the planner's pins, as little code tags on the page
+  if (mode !== 'fill' && mode !== 'line' && url) { // the planner's pins, as little code tags on the page
     const ps = 5;
     for (const p of slot.pins) {
       if (!p.code) continue;
@@ -233,11 +239,13 @@ export function pagePalette(slot: PageSlot, ctx: Ctx, { w = 288, h = 378, perRow
   const rows = Math.ceil(n / perRow), colW = (w - 24) / perRow;
   const top = boxTop + artH + 8, avail = h - top - 6 - (slot.foot ? 12 : 0), pitchY = avail / rows;
   const sz = Math.max(8, Math.min(28, pitchY - 16, colW - 4));
-  for (let j = 0; j < n; j++) {
-    const r = Math.floor(j / perRow), i = j % perRow, inRow = Math.min(perRow, n - r * perRow);
+  const total = slot.pad ? rows * perRow : n;
+  for (let j = 0; j < total; j++) {
+    const r = Math.floor(j / perRow), i = j % perRow, inRow = Math.min(perRow, total - r * perRow);
     const cx = w / 2 + (i - (inRow - 1) / 2) * colW, cy = top + pitchY * r + sz / 2 + 2, c = slot.colors[j];
-    s += swatch(cx, cy, sz, c, j, ctx);
-    if (mode !== 'fill' && c.code) s += T(cx, cy + sz / 2 + 8, c.code, fit(c.code, colW - 2, 7, f), f, { anchor: 'middle' });
+    s += swatch(cx, cy, sz, c ?? null, j, ctx);
+    if (!c) s += dots(cx - colW * 0.32, cy + sz / 2 + 8, cx + colW * 0.32, cy + sz / 2 + 8);
+    else if (mode !== 'fill' && c.code) s += T(cx, cy + sz / 2 + 8, c.code, fit(c.code, colW - 2, 7, f), f, { anchor: 'middle' });
   }
   return s;
 }
@@ -286,7 +294,7 @@ export function blendCard(slot: { title: string; spots: (TColor | null)[]; pal: 
   s += `<path d="M${n2(12 + lw + 3.5)},${n2(ay)} H${n2(132 - dw - 3.5)} M${n2(132 - dw - 6.1)},${n2(ay - 1.7)} L${n2(132 - dw - 3.5)},${n2(ay)} L${n2(132 - dw - 6.1)},${n2(ay + 1.7)}" fill="none" stroke="#000" stroke-width="0.45" stroke-linecap="round"/>`;
   // the gradient bar: each color sits where its spot is, so empty spots leave room in the blend
   const stops = spots.map((c, i) => c && `<stop offset="${(n === 1 ? 0 : i / (n - 1)).toFixed(3)}" stop-color="${c.hex}"/>`).filter(Boolean) as string[];
-  if (slot && ctx.mode !== 'bw' && stops.length) {
+  if (slot && !isBW(ctx.mode) && stops.length) {
     // same colors → same id, so identical bars on one page can safely share it
     const id = 'tg' + hash(stops.join(''));
     s += `<defs><linearGradient id="${id}" x1="0" x2="1">${stops.join('')}</linearGradient></defs>` + rect(12, 45, 120, 17, 8.5, 0.8, `url(#${id})`);
@@ -451,7 +459,7 @@ export interface PatternSlot { name: string; spec: PatSpec | null; photo?: strin
 export const PATTERN_SPOTS = (tall: boolean) => (tall ? 10 : 6);
 /** Pattern card: small (1 square, up to 6 colors) or tall (2 squares, up to 10). B&W prints a made pattern as outlines to color in; a picture always prints in color. */
 export function patternCard(p: PatternSlot, tall: boolean, ctx: Ctx): string {
-  const f = FONTS[ctx.font], w = 144, h = tall ? 378 : 189, bw = ctx.mode === 'bw' && !!p.spec;
+  const f = FONTS[ctx.font], w = 144, h = tall ? 378 : 189, bw = isBW(ctx.mode) && !!p.spec;
   // a small card with two rows of colors and a set footer: the pattern gives up a little height for the footer
   const sh = tall ? 176 : p.foot && p.colors.length > 3 ? 72 : 80;
   let s = '';

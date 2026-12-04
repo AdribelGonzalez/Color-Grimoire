@@ -43,7 +43,6 @@ export function AddSupplySheet({ allTags, onClose, onSaved }: { allTags: string[
   return (
     <Sheet title="Add a supply" onClose={onClose}>
       <form onSubmit={save} className="grid gap-3">
-        <p className="sub">For single pens and open-stock pencils. To add a whole set, use <b>My sets</b>.</p>
         <label className="label"><span>Medium</span>
           <select className="select" value={medium} onChange={(e) => setMedium(e.target.value)}>
             {MEDIA.map(([v, l]) => <option key={v} value={v}>{l}</option>)}

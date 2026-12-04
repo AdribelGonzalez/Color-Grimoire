@@ -55,7 +55,7 @@ export default function CatalogPage() {
 
   return (
     <>
-      <PageHead back={{ href: '/stash' }} eyebrow="Shared catalog" title="My sets" lede="Mark what you own. Anyone with an account can add a set or fix a color, and every edit is kept in history.">
+      <PageHead back={{ href: '/stash' }} eyebrow="Shared catalog" title="My sets">
         <button className="btn primary" onClick={() => setEditing('new')}><Plus size={18} /> Add a set</button>
       </PageHead>
       <main className="wrap">

@@ -214,7 +214,6 @@ function PdfImporter({ book, existing, onDone }: { book: Book; existing: BookPag
   return (
     <section className="card grid gap-3">
       <h2>Import from PDF</h2>
-      <p className="sub">Pages are turned into print-quality images on this device and saved privately to your account. Big books can take a few minutes; keep the app open.</p>
       {!pdf && (
         <label className="btn primary justify-self-start">
           <FileText size={18} /> {opening ? 'Opening…' : 'Choose the PDF'}
@@ -231,7 +230,6 @@ function PdfImporter({ book, existing, onDone }: { book: Book; existing: BookPag
             <button className="btn small" onClick={() => { setPicked(new Set()); setRange(''); }}>None</button>
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={cover} onChange={(e) => setCover(e.target.checked)} /> Use page 1 as the book cover</label>
-          {have.size > 0 && <p className="sub text-xs">Pages already imported are marked ✓ and unselected.</p>}
           <div className="grid max-h-[55dvh] grid-cols-3 gap-2 overflow-auto sm:grid-cols-5 lg:grid-cols-8">
             {Array.from({ length: pdf.numPages }, (_, i) => i + 1).map((n) => (
               <button key={n} type="button" onClick={() => toggle(n)} className="grid gap-0.5 rounded-xl p-1 text-xs"
@@ -296,7 +294,6 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
   return (
     <section className="card grid gap-3">
       <h2>Add pages from photos</h2>
-      <p className="sub">Snap each page from straight above in good light, with no glare. You can choose several at once.</p>
       <label className="btn primary justify-self-start">
         <Camera size={18} /> {files.length ? `${files.length} image${files.length > 1 ? 's' : ''} chosen` : 'Choose photos'}
         <input type="file" accept="image/*" multiple hidden onChange={(e) => setFiles([...(e.target.files ?? [])])} />

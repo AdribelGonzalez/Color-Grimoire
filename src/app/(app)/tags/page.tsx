@@ -299,7 +299,6 @@ function Duplicates({ data, onMerged }: { data: TagIndex; onMerged: () => void }
   return (
     <section className="card grid grid-cols-1 gap-3 [&>*]:min-w-0">
       <h2 className="flex items-center gap-2 text-[1.6rem]"><Tag size={20} />Possible duplicates <span className="sub text-base font-normal">{groups.length}</span></h2>
-      <p className="sub text-sm">These look like the same tag spelled differently. Pick the one to keep and the others become it everywhere.</p>
       {groups.map((g) => {
         const id = gid(g);
         const to = pick?.id === id ? pick.to : null;

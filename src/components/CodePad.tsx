@@ -103,7 +103,7 @@ export function CodePad({ idx, onAdd, addedKeys }: { idx: CodeIndex; onAdd: (h: 
       {/* live suggestions: one fixed-height row under the keypad, so the keys never move */}
       <div className="scroll-x min-h-[46px] items-center" aria-live="polite">
         {!typed ? (
-          <span className="sub text-xs">Matching markers show up here as you type.</span>
+          null
         ) : sugg.length ? sugg.map((s) => {
           const on = addedKeys.has(s.entry.key);
           return (

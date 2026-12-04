@@ -131,7 +131,7 @@ export function PagePhotoSheet({ file, onUse, onClose, onSkip, title = 'Clean up
       <div className="grid gap-3">
         {stage === 'corners' && (
           <>
-            <p className="sub text-sm">Drag the 4 purple corners onto the corners of the page. The page gets straightened to fit them.</p>
+            <p className="sub text-sm">Drag the corners to the page</p>
             <div className="flex justify-center">
               <div ref={box} className="relative touch-none select-none" style={{ aspectRatio: String(aspect), width: `min(100%, ${(58 * aspect).toFixed(2)}dvh, ${Math.round(680 * aspect)}px)` }}
                 onPointerDown={down} onPointerMove={move} onPointerUp={() => setDragging(null)} onPointerCancel={() => setDragging(null)}>
@@ -174,7 +174,6 @@ export function PagePhotoSheet({ file, onUse, onClose, onSkip, title = 'Clean up
             <div className="flex flex-wrap gap-2">
               {MODES.map(([m, label]) => <button key={m} type="button" className="mode" aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</button>)}
             </div>
-            <p className="sub text-sm">{MODES.find((m) => m[0] === mode)?.[2]}</p>
             {mode !== 'none' && (
               <label className="flex items-center gap-3 text-sm font-semibold">
                 <span className="whitespace-nowrap">Whiter paper</span>

@@ -4,7 +4,7 @@
 import { ownerNames } from '@/lib/sharing';
 import { currentUserId, supabase } from '@/lib/supabase';
 import {
-  BLEND_MAX, BLEND_MIN, CARD_SIZES, DEFAULT_SET, FONTS, MODES, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SH, blankPage, blendCard, blendGroups, blendN, blendSpots, pagePalette, paletteCard, patternCard,
+  BLEND_MAX, BLEND_MIN, CARD_SIZES, DEFAULT_SET, FONTS, MODES, PAGE_MODES, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SH, blankPage, blendCard, blendGroups, blendN, blendSpots, pagePalette, paletteCard, patternCard,
   type BlendGroup, type Ctx, type FontKey, type Match, type Mode, type PaperKey, type PatSpec, type TColor,
 } from './draw';
 import { de00, hexToLab, level } from '@/lib/color';
@@ -43,6 +43,8 @@ export interface Item {
   tall?: boolean;
   /** pattern card: the color spots left empty, to swatch my own markers in */
   empty?: boolean;
+  /** page palette: empty spots fill the last row */
+  pad?: boolean;
   /** the set I'm coloring this card with (a set id from "I'm coloring with"; a coloring session can give
    *  several, comma-separated): every color the set doesn't have becomes my closest marker in it. None = the
    *  colors as they were planned. */
@@ -187,7 +189,7 @@ export function drawItem(it: Item, src: Sources | null, ctx: Ctx, onArt: () => v
     case 'page': {
       const plan = it.plan ? src?.plan.get(it.plan) : undefined;
       if (!plan || !src) return '';
-      return drawPage(plan, src, c, onArt, it.set);
+      return drawPage(plan, src, c, onArt, it.set, it.pad);
     }
     case 'blankCard':
       return paletteCard(it.size ?? 8, null, c);
@@ -217,7 +219,7 @@ export function drawItem(it: Item, src: Sources | null, ctx: Ctx, onArt: () => v
 }
 /** The page card. With a set, the palette and the pins on the page switch together (one page color, one
  *  marker), and Filled shows the page in those markers. */
-export function drawPage(plan: TPlan, src: Sources, ctx: Ctx, onArt: () => void, set?: string): string {
+export function drawPage(plan: TPlan, src: Sources, ctx: Ctx, onArt: () => void, set?: string, pad?: boolean): string {
   const pp = src.pal.get(plan.palKey);
   let colors: TColor[] = (plan.colors ?? pp?.colors ?? []).slice(0, 32), page = plan;
   const want = setFor({ set }, src), k = (c: { code: string; hex: string }) => (c.code + '|' + c.hex).toLowerCase();
@@ -237,7 +239,7 @@ export function drawPage(plan: TPlan, src: Sources, ctx: Ctx, onArt: () => void,
   const art = planArt(page, onArt);
   return pagePalette({
     title: pp?.name ?? plan.name, label: plan.name, colors,
-    pins: page.pins, lineUrl: art?.lineUrl ?? null, fillUrl: art?.fillUrl ?? null, aspect: art?.aspect ?? 0.85, foot: one ? setLabel(one) : undefined,
+    pins: page.pins, lineUrl: art?.lineUrl ?? null, fillUrl: art?.fillUrl ?? null, aspect: art?.aspect ?? 0.85, foot: one ? setLabel(one) : undefined, pad,
   }, ctx);
 }
 
@@ -303,7 +305,7 @@ export interface Saved {
 export const DEFAULT_SAVED: Saved = { v: 1, savedAt: 0, style: DEFAULT_STYLE, paper: 'letter', fillGaps: true, sample: { pal: null, plan: null }, sheet: EMPTY_SHEET };
 
 const KINDS: Kind[] = ['card', 'blend', 'page', 'blankCard', 'blankBlend', 'myBlend', 'pattern', 'blankPattern', 'blankPage'];
-const isMode = (m: unknown): m is Mode => typeof m === 'string' && m in MODES;
+const isMode = (m: unknown): m is Mode => typeof m === 'string' && m in PAGE_MODES;
 /** Accept only what this version understands, so an odd saved value can't break the page. */
 function clean(raw: unknown): Saved | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -336,6 +338,7 @@ function clean(raw: unknown): Saved | null {
     if (t.ref) it.ref = String(t.ref);
     if ((t.kind === 'pattern' || t.kind === 'blankPattern') && t.tall) it.tall = true;
     if (t.kind === 'pattern' && t.empty) it.empty = true;
+    if (t.kind === 'page' && t.pad) it.pad = true;
     if (takesSet(t.kind) && typeof t.set === 'string' && t.set) it.set = t.set;
     if (t.kind === 'blankPage') it.n = Math.max(PAGE_SPOTS[0], Math.min(PAGE_SPOTS[1], Math.round(+(t.n ?? 16)) || 16));
     if (t.kind === 'blankPattern') it.n = Math.max(1, Math.min(PATTERN_SPOTS(!!it.tall), Math.round(+(t.n ?? 4)) || 4));

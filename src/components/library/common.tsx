@@ -124,7 +124,7 @@ export const ColBtn = ({ c, on, disabled, onClick }: { c: LColor; on: boolean; d
 );
 export const ModeChips = ({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) => (
   <div className="tp-chips" style={{ justifyContent: 'center' }}>
-    {(Object.keys(MODE_TXT) as Mode[]).map((v) => <button key={v} className="filter" aria-pressed={mode === v} onClick={() => setMode(v)}>{MODE_TXT[v]}</button>)}
+    {(Object.keys(MODE_TXT) as Mode[]).filter((v) => v !== 'line').map((v) => <button key={v} className="filter" aria-pressed={mode === v} onClick={() => setMode(v)}>{MODE_TXT[v]}</button>)}
   </div>
 );
 /** A card on paper, as it will print. */

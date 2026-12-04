@@ -164,7 +164,6 @@ export default function SetPrintPage() {
               <div className="flex flex-wrap gap-2">
                 {WAYS.map(([w, l]) => <button key={w} className="mode" aria-pressed={o.way === w} onClick={() => set({ way: w })}>{l}</button>)}
               </div>
-              <p className="sub text-sm">{WAYS.find((w) => w[0] === o.way)![2]}.</p>
             </div>
             {o.way === 'shapes' && (
               <label className="label max-w-[320px]"><span>Shape</span>
@@ -195,10 +194,6 @@ export default function SetPrintPage() {
               <label className="flex items-center gap-2"><input type="checkbox" checked={o.names} onChange={(e) => set({ names: e.target.checked })} /> Print the names</label>
               <label className="flex items-center gap-2"><input type="checkbox" checked={o.dot} onChange={(e) => set({ dot: e.target.checked })} /> A tiny dot of the chart color, to compare</label>
             </div>
-            {(o.way === 'squares' || o.way === 'shapes') && (
-              <p className="note text-sm">Once they&apos;re colored, you can read them back into the app: open the set, tap <b>Swatch card</b>, photograph one page and use <b>{Math.min(L.rows, Math.ceil(colors.length / L.cols))} rows × {L.cols} columns</b>, row by row.</p>
-            )}
-            <p className="sub text-sm">Tip: in the print dialog, set the scale to 100% (or “Fit”) and turn off headers and footers. On iPhone, tap Print, then pinch out on the preview to share it as a PDF.</p>
           </section>
         )}
         {data && !colors.length && <p className="empty">No colors to print.</p>}

@@ -113,7 +113,7 @@ export default function StashPage() {
 
   return (
     <>
-      <PageHead eyebrow="My stash" title="Color Grimoire" lede="Every marker, pen and pencil you own. Tap a flower to see its matches, or ✏️ to tweak it.">
+      <PageHead eyebrow="My stash" title="Color Grimoire">
         <button className="btn primary" onClick={() => setAdding(true)}><Plus size={18} /> Add supply</button>
         <Link href="/catalog" className="btn">My sets</Link>
       </PageHead>
@@ -125,15 +125,13 @@ export default function StashPage() {
           <section className="card empty">
             <Flower hex="#ffe2aa" size={90} face tilt="empty" />
             <h2>Your stash is empty</h2>
-            <p>Open <b>My sets</b> and mark the marker and pencil sets you own. Every color in them appears here.</p>
             <Link href="/catalog" className="btn primary">Choose my sets</Link>
           </section>
         )}
 
         {entries.length > 0 && (
           <section className="card">
-            <h2>What color are you looking for?</h2>
-            <p className="sub mb-3">Type a hex code or use the picker to find your closest marker, pen and pencil.</p>
+            <h2>Find a color</h2>
             <div className="flex flex-wrap items-center gap-2">
               <input className="input max-w-[220px]" placeholder="#c8a48f" value={target} onChange={(e) => setTarget(e.target.value)} spellCheck={false} autoCapitalize="off" style={{ fontFamily: 'var(--font-display)', fontSize: '1.3rem' }} />
               <label className="btn small">

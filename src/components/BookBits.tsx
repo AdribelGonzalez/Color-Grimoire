@@ -153,7 +153,6 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
   return (
     <Sheet title={book ? 'Edit book' : 'Add a book'} onClose={onClose}>
       <div className="grid gap-3">
-        <p className="sub text-xs">Title, artist and cover are shared with everyone. Shelf, copies, Drive link and notes are just yours.</p>
         <label className="label"><span>Title</span><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <div className="grid grid-cols-2 gap-2">
           <div className="label"><span>Artist</span><Picker creatable title="Artist" none="Unknown" placeholder="Coco Wyo" value={artist} onChange={setArtist} options={artists.data ?? []} /></div>
@@ -263,7 +262,7 @@ function CoverPicker({ current, value, onChange, isbn, page }: { current: string
               <button className="btn small primary" disabled={!!busy || !link.trim()}>{busy === 'link' ? 'Getting…' : 'Get'}</button>
             </form>
           )}
-          <p className="sub text-xs">{value ? 'New cover ready: tap Save.' : 'A shop page works too (Amazon, Penguin Random House, cocowyo.com…). Saved small.'}</p>
+          {value && <p className="sub text-xs">New cover ready</p>}
         </div>
       </div>
     </div>

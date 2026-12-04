@@ -253,14 +253,13 @@ export function SessionFind({ src, insp, using, paper, has, onAdd, onCard }: {
                   </button>
                 ))}
               </div>
-              <p className="sub text-xs">{inUse.length > SWATCHES ? `Showing ${SWATCHES}. Type more of the code to narrow it down. ` : ''}Tap one to see its twins in your other sets.</p>
+              {inUse.length > SWATCHES && <p className="sub text-xs">{`Showing ${SWATCHES}`}</p>}
             </section>
           )}
 
           {othersNow.length > 0 && stash && (
             <section className="ss-fsec">
               <h3>{using ? 'Not in what you’re coloring with' : 'Not in your stash'}</h3>
-              <p className="sub -mt-1 text-xs">{using ? 'Your other sets and other brands, each with your closest in what you’re coloring with.' : 'Other sets and brands, with your closest match.'} Tap one for more.</p>
               <ul className="ss-others">
                 {othersNow.map((o) => <OtherRow key={o.id} o={o} index={index} onOpen={setSwatch} show={show} />)}
               </ul>

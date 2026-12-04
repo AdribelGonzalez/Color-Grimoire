@@ -5,7 +5,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
-  BLEND_MAX, BLEND_MIN, CARD_SIZES, MODES, MODE_TXT, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SIZES, blendGroups, esc, inchOf, sheetSVG, sizeFor, thumbSVG,
+  BLEND_MAX, BLEND_MIN, CARD_SIZES, MODES, PAGE_MODES, MODE_TXT, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SIZES, blendGroups, esc, inchOf, sheetSVG, sizeFor, thumbSVG,
   type Ctx, type Mode, type PaperKey,
 } from '@/lib/templates/draw';
 import type { Sources, TPalette, TPlan } from '@/lib/templates/sources';
@@ -103,7 +103,7 @@ export function usePrintSheet(env: SheetEnv) {
     const put = ids.map((id) => byId(next, id)).filter((t): t is Item => !!t && !t.pos).filter((t) => (t.pos = firstFree(next, t)));
     setSheet(next);
     setMaking((mk) => mk.filter((id) => !byId(next, id)?.pos));
-    toast(put.length ? `Started Sheet ${next.sheets}. ${names(put)} ${put.length === 1 ? 'has' : 'have'} a spot now (${sheetsOf(put)}).` : `Added Sheet ${next.sheets}. Drag cards from your basket onto it, or tap an empty square to add one there.`);
+    toast(put.length ? `Started Sheet ${next.sheets}. ${names(put)} ${put.length === 1 ? 'has' : 'have'} a spot now (${sheetsOf(put)}).` : `Added Sheet ${next.sheets}`);
   }
 
   function roomAction(a: 'new' | 'make' | 'wait' | 'cancel') {
@@ -117,7 +117,7 @@ export function usePrintSheet(env: SheetEnv) {
     }
     if (a === 'new') return addSheet(r.list);
     if (a === 'make') { setMaking(r.list); setSel(null); return goStep(2, true); }
-    toast(`OK! ${names(list)} ${list.length === 1 ? 'stays' : 'stay'} in your basket, and won't print until ${list.length === 1 ? "it's" : "they're"} on a sheet.`);
+    toast(`${names(list)} ${list.length === 1 ? 'stays' : 'stay'} in your basket`);
   }
 
   function removeSheet(s: number) {
@@ -164,7 +164,7 @@ export function usePrintSheet(env: SheetEnv) {
       for (let rr = 0; rr < 4 && !anyGreen; rr++) for (let cc = 0; cc < 4 && !anyGreen; cc++) if (g[rr][cc] == null && nearSpot(sheet, it, { s: ss, c: cc, r: rr })) anyGreen = true;
     }
     const lb = esc(info(it).label);
-    toast(anyGreen ? `That spot is too small. <b>${lb}</b> needs ${SPOT(sp)}. The green squares show where it fits.`
+    toast(anyGreen ? `Too small. <b>${lb}</b> needs ${SPOT(sp)}.`
       : `<b>${lb}</b> needs ${SPOT(sp)}, and there isn't one free right now. Swap it with a card the same size (pink outline), take a card off the sheet, or add a sheet.`, undefined, 'oops');
   }
 
@@ -206,7 +206,7 @@ export function usePrintSheet(env: SheetEnv) {
       next.items = all;
       setSel(null);
       setSheet(next);
-      toast(`Tidied up ✨ Everything on your ${next.sheets === 1 ? 'sheet' : 'sheets'} is packed as tight as it goes.`, { label: 'Undo', fn: undoTo(prev) });
+      toast(`Tidied up ✨`, { label: 'Undo', fn: undoTo(prev) });
     },
     clear: () => {
       const prev = sheet;
@@ -347,12 +347,8 @@ export function PrintSheet({ api, paperToggle, savedNote }: { api: SheetApi; pap
   return (
     <section className="card" id="print-sheet" ref={env.builderRef} style={{ scrollMarginTop: 12 }}>
       <div className="flex flex-wrap items-end justify-between gap-2.5">
-        <div><h2>Print sheet</h2><p className="sub">Collect cards in your basket, put them on the sheet (drag them, or let me pack them in), then preview and print once. Cards from any palette or page plan can share a sheet.</p></div>
+        <div><h2>Print sheet</h2>{savedNote}</div>
         <div className="tp-opts">{paperToggle}</div>
-      </div>
-      <div className="tp-where">
-        <span className="tp-big">📌</span>
-        <div><b>Where things are saved.</b> Your palettes and page plans stay where they are; nothing gets copied. This print sheet and its basket are saved in the Templates tab, so they&apos;re still here next time, until you clear them. If you change a palette, its cards here change too. Add cards with <b>＋ Add cards</b>, or with the <b>＋ Add to basket</b> button on any template below, palette, page plan, blend or pattern. {savedNote}</div>
       </div>
       <nav className="tp-steps" aria-label="Print sheet steps">
         <button className="tp-stepbtn" aria-current="step" onClick={() => api.setSel(null)}><i>1</i>Fill your sheet</button><span className="arrow">→</span>
@@ -362,15 +358,15 @@ export function PrintSheet({ api, paperToggle, savedNote }: { api: SheetApi; pap
       {mk.length > 0 && (
         <div className="tp-banner make">
           <span className="tp-big">✋</span>
-          <H as="p" html={`Making room for ${api.names(mk)}, which ${mk.length === 1 ? 'needs' : 'need'} ${SPOT(spanOf(mk[0]))}. Tap a card on the sheet, then <b>Back to the basket</b> or <b>Remove</b>. ${mk.length === 1 ? 'It moves' : 'They move'} into the space as soon as there's room.`} />
+          <H as="p" html={`Making room for ${api.names(mk)}`} />
           <button className="btn small" onClick={() => api.setMaking([])}>Stop</button>
         </div>
       )}
-      {selIt ? (
+      {selIt && (
         <div className="tp-selbar">
           <Thumb api={api} it={selIt} h={44} />
           <div className="who"><b>{api.info(selIt).label}</b><span>{api.info(selIt).what} · {selIt.pos ? `on Sheet ${selIt.pos.s + 1}` : 'in your basket'}</span></div>
-          <div className="tp-opts">{(Object.entries(MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode tp-mode-sm" aria-pressed={selIt.mode === v} onClick={() => api.act.setMode(v)}>{l}</button>)}</div>
+          <div className="tp-opts">{(Object.entries(selIt.kind === 'page' ? PAGE_MODES : MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode tp-mode-sm" aria-pressed={selIt.mode === v} onClick={() => api.act.setMode(v)}>{l}</button>)}</div>
           {selIt.n ? <div className="tp-opts"><BlendStep api={api} it={selIt} /></div> : null}
           {takesSet(selIt.kind) && !!env.src?.markers?.sets.length && (
             <label className="tp-setpick">🖍️ Markers
@@ -386,11 +382,8 @@ export function PrintSheet({ api, paperToggle, savedNote }: { api: SheetApi; pap
             <button className="btn small" onClick={() => api.removeItem(selIt.id)}>🗑 Remove</button>
             <button className="btn primary small" onClick={() => api.setSel(null)}>Done</button>
           </div>
-          <p className="hint">{selIt.pos
-            ? <>Now tap a <b className="tp-g">green</b> square to move it there, a card with a <b className="tp-p">pink</b> outline to swap them, or drag it to the basket.</>
-            : <>Tap a <b className="tp-g">green</b> square to put it on a sheet (or drag it there), or a <b className="tp-p">pink</b>-outlined card to swap with it.</>}</p>
         </div>
-      ) : !mk.length && <p className="tp-hint0">👆 Drag a card from your basket onto a free square, or tap it and then a square. On the sheet, tap or drag a card to move it, drop it on a card the same size to swap them, or drag it back to the basket. Tap an empty square to add a new card right there.</p>}
+      )}
 
       <div className="tp-onestep">
         <aside className={`tp-basket${over ? ' over' : ''}`} onDragOver={allow} onDragEnter={() => setOver(true)}
@@ -400,7 +393,6 @@ export function PrintSheet({ api, paperToggle, savedNote }: { api: SheetApi; pap
           {bask.length ? (
             <>
               <button className="btn primary" onClick={api.act.placeAll}>✨ Put {bask.length === 1 ? 'it' : `all ${bask.length}`} on the sheet</button>
-              <p className="sub">As tight as they go, with new sheets when they&apos;re full. Or drag them on one by one.</p>
               {bask.map((it) => {
                 const inf = api.info(it);
                 return (
@@ -420,9 +412,9 @@ export function PrintSheet({ api, paperToggle, savedNote }: { api: SheetApi; pap
                 );
               })}
             </>
-          ) : <p className="sub">{over ? 'Drop it here to take it off the sheet.' : <>Your basket is empty. Tap <b>＋ Add cards</b>, or <b>＋ Add to basket</b> under any template below.{pl.length ? ' Drag a card here from the sheet to take it off.' : ''}</>}</p>}
+          ) : <p className="sub">{over ? 'Drop here' : 'Empty'}</p>}
           <p className="sub tp-bstats">{plural(pl.length, 'card')} on {plural(st.sheets, 'sheet')} of {paperLabel} · {plural(allFree(st), 'free square')}</p>
-          <label className="flex items-center gap-2 text-[.9rem]"><input type="checkbox" checked={env.fillGaps} onChange={(e) => env.setFillGaps(e.target.checked)} /> When printing, fill empty squares with blank palette cards</label>
+          <label className="flex items-center gap-2 text-[.9rem]"><input type="checkbox" checked={env.fillGaps} onChange={(e) => env.setFillGaps(e.target.checked)} /> Fill empty squares</label>
           <div className="tp-shelfbtns">
             {pl.length > 1 && <button className="btn small" onClick={api.act.tidy}>✨ Tidy up the sheets</button>}
             <button className="btn small" onClick={() => api.addSheet()}>📄 Add a sheet</button>
@@ -559,7 +551,7 @@ export function SheetPreview({ api }: { api: SheetApi }) {
     const done = () => {
       document.title = keep;
       window.removeEventListener('afterprint', done);
-      if (whole && cards) api.toast('Printed? You can clear the sheet for next time, or keep it as it is.', { label: 'Clear the sheet', fn: () => { api.setPreview(null); api.act.clear(); } });
+      if (whole && cards) api.toast('Printed?', { label: 'Clear the sheet', fn: () => { api.setPreview(null); api.act.clear(); } });
     };
     window.addEventListener('afterprint', done);
     if (pdf) api.toast('In the print window, pick <b>Save as PDF</b> as the printer.');
@@ -607,6 +599,8 @@ interface PK {
   ptall: boolean; pempty: boolean; bpn: number; bptall: boolean;
   /** blank page palette: how many spots */
   bpg: number;
+  /** page palette: empty spots fill the last row */
+  pad: boolean;
 }
 const BN_CHOICES = Array.from({ length: BLEND_MAX - BLEND_MIN + 1 }, (_, i) => BLEND_MIN + i);
 const normCode = (c: string) => c.trim().toUpperCase();
@@ -652,7 +646,7 @@ export function CardPicker({ api }: { api: SheetApi }) {
       src: s, size: sizeFor(pal?.colors.length || 8),
       tiles: t === 'palettes' ? { card: true } : t === 'plans' ? { page: true } : isLib(t) ? {} : { bcard: true, bblend: false, bpat: false, bpage: false },
       copies: 1, mode: prev?.mode ?? env.ctx.mode, bsize: prev?.bsize ?? 8, bbn: prev?.bbn ?? 5, ptall: prev?.ptall ?? false,
-      pempty: prev?.pempty ?? false, bpn: prev?.bpn ?? 6, bptall: prev?.bptall ?? false, bpg: prev?.bpg ?? 16,
+      pempty: prev?.pempty ?? false, bpn: prev?.bpn ?? 6, bptall: prev?.bptall ?? false, bpg: prev?.bpg ?? 16, pad: prev?.pad ?? false,
     };
   };
   const [pk, setPk] = useState<PK>(() => reset(init?.tab ?? 'palettes', defaultSrc(init?.tab ?? 'palettes', init?.src ?? null)));
@@ -673,7 +667,7 @@ export function CardPicker({ api }: { api: SheetApi }) {
   const picked = (): NewItem[] => {
     const out: NewItem[] = [];
     const add = (o: NewItem) => { for (let k = 0; k < pk.copies; k++) out.push(withSet(o)); };
-    if (tab === 'plans' && pk.tiles.page && pk.src && plan) add({ kind: 'page', plan: pk.src, mode: pk.mode });
+    if (tab === 'plans' && pk.tiles.page && pk.src && plan) add({ kind: 'page', plan: pk.src, mode: pk.mode, ...(pk.pad ? { pad: true } : {}) });
     if (tab === 'palettes' && pk.tiles.card && pal) add({ kind: 'card', pal: pal.key, size: pk.size, mode: pk.mode });
     Object.entries(pk.tiles).forEach(([k, on]) => {
       if (!on) return;
@@ -719,11 +713,7 @@ export function CardPicker({ api }: { api: SheetApi }) {
   const cnt: Record<string, number> = {};
   items.forEach((it) => { const k = KIND(spanOf(it)); cnt[k] = (cnt[k] || 0) + 1; });
   const need = Object.entries(cnt).map(([k, v]) => `${v} ${k}`).join(' + ');
-  const yours = env.sheet.sheets === 1 ? 'your sheet' : `your ${env.sheet.sheets} sheets`;
-  const one = items.length === 1;
-  const fitTxt = !items.length ? 'Pick at least one card above.' : fitCount === items.length ? `🧺 ${one ? 'It goes' : 'They go'} in your basket, and there's room for ${one ? 'it' : 'them'} on ${yours}.`
-    : fitCount === 0 ? `🧺 ${one ? 'It goes' : 'They go'} in your basket. ${yours[0].toUpperCase() + yours.slice(1)} ${env.sheet.sheets === 1 ? 'is' : 'are'} full, so ✨ Put on the sheet will start a new one.`
-    : `🧺 They go in your basket. Only ${fitCount} of these ${items.length} fit on ${yours} right now; ✨ Put on the sheet starts a new sheet for the rest.`;
+  const fitTxt = !items.length ? '' : fitCount === items.length ? '🧺 Fits' : fitCount === 0 ? '🧺 New sheet' : `🧺 ${fitCount} of ${items.length} fit`;
   const n = pal?.colors.length ?? 0, okSizes = SIZES.filter((k) => k >= Math.min(n, 24));
   // blend tiles (here and in the Blends tab), and how each one fits the set
   const setNote = (cols: Parameters<typeof missingOf>[0]) => {
@@ -743,11 +733,7 @@ export function CardPicker({ api }: { api: SheetApi }) {
           <button key={id} className="filter" aria-pressed={cw.id === id || (id === 'all' && !cwSet)} onClick={() => setCw({ id })}>{l}</button>
         ))}
       </div>
-      <small className="sub">{!cwSet ? `Cards keep the markers they were planned with. Pick a set and every color on the cards you add switches to your closest marker in it.`
-        : isLib(tab) ? `Any color that isn't in ${cwSet.short} switches to your closest ${cwSet.short} marker, and the ${tab} that use only its markers come first.`
-        : !here?.length ? `Every color switches to your closest ${cwSet.short} marker.`
-        : swaps ? `${plural(swaps, 'color')} on this ${tab === 'plans' ? 'page' : 'palette'} ${swaps === 1 ? 'switches' : 'switch'} to your closest ${cwSet.short} ${swaps === 1 ? 'marker' : 'markers'}. The card says so at the bottom.`
-        : `✓ Every color here is already a ${cwSet.short} marker.`}</small>
+      {cwSet && swaps > 0 && <small className="sub">{`${plural(swaps, 'color')} switch`}</small>}
     </div>
   );
   const ownBlendsRow = ownBlends.length > 0 && <>
@@ -770,9 +756,8 @@ export function CardPicker({ api }: { api: SheetApi }) {
                 <span className="tp-mini">{p.colors.map((c, i) => <i key={i} style={{ background: c.hex }} />)}</span>
                 <small>{plural(p.colors.length, 'color')}</small>
               </button>
-            )) : <p className="sub">No palettes yet. Make one in the Palettes tab and it shows up here.</p>)}
+            )) : <p className="sub">No palettes yet</p>)}
             {tab === 'plans' && (src?.plans.length ? <>
-              <p className="sub">Pick a page from your planner. Its card shows the page with its pins, and its palette under it.</p>
               <div className="tp-pages">{src.plans.map((p) => (
                 <button key={p.id} className="tp-page" aria-pressed={pk.src === p.id} disabled={!p.imagePath} onClick={() => pickSrc(p.id)}>
                   <span className="pic"><PagePic path={p.imagePath} /></span>
@@ -781,11 +766,7 @@ export function CardPicker({ api }: { api: SheetApi }) {
                   <small>{p.imagePath ? p.sub : 'No page picture yet'}</small>
                 </button>
               ))}</div>
-            </> : <p className="sub">No page plans yet. Plan a page in the Planner and it shows up here, with its page and pins.</p>)}
-            {tab === 'blank' && <p className="sub">Empty cards to fill in by hand, for palettes you haven&apos;t made in the app yet. They&apos;re also what fills the gaps on a sheet.</p>}
-            {isLib(tab) && <p className="sub">{tab === 'blends'
-              ? <>Your saved blends from <Link href="/blends">Blends</Link>. Each one prints as a tall blend card, light to dark.</>
-              : <>Your drawings, saved pictures and made patterns from <Link href="/patterns">Patterns</Link>.</>}</p>}
+            </> : <p className="sub">No page plans yet</p>)}
           </div>
           <div className="tp-opts2">
             {cwRow}
@@ -797,16 +778,16 @@ export function CardPicker({ api }: { api: SheetApi }) {
                 if (!cwSet) return <div className="tp-otiles">{list.map(draw)}</div>;
                 const inSet = list.filter((x) => !missingOf(x.colors, cwSet).length), rest = list.filter((x) => missingOf(x.colors, cwSet).length);
                 return <>
-                  {inSet.length ? <div className="tp-otiles">{inSet.map(draw)}</div> : <p className="sub">None of these use only {cwSet.short} markers yet.</p>}
+                  {inSet.length ? <div className="tp-otiles">{inSet.map(draw)}</div> : null}
                   {!!rest.length && <><h3 style={{ marginTop: 6 }}>Some colors switch to your closest {cwSet.short} markers · {rest.length}</h3><div className="tp-otiles">{rest.map(draw)}</div></>}
                 </>;
               };
               return (
                 <>
                   <h3>{isB ? 'Blend cards' : 'Pattern cards'}</h3>
-                  {!src?.libLoaded ? <p className="sub">Your {isB ? 'blends' : 'patterns'} couldn&apos;t be read just now. If the Blends and Patterns update hasn&apos;t been run in Supabase yet, that&apos;s why.</p>
-                    : isB ? (libBlends.length ? split(libBlends, bTile) : <p className="sub">No blends yet. Make them in <Link href="/blends">Blends</Link>: pick 2 to 12 of your markers, light to dark, or save one of a palette&apos;s color families. Every blend you save shows up here, ready to add.</p>)
-                    : (libPats.length ? split(libPats, pTile) : <p className="sub">No patterns yet. Add a picture of one, or make a simple repeat, in <Link href="/patterns">Patterns</Link>. Every pattern you save shows up here, ready to add.</p>)}
+                  {!src?.libLoaded ? <p className="sub">Couldn&apos;t load</p>
+                    : isB ? (libBlends.length ? split(libBlends, bTile) : <p className="sub">No blends yet</p>)
+                    : (libPats.length ? split(libPats, pTile) : <p className="sub">No patterns yet</p>)}
                   {!isB && <div className="tp-row"><b>Card size</b><div className="tp-opts">
                     <button className="mode tp-mode-sm" aria-pressed={!pk.ptall} onClick={() => up({ ptall: false })}>Small · 1 square</button>
                     <button className="mode tp-mode-sm" aria-pressed={pk.ptall} onClick={() => up({ ptall: true })}>Tall · 2 squares</button>
@@ -827,7 +808,7 @@ export function CardPicker({ api }: { api: SheetApi }) {
                     <div className="tp-chips"><span className="sub">Spots:</span>{SIZES.map((k) => <button key={k} className="filter" aria-pressed={pk.bsize === k} onClick={() => up({ bsize: k, tiles: { ...pk.tiles, bcard: true } })}>{k}</button>)}</div>)}
                   {tile('bblend', 'Blank blend card', `${pk.bbn} empty spots, light to dark · a tall spot`, thumb({ kind: 'blankBlend', n: pk.bbn, mode: 'bw' }),
                     <div className="tp-chips"><span className="sub">Spots:</span>{BN_CHOICES.map((k) => <button key={k} className="filter" aria-pressed={pk.bbn === k} onClick={() => up({ bbn: k, tiles: { ...pk.tiles, bblend: true } })}>{k}</button>)}</div>)}
-                  {tile('bpat', 'Blank pattern card', `${plural(pk.bpn, 'empty spot')} · ${pk.bptall ? 'a tall spot (2 squares)' : '1 square'} · a box to draw or stick a pattern in`,
+                  {tile('bpat', 'Blank pattern card', `${plural(pk.bpn, 'empty spot')} · ${pk.bptall ? 'a tall spot (2 squares)' : '1 square'}`,
                     thumb({ kind: 'blankPattern', n: pk.bpn, tall: pk.bptall, mode: 'bw' }),
                     <>
                       <div className="tp-chips"><span className="sub">Size:</span>{([[false, 'Small'], [true, 'Tall']] as const).map(([t, l]) => (
@@ -837,7 +818,7 @@ export function CardPicker({ api }: { api: SheetApi }) {
                         <button key={k} className="filter" aria-pressed={pk.bpn === k} onClick={() => up({ bpn: k, tiles: { ...pk.tiles, bpat: true } })}>{k}</button>
                       ))}</div>
                     </>)}
-                  {tile('bpage', 'Blank page palette', `${pk.bpg} empty spots · a box to draw the page in, or stick a printout on · a big spot (2 × 2 squares)`,
+                  {tile('bpage', 'Blank page palette', `${pk.bpg} empty spots · 4 × 5.25 in`,
                     thumb({ kind: 'blankPage', n: pk.bpg, mode: 'bw' }),
                     <div className="tp-chips"><span className="sub">Spots:</span>{[8, 16, 24, 32].map((k) => <button key={k} className="filter" aria-pressed={pk.bpg === k} onClick={() => up({ bpg: k, tiles: { ...pk.tiles, bpage: true } })}>{k}</button>)}</div>)}
                 </div>
@@ -846,10 +827,14 @@ export function CardPicker({ api }: { api: SheetApi }) {
               <>
                 <h3>What to print for {plan.name}</h3>
                 <div className="tp-otiles one">
-                  {tile('page', 'Page palette card', `The page with its pins, and its ${plural(pal.colors.length, 'color')} under it · 4 × 5.25 in · a big spot (2 × 2 squares)`, thumb({ kind: 'page', plan: plan.id, mode: pk.mode }, 300))}
+                  {tile('page', 'Page palette card', `${plural(pal.colors.length, 'color')} · 4 × 5.25 in`, thumb({ kind: 'page', plan: plan.id, mode: pk.mode, ...(pk.pad ? { pad: true } : {}) }, 300))}
                 </div>
                 {ownBlendsRow}
-                <div className="tp-row"><b>Print as</b><div className="tp-opts">{(Object.entries(MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode tp-mode-sm" aria-pressed={pk.mode === v} onClick={() => up({ mode: v })}>{l}</button>)}</div></div>
+                <div className="tp-row"><b>Print as</b><div className="tp-opts">{(Object.entries(PAGE_MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode tp-mode-sm" aria-pressed={pk.mode === v} onClick={() => up({ mode: v })}>{l}</button>)}</div></div>
+                <div className="tp-row"><b>Last row</b><div className="tp-opts">
+                  <button className="mode tp-mode-sm" aria-pressed={!pk.pad} onClick={() => up({ pad: false })}>As is</button>
+                  <button className="mode tp-mode-sm" aria-pressed={pk.pad} onClick={() => up({ pad: true })}>Fill with empty spots</button>
+                </div></div>
               </>
             ) : tab === 'palettes' && pal ? (
               <>
@@ -868,14 +853,12 @@ export function CardPicker({ api }: { api: SheetApi }) {
               <button className="tp-x" aria-label="Fewer" onClick={() => up({ copies: Math.max(1, pk.copies - 1) })}>−</button><span>{pk.copies}</span>
               <button className="tp-x" aria-label="More" onClick={() => up({ copies: Math.min(8, pk.copies + 1) })}>＋</button><span className="sub">of each card</span>
             </div></div>
-            {tab === 'blank' && <p className="sub">Blank cards always print in black &amp; white.</p>}
           </div>
         </div>
         <div className="tp-mfoot">
           <div>
             <b>{plural(items.length, 'card')}</b>{need && <span className="sub"> ({need} {items.length === 1 ? 'spot' : 'spots'})</span>}<br />
             <span className={`tp-fit${items.length && fitCount < items.length ? ' no' : ''}`}>{fitTxt}</span>
-            {init.target && <><br /><span className="sub">The first one goes in the square you tapped on Sheet {init.target.s + 1}, if it fits there.</span></>}
           </div>
           <div className="tp-opts"><button className="btn" onClick={close}>Cancel</button><button className="btn primary" disabled={!items.length} onClick={go}>＋ Add to basket</button></div>
         </div>

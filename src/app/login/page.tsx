@@ -61,7 +61,6 @@ export default function LoginPage() {
               <input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </label>
             <button className="btn primary" disabled={busy}>{busy ? 'Sending…' : 'Send my 6-digit code'}</button>
-            <p className="sub">Codes work inside the home-screen app, no links to tap.</p>
           </form>
         )}
         {mode === 'code' && sent && (
@@ -83,7 +82,6 @@ export default function LoginPage() {
               <input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             </label>
             <button className="btn primary" disabled={busy}>{busy ? 'Opening…' : 'Sign in'}</button>
-            <p className="sub">Forgot it? Ask the grimoire keeper to reset it in Supabase, or change it later in More → Account.</p>
           </form>
         )}
         {msg && <p className="note mt-3" style={{ borderColor: 'var(--warn)' }}>{msg}</p>}

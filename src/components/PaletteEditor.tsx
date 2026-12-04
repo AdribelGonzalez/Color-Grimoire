@@ -187,7 +187,7 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
               )}
             </div>
             {ai?.setup && (
-              <p className="note text-sm">“Read with Claude” needs an Anthropic API key. Add <code>ANTHROPIC_API_KEY</code> in Vercel → Settings → Environment Variables, then redeploy. Meanwhile, type the codes below.</p>
+              <p className="note text-sm">Missing <code>ANTHROPIC_API_KEY</code> in Vercel.</p>
             )}
             {ai?.error && <p className="note text-sm" style={{ borderColor: 'var(--warn)' }}>{ai.error}</p>}
             {ai && !ai.busy && ai.unknown.length > 0 && (
@@ -367,9 +367,8 @@ function Generator({ current, sets, snap, setSnap, toDraft, onApply }: {
   const toggleLock = (hex: string) => setLocked((l) => (l.includes(hex) ? l.filter((x) => x !== hex) : [...l, hex]));
   return (
     <div className="grid gap-3">
-      <p className="sub">Lock the colors you love, pick a harmony and a vibe, then roll until it feels right.</p>
       <div className="grid gap-1.5">
-        <span className="sub text-xs font-semibold">Locked colors (the palette is built around the first one):</span>
+        <span className="sub text-xs font-semibold">Locked</span>
         <div className="flex flex-wrap items-center gap-2">
           {locked.map((h) => (
             <button key={h} type="button" className="swatch-btn" onClick={() => toggleLock(h)} title="Unlock">
@@ -405,7 +404,7 @@ function Generator({ current, sets, snap, setSnap, toDraft, onApply }: {
         <input type="range" min={Math.max(2, locked.length)} max={12} value={count} onChange={(e) => setCount(+e.target.value)} />
       </label>
       <SetChooser sets={sets.sets} chosen={sets.chosen} onChange={sets.setChosen} label="Turn generated colors into markers from" />
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} /> Use my closest markers (off = exact color theory hexes)</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} /> Use my closest markers</label>
       <div className="flex flex-wrap gap-2 rounded-2xl p-3" style={{ border: '2.5px dashed var(--ink)', background: 'var(--lav-soft)' }}>
         {preview.map((c, i) => (
           <div key={i} className="grid justify-items-center gap-0.5">

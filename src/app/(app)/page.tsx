@@ -170,7 +170,6 @@ export default function HomePage() {
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
                   <h2 className="text-[1.7rem]"><Heart size={20} className="mr-1 inline" />Your next page is waiting</h2>
-                  {!data.favorites.length && <p className="sub text-sm">Tap the heart on any book page to save it here.</p>}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {data.favorites.length > 1 && <button className="btn small" onClick={() => pickRandom()}><Dices size={15} /> Surprise me</button>}
@@ -211,7 +210,7 @@ export default function HomePage() {
                     </Link>
                   ))}
                 </div>
-              ) : <p className="sub text-sm">No palettes yet. Pull one from a screenshot, or mix one from your supplies.</p>}
+              ) : <p className="sub text-sm">No palettes yet</p>}
             </section>
 
             {/* 4. in the mood for… (tags) */}

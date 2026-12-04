@@ -66,7 +66,7 @@ export default function BooksPage() {
   const artists = [...artistChoice.here].sort((a, b) => a.localeCompare(b));
   return (
     <>
-      <PageHead eyebrow="Library" title="Coloring books" lede="Your books with their pages, ready to plan and print. Titles and covers are shared; your Drive links and pages stay private.">
+      <PageHead eyebrow="Library" title="Coloring books">
         <button className="btn primary" onClick={() => setEdit('new')}><Plus size={18} /> Add book</button>
         {(missing.length > 0 || covers) && (
           <button className="btn" disabled={!!covers} onClick={fillCovers}>

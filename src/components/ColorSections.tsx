@@ -86,7 +86,6 @@ export function ColorSections({ projectId, title, eyebrow, readOnly, pinColors, 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-[1.6rem]">Colors used</h2>
-          {!readOnly && <p className="sub">Name an object or area, then add the markers you used on it.</p>}
         </div>
         {hasColors && <button className="btn small primary" onClick={() => setShot(true)}><Camera size={15} /> Screenshot view</button>}
       </div>

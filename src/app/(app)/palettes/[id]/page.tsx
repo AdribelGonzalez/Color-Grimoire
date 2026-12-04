@@ -197,7 +197,7 @@ export default function PalettePage() {
                     </div>
                     {openDupes.has(c.id) && (
                       <div className="grid gap-1.5">
-                        <span className="sub text-xs font-semibold">Closest to this color, from all my supplies:</span>
+                        <span className="sub text-xs font-semibold">Closest</span>
                         <ul className="m-0 grid list-none gap-2 p-0">
                           {(src ? [{ e: src.e, de: de00(lab(c.hex), src.lab) }, ...closest(c.hex, src.e.key).slice(0, 3)] : closest(c.hex)).map((m) => <MatchRow key={m.e.key} target={c.hex} e={m.e} de={m.de} onOpen={setSwatch} />)}
                         </ul>
@@ -206,7 +206,6 @@ export default function PalettePage() {
                   </li>
                 ))}
               </ul>
-              <p className="sub mt-2 text-xs">Tap the arrow on a color to see twins and dupes from any set.</p>
             </>
           ) : (
             <>
