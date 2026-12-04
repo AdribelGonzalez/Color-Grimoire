@@ -326,6 +326,14 @@ export default function PlannerPage() {
   };
   const eyebrow = `${project.books ? `${project.books.artist ?? ''} · ${project.books.title}` : 'Page planner'}${project.page_number ? ` · p.${project.page_number}` : ''}`;
   const legend = legendOf(pins);
+  // tap a legend row to drop that color (or blend) again
+  const pickedKey = brush ? (brush.blend ? 'b:' + (brush.blend.id ?? brush.blend.name) : 'c:' + brush.label + brush.hex) : null;
+  function pickLegend(key: string) {
+    const p = [...pins].reverse().find((x) => (x.blend ? 'b:' + (x.blend.id ?? x.blend.name) : 'c:' + x.label + x.hex) === key);
+    if (!p) return;
+    if (p.blend) { const b = { ...p.blend, aim: null }; setBrush({ hex: blendHex(b), label: b.name, blend: b }); }
+    else setBrush({ hex: p.hex, label: p.label });
+  }
   const sel = pins.find((p) => p.id === selected) ?? null;
 
   return (
@@ -611,12 +619,12 @@ export default function PlannerPage() {
                 <ul className="m-0 grid list-none gap-1 p-0">
                   {legend.map((l) => l.kind === 'blend' ? (
                     // a blend: its name, then the markers its areas use, together
-                    <li key={l.key} className="grid gap-1 rounded-2xl px-2 py-1.5" style={{ border: '2px solid var(--ink)', background: 'var(--lav-soft)' }}>
-                      <div className="flex items-center gap-2">
+                    <li key={l.key} className="grid gap-1 rounded-2xl px-2 py-1.5" style={{ border: '2px solid var(--ink)', background: pickedKey === l.key ? 'var(--card)' : 'var(--lav-soft)' }}>
+                      <button type="button" className="flex items-center gap-2 text-left" disabled={!mine} aria-pressed={pickedKey === l.key} onClick={() => pickLegend(l.key)}>
                         <span className="inline-block h-4 w-10 shrink-0 rounded-full" style={{ background: blendCss(l.colors.map((c) => c.hex)), border: '2px solid var(--ink)' }} />
                         <b className="min-w-0 font-[family-name:var(--font-display)] text-lg leading-none">{l.name}</b>
                         <span className="sub text-xs">blend · {l.count}×</span>
-                      </div>
+                      </button>
                       <div className="flex flex-wrap gap-x-2.5 gap-y-0.5">
                         {l.colors.map((c) => (
                           <span key={c.code + c.hex} className="flex items-center gap-1" title={c.name}>
@@ -627,10 +635,13 @@ export default function PlannerPage() {
                       </div>
                     </li>
                   ) : (
-                    <li key={l.key} className="flex items-center gap-2">
-                      <Flower hex={l.hex} size={28} stroke={2} />
-                      <b className="font-[family-name:var(--font-display)] text-lg">{l.label}</b>
-                      <span className="sub text-xs">{l.count}×</span>
+                    <li key={l.key}>
+                      <button type="button" className="flex items-center gap-2 rounded-2xl px-1 text-left" disabled={!mine} aria-pressed={pickedKey === l.key}
+                        style={pickedKey === l.key ? { background: 'var(--lav-soft)', outline: '2px solid var(--ink)' } : undefined} onClick={() => pickLegend(l.key)}>
+                        <Flower hex={l.hex} size={28} stroke={2} />
+                        <b className="font-[family-name:var(--font-display)] text-lg">{l.label}</b>
+                        <span className="sub text-xs">{l.count}×</span>
+                      </button>
                     </li>
                   ))}
                 </ul>

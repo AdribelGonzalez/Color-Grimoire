@@ -9,6 +9,7 @@ import { mediumLabel, type StashEntry } from '@/lib/data';
 import { indexEntries, nearest } from '@/lib/match';
 import { loadPalettes } from '@/lib/palettes';
 import { loadBlends } from '@/lib/library/blends';
+import { loadPatterns } from '@/lib/library/patterns';
 import { blendCss, blendHex, isUsed, toggleUse, type PinBlend } from '@/lib/pinBlend';
 import { supabase } from '@/lib/supabase';
 import { Flower } from './Flower';
@@ -114,22 +115,32 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
   // the palette's colors as markers from the chosen supplies: the exact supply a color was
   // picked from when it's in the set, otherwise the closest one
   const palette = palettes.data?.find((p) => p.id === pal) ?? null;
-  const paletteBrushes = useMemo(() => {
-    if (!palette) return [];
+  const toBrushes = useMemo(() => {
     const idx = indexEntries(inSet);
     const byKey = new Map(inSet.map((e) => [e.key, e]));
-    const out = new Map<string, DropBrush & { from: string; far: boolean }>();
-    for (const c of palette.palette_colors) {
-      if (!isHex(c.hex)) continue;
-      const exact = c.source_key ? byKey.get(c.source_key) : undefined;
-      const best = exact ? { e: exact, de: 0 } : nearest(idx, c.hex, 1)[0];
-      const b = best
-        ? { hex: best.e.hex!, label: best.e.code || best.e.name, sub: best.e.line, from: c.hex, far: best.de >= 8 }
-        : { hex: c.hex, label: c.label || c.hex, from: c.hex, far: false };
-      if (!out.has(b.label + b.hex)) out.set(b.label + b.hex, b);
-    }
-    return [...out.values()];
-  }, [palette, inSet]);
+    return (cols: { hex: string; label: string | null; key: string | null }[]) => {
+      const out = new Map<string, DropBrush & { from: string; far: boolean }>();
+      for (const c of cols) {
+        if (!isHex(c.hex)) continue;
+        const exact = c.key ? byKey.get(c.key) : undefined;
+        const best = exact ? { e: exact, de: 0 } : nearest(idx, c.hex, 1)[0];
+        const b = best
+          ? { hex: best.e.hex!, label: best.e.code || best.e.name, sub: best.e.line, from: c.hex, far: best.de >= 8 }
+          : { hex: c.hex, label: c.label || c.hex, from: c.hex, far: false };
+        if (!out.has(b.label + b.hex)) out.set(b.label + b.hex, b);
+      }
+      return [...out.values()];
+    };
+  }, [inSet]);
+  const paletteBrushes = useMemo(() => (palette ? toBrushes(palette.palette_colors.map((c) => ({ hex: c.hex, label: c.label, key: c.source_key }))) : []), [palette, toBrushes]);
+
+  // a pattern from my library: its colors sit in a quick-pick box too (remembered per page on this device)
+  const patterns = useAsync(() => loadPatterns().catch(() => []));
+  const PAT_KEY = `cg-drop-pattern:${projectId}`;
+  const [pat, setPat] = useState(() => { try { return localStorage.getItem(PAT_KEY) ?? ''; } catch { return ''; } });
+  function pickPattern(id: string) { setPat(id); try { if (id) localStorage.setItem(PAT_KEY, id); else localStorage.removeItem(PAT_KEY); } catch {} }
+  const pattern = patterns.data?.find((p) => p.id === pat) ?? null;
+  const patternBrushes = useMemo(() => (pattern ? toBrushes(pattern.colors.map((c) => ({ hex: c.hex, label: c.code || c.name, key: c.key ?? null }))) : []), [pattern, toBrushes]);
 
   async function pickPalette(id: string) {
     setPal(id);
@@ -144,7 +155,7 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
     <section className="card grid gap-2 !p-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-[1.4rem]">Color to drop</h3>
-        <QuickAdd pal={pal || undefined} onBlend={(b) => { blendRows.setData((l) => [b, ...(l ?? []).filter((x) => x.id !== b.id)]); setNewBlend(b.id); }} />
+        <QuickAdd pal={pal || undefined} onBlend={(b) => { blendRows.setData((l) => [b, ...(l ?? []).filter((x) => x.id !== b.id)]); setNewBlend(b.id); }} onPattern={(id) => { patterns.reload(); pickPattern(id); }} />
       </div>
       <div className="grid gap-2">
         <div className="label min-w-0"><span>Colors from</span>
@@ -154,16 +165,22 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
           <Picker title="Palette" none="No palette" value={pal} onChange={pickPalette}
             options={(palettes.data ?? []).map((p) => ({ value: p.id, label: p.name, hint: `${p.palette_colors.length} colors` }))} />
         </div>
+        {(patterns.data?.length ?? 0) > 0 && (
+          <div className="label min-w-0"><span>Pattern</span>
+            <Picker title="Pattern" none="No pattern" value={pat} onChange={pickPattern} threshold={0}
+              options={(patterns.data ?? []).map((p) => ({ value: p.id, label: p.name, hint: p.tags.join(' ') || `${p.colors.length} colors` }))} />
+          </div>
+        )}
       </div>
 
-      {palette && (
-        <div className="grid gap-1 rounded-2xl p-2" style={{ border: '2px solid var(--ink)', background: 'var(--lav-soft)' }}>
-          <span className="sub text-xs font-semibold">{palette.name}{chosen ? ` · closest in ${chosen}` : ''}</span>
-          {paletteBrushes.length ? (
+      {[palette && { k: 'pal', name: palette.name, list: paletteBrushes }, pattern && { k: 'pat', name: pattern.name, list: patternBrushes }].map((box) => box && (
+        <div key={box.k} className="grid gap-1 rounded-2xl p-2" style={{ border: '2px solid var(--ink)', background: 'var(--lav-soft)' }}>
+          <span className="sub text-xs font-semibold">{box.name}{chosen ? ` · closest in ${chosen}` : ''}</span>
+          {box.list.length ? (
             <div className="flex flex-wrap gap-0.5">
-              {paletteBrushes.map((b) => (
+              {box.list.map((b) => (
                 <button key={b.label + b.hex} className="swatch-btn relative" aria-pressed={isOn(b)}
-                  title={b.far ? `The palette color ${b.from} isn't close to anything in ${chosen || 'your supplies'}; ${b.label} is the nearest` : b.sub}
+                  title={b.far ? `The color ${b.from} isn't close to anything in ${chosen || 'your supplies'}; ${b.label} is the nearest` : b.sub}
                   style={isOn(b) ? { borderColor: 'var(--ink)', background: 'var(--card)' } : undefined}
                   onClick={() => onPick({ hex: b.hex, label: b.label, sub: b.sub })}>
                   <Flower hex={b.hex} size={38} stroke={2.5} />
@@ -172,9 +189,9 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
                 </button>
               ))}
             </div>
-          ) : <p className="sub text-sm">This palette has no colors yet.</p>}
+          ) : <p className="sub text-sm">No colors</p>}
         </div>
-      )}
+      ))}
 
       {blends.length > 0 && (
         <div className="grid gap-1 rounded-2xl p-2" style={{ border: '2px solid var(--ink)', background: 'var(--lav-soft)' }}>
