@@ -50,23 +50,30 @@ function analyze(img: ImageData): { gains: [number, number, number]; pin: { x: n
   return { gains, pin: { x: (med(mine.map((p) => p.x)) / (img.width - 1)) * 100, y: (med(mine.map((p) => p.y)) / (img.height - 1)) * 100 } };
 }
 
-/** Median color in a small square around a point, so paper texture and specks don't skew it. */
-function regionColor(img: ImageData, xPct: number, yPct: number): RGB {
-  const r = Math.max(2, Math.round(Math.min(img.width, img.height) * 0.012));
+/** The color you see from a step back: average of the area around a point, leaving out the lightest
+ *  and darkest fifth (paper texture, specks), so the mixed pixels blend into one color. */
+function regionColor(img: ImageData, xPct: number, yPct: number, size: number): RGB {
+  const r = Math.max(2, Math.round(Math.min(img.width, img.height) * size));
   const cx = Math.round((xPct / 100) * (img.width - 1)), cy = Math.round((yPct / 100) * (img.height - 1));
-  const ch: number[][] = [[], [], []];
+  const px: number[][] = [];
   for (let y = Math.max(0, cy - r); y <= Math.min(img.height - 1, cy + r); y++)
     for (let x = Math.max(0, cx - r); x <= Math.min(img.width - 1, cx + r); x++) {
+      if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) continue;
       const i = (y * img.width + x) * 4;
-      for (let k = 0; k < 3; k++) ch[k].push(img.data[i + k]);
+      px.push([toLin(img.data[i]), toLin(img.data[i + 1]), toLin(img.data[i + 2])]);
     }
-  return ch.map((a) => a.sort((p, q) => p - q)[a.length >> 1] ?? 0) as RGB;
+  px.sort((p, q) => p[0] + p[1] + p[2] - (q[0] + q[1] + q[2]));
+  const keep = px.slice(Math.floor(px.length * 0.2), Math.max(1, Math.ceil(px.length * 0.8)));
+  return [0, 1, 2].map((k) => toSrgb(keep.reduce((t, p) => t + p[k], 0) / keep.length)) as RGB;
 }
+
+const SIZES = [['S', 0.008], ['M', 0.02], ['L', 0.045]] as const;
 
 export function ColorMatch({ draft, current, onChange }: { draft: string | null; current: string | null; onChange: (hex: string) => void }) {
   const [suggest, setSuggest] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [pin, setPin] = useState<{ x: number; y: number; hex: string } | null>(null);
+  const [size, setSize] = useState<number>(SIZES[1][1]);
   const imgRef = useRef<ImageData | null>(null);
   const gainsRef = useRef<[number, number, number]>([1, 1, 1]);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -77,9 +84,9 @@ export function ColorMatch({ draft, current, onChange }: { draft: string | null;
     setPin(null);
     imgRef.current = null;
   }
-  function pick(x: number, y: number) {
+  function pick(x: number, y: number, sz = size) {
     if (!imgRef.current) return;
-    const hex = balance(regionColor(imgRef.current, x, y), gainsRef.current);
+    const hex = balance(regionColor(imgRef.current, x, y, sz), gainsRef.current);
     setPin({ x, y, hex });
     setSuggest(hex);
     onChange(hex);
@@ -98,6 +105,9 @@ export function ColorMatch({ draft, current, onChange }: { draft: string | null;
         <div className="grid gap-2">
           <ImageSampler src={photo} onReady={onReady} onSample={(_h, x, y) => pick(x, y)} marks={pin ? [{ x: pin.x, y: pin.y, hex: pin.hex, label: '' }] : []} maxHeight="55dvh" />
           <div className="flex justify-center gap-2">
+            {SIZES.map(([l, v]) => (
+              <button key={l} type="button" className="filter" aria-pressed={size === v} onClick={() => { setSize(v); if (pin) pick(pin.x, pin.y, v); }}>{l}</button>
+            ))}
             <button type="button" className="btn small" onClick={() => fileRef.current?.click()}><Camera size={16} /> Again</button>
             <button type="button" className="btn small ghost" aria-label="Remove photo" onClick={clearPhoto}><X size={16} /></button>
           </div>
@@ -112,7 +122,7 @@ export function ColorMatch({ draft, current, onChange }: { draft: string | null;
           {draft !== suggest && <button type="button" className="btn small ghost" onClick={() => onChange(suggest)}>Use</button>}
         </div>
       )}
-      <ColorEditor value={draft} compareTo={current} onChange={onChange} />
+      <ColorEditor value={draft} compareTo={current} onChange={onChange} rgb />
     </div>
   );
 }

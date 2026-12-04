@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { hexToRgb, hsvToRgb, normalizeHex, rgbToHex, rgbToHsv, isHex } from '@/lib/color';
 import { Flower } from './Flower';
 
-export function ColorEditor({ value, onChange, compareTo }: { value: string | null; onChange: (hex: string) => void; compareTo?: string | null }) {
+export function ColorEditor({ value, onChange, compareTo, rgb }: { value: string | null; onChange: (hex: string) => void; compareTo?: string | null; rgb?: boolean }) {
   const start = isHex(value) ? value : '#cdbcff';
   const [hsv, setHsv] = useState(() => rgbToHsv(hexToRgb(start)));
   const [text, setText] = useState(start);
@@ -27,6 +27,16 @@ export function ColorEditor({ value, onChange, compareTo }: { value: string | nu
   };
   const [h, s, v] = hsv;
   const hex = rgbToHex(hsvToRgb(h, s, v));
+  const cur = hexToRgb(hex);
+  const setChannel = (k: number, val: number) => {
+    const next = [...cur];
+    next[k] = val;
+    const nh = rgbToHex(next);
+    last.current = nh;
+    setHsv(rgbToHsv(hexToRgb(nh)));
+    setText(nh);
+    onChange(nh);
+  };
 
   const drag = (el: HTMLElement, e: React.PointerEvent, fn: (x: number, y: number) => void) => {
     el.setPointerCapture(e.pointerId);
@@ -47,7 +57,7 @@ export function ColorEditor({ value, onChange, compareTo }: { value: string | nu
   };
 
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3" style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}>
       <div className="flex items-center gap-4">
         <Flower hex={hex} size={84} face split={compareTo && compareTo !== hex ? compareTo : undefined} />
         <div className="grid gap-1 text-sm">
@@ -108,6 +118,13 @@ export function ColorEditor({ value, onChange, compareTo }: { value: string | nu
         <span>Saturation {Math.round(s * 100)}%</span>
         <input type="range" min={0} max={100} value={Math.round(s * 100)} onChange={(e) => emit(h, +e.target.value / 100, v)} />
       </label>
+      {rgb &&
+        (['Red', 'Green', 'Blue'] as const).map((name, k) => (
+          <label key={name} className="label">
+            <span>{name} {cur[k]}</span>
+            <input type="range" min={0} max={255} value={cur[k]} style={{ accentColor: ['#e0465a', '#3fae6a', '#4a7fe0'][k] }} onChange={(e) => setChannel(k, +e.target.value)} />
+          </label>
+        ))}
     </div>
   );
 }

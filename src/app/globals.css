@@ -285,3 +285,6 @@ a { color: var(--lav-deep); }
 .view-toggle button { display: grid; place-items: center; width: 34px; height: 30px; background: var(--field); color: var(--ink-soft); border: 0; padding: 0; }
 .view-toggle button + button { border-left: 2px solid var(--ink); }
 .view-toggle button[aria-pressed='true'] { background: var(--butter); color: #2f2734; }
+
+/* sliders: no text selection or callout while dragging on iOS */
+input[type="range"] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }

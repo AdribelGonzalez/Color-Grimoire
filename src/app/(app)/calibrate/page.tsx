@@ -124,7 +124,7 @@ export default function CalibratePage() {
             {mode === 'chart' ? (
               <ColorMatch key={entry.key} draft={draft} current={current} onChange={setDraft} />
             ) : (
-              <ColorEditor value={draft} compareTo={base} onChange={setDraft} />
+              <ColorEditor value={draft} compareTo={base} onChange={setDraft} rgb />
             )}
 
             <div className="flex flex-wrap items-center gap-2">
