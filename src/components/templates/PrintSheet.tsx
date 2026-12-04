@@ -626,13 +626,14 @@ interface PK {
 }
 const BN_CHOICES = Array.from({ length: BLEND_MAX - BLEND_MIN + 1 }, (_, i) => BLEND_MIN + i);
 const normCode = (c: string) => c.trim().toUpperCase();
-/** A page's colors: its palette (as markers, when the planner gave them codes) and its pins. */
-const pageColors = (src: Sources, p: TPlan) => [...(p.colors ?? src.pal.get(p.palKey)?.colors ?? []), ...p.pins.map((x) => ({ code: x.code, hex: x.hex, name: '' }))];
-/** My saved blends made from this palette, or whose colors are all on this page. */
+/** A page's colors: its palette (as markers, when the planner gave them codes) and its pins (a blend's: each of its colors). */
+const pageColors = (src: Sources, p: TPlan) => [...(p.colors ?? src.pal.get(p.palKey)?.colors ?? []), ...p.pins.flatMap((x) => x.blend ? x.blend.colors : [{ code: x.code, hex: x.hex, name: '' }])];
+/** My saved blends made from this palette, used on this page, or whose colors are all on this page. */
 function blendsFor(src: Sources, pal: TPalette, plan?: TPlan): Blend[] {
   const pid = pal.key.startsWith('p:') ? pal.key.slice(2) : null;
   const codes = new Set((plan ? pageColors(src, plan) : pal.colors).map((c) => normCode(c.code)).filter(Boolean));
-  return [...src.blends.values()].filter((b) => (pid && b.palette_id === pid) || (plan && b.colors.some(Boolean) && b.colors.every((c) => !c || codes.has(normCode(c.code)))));
+  const used = new Set(plan?.pins.flatMap((x) => (x.blend?.id ? [x.blend.id] : [])));
+  return [...src.blends.values()].filter((b) => (pid && b.palette_id === pid) || used.has(b.id) || (plan && b.colors.some(Boolean) && b.colors.every((c) => !c || codes.has(normCode(c.code)))));
 }
 /** A page plan's picture, small, for the page chooser. */
 function PagePic({ path }: { path: string | null }) {

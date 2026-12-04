@@ -6,7 +6,8 @@ import { liveHexes } from '@/lib/palettes';
 import { isHex } from '@/lib/color';
 import { loadStash, type StashEntry } from '@/lib/data';
 import { indexEntries, nearest } from '@/lib/match';
-import { loadLineArt, renderFills } from '@/lib/fill';
+import { loadLineArt, renderFills, type Aim } from '@/lib/fill';
+import { cleanBlend, legendOf, needsBlendUpdate, usedColors } from '@/lib/pinBlend';
 import { loadBlends, type Blend } from '@/lib/library/blends';
 import { loadPatterns, type Pattern } from '@/lib/library/patterns';
 import { loadMarkers, type Markers } from '@/lib/library/markers';
@@ -18,7 +19,11 @@ export interface TPalette {
   name: string;
   colors: TColor[];
 }
-export interface TPin { x: number; y: number; code: string; hex: string; fill: boolean }
+/** blend: a blend from the planner (code is then its name, hex its lightest color): which library blend it came from,
+ *  the colors its area uses, light to dark, and its aim */
+export interface TPin { x: number; y: number; code: string; hex: string; fill: boolean; blend?: { id: string | null; colors: TColor[]; aim: Aim | null } }
+/** A blend on the page, for the card's colors: its name and the colors its areas use, kept together. */
+export interface TBlendGroup { name: string; colors: TColor[] }
 export interface TPlan {
   id: string;
   /** "Cozy Corner · p.33", or the plan's title */
@@ -29,6 +34,8 @@ export interface TPlan {
   imagePath: string | null;
   /** the page's colors as markers, when its palette has colors with no marker code (see asMarkers) */
   colors?: TColor[];
+  /** the blends on the page, each with its colors */
+  blends: TBlendGroup[];
 }
 export interface Sources {
   palettes: TPalette[];
@@ -46,7 +53,17 @@ export interface Sources {
 
 interface PalRow { id: string; name: string; palette_colors: { hex: string; label: string | null; position: number; source_key: string | null }[] }
 interface ProjRow { id: string; title: string; book_name: string | null; page_number: number | null; palette_id: string | null; image_path: string | null; books: { title: string } | null }
-interface PinRow { project_id: string; hex: string; label: string; x: number | string; y: number | string; fill: boolean | null; stash_item_id: string | null; created_at: string }
+interface PinRow { project_id: string; hex: string; label: string; x: number | string; y: number | string; fill: boolean | null; stash_item_id: string | null; created_at: string; blend?: unknown }
+const PIN_COLS = 'project_id, hex, label, x, y, fill, stash_item_id, created_at';
+/** My pins, with their blends (update 027); before that update, without. */
+async function myPins(me: string): Promise<PinRow[]> {
+  const sb = supabase();
+  const all = (cols: string) => fetchAll<PinRow>((f, t) => sb.from('project_pins').select(cols).eq('user_id', me).order('created_at').range(f, t) as unknown as PromiseLike<{ data: PinRow[] | null; error: { message: string } | null }>);
+  try { return await all(PIN_COLS + ', blend'); } catch (e) {
+    if (e instanceof Error && needsBlendUpdate(e.message)) return all(PIN_COLS);
+    throw e;
+  }
+}
 
 const chunks = <T,>(a: T[], n = 100) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
@@ -78,7 +95,7 @@ export async function loadSources(): Promise<Sources> {
   const [pals, projs, pins] = await Promise.all([
     sb.from('palettes').select('id, name, palette_colors(hex, label, position, source_key)').eq('user_id', me).order('updated_at', { ascending: false }),
     sb.from('projects').select('id, title, book_name, page_number, palette_id, image_path, books(title)').eq('user_id', me).order('updated_at', { ascending: false }),
-    fetchAll<PinRow>((f, t) => sb.from('project_pins').select('project_id, hex, label, x, y, fill, stash_item_id, created_at').eq('user_id', me).order('created_at').range(f, t)),
+    myPins(me),
   ]);
   if (pals.error) throw new Error(pals.error.message);
   if (projs.error) throw new Error(projs.error.message);
@@ -119,9 +136,10 @@ export async function loadSources(): Promise<Sources> {
     const own = r.palette_id ? pal.get('p:' + r.palette_id) : undefined;
     let palKey = own?.key;
     if (!palKey) {
-      // no palette: the page's own pin colors, each once
+      // no palette: the page's own pin colors, each once (blends have their own groups)
       const seen = new Map<string, TColor>();
       for (const p of rows) {
+        if (cleanBlend(p.blend)) continue;
         const k = (p.label + p.hex).toLowerCase();
         if (!seen.has(k)) seen.set(k, { code: p.label.trim(), hex: p.hex, name: (p.stash_item_id && names.get('s:' + p.stash_item_id)) || '', key: p.stash_item_id ? 's:' + p.stash_item_id : null });
       }
@@ -130,7 +148,13 @@ export async function loadSources(): Promise<Sources> {
     }
     const sub = [own ? `Planned with ${own.name}` : rows.length ? `${rows.length} pins, no palette` : 'No palette or pins yet', book && name !== r.title ? r.title : ''].filter(Boolean).join(' · ');
     const colors = own && entries && own.colors.some(noCode) ? asMarkers(own.colors, r.id, entries) : undefined;
-    return { id: r.id, name, sub, palKey, imagePath: r.image_path, pins: rows.map((p) => ({ x: +p.x, y: +p.y, code: p.label.trim(), hex: p.hex, fill: !!p.fill })), colors };
+    const pinRows = rows.map((p) => ({ ...p, blend: cleanBlend(p.blend) }));
+    const pins: TPin[] = pinRows.map((p) => ({
+      x: +p.x, y: +p.y, code: p.label.trim(), hex: p.hex, fill: !!p.fill,
+      ...(p.blend ? { blend: { id: p.blend.id, colors: usedColors(p.blend).map(tc), aim: p.blend.aim ?? null } } : {}),
+    }));
+    const blends = legendOf(pinRows).flatMap((l) => (l.kind === 'blend' ? [{ name: l.name, colors: l.colors.map(tc) }] : []));
+    return { id: r.id, name, sub, palKey, imagePath: r.image_path, pins, colors, blends };
   });
   const [libs, markers] = await Promise.all([lib, mks]);
   return {
@@ -138,6 +162,8 @@ export async function loadSources(): Promise<Sources> {
     blends: new Map((libs?.[0] ?? []).map((b) => [b.id, b])), patterns: new Map((libs?.[1] ?? []).map((p) => [p.id, p])), libLoaded: !!libs, markers,
   };
 }
+
+const tc = (c: { code: string; hex: string; name: string; key: string | null }): TColor => ({ code: c.code, hex: c.hex, name: c.name, key: c.key });
 
 // ------------------------------------------------------------------ a page's palette as markers, like the planner's "Color to drop"
 /** The supply set the planner plans this page with (ColorToDrop's SET_KEY, remembered on this device). */
@@ -170,7 +196,8 @@ export interface TArt { lineUrl: string; fillUrl: string; aspect: number }
 const arts = new Map<string, TArt | null>();
 const loading = new Map<string, Promise<TArt | null>>();
 /** Plan id + its fills, so a changed plan gets a fresh picture. */
-const artKey = (p: TPlan) => p.id + '|' + p.imagePath + '|' + p.pins.filter((x) => x.fill).map((x) => `${x.x},${x.y},${x.hex}`).join(';');
+const artKey = (p: TPlan) => p.id + '|' + p.imagePath + '|' + p.pins.filter((x) => x.fill)
+  .map((x) => `${x.x},${x.y},${x.hex}${x.blend ? `,${x.blend.colors.map((c) => c.hex).join('-')},${x.blend.aim ?? ''}` : ''}`).join(';');
 
 async function makeArt(p: TPlan): Promise<TArt | null> {
   // a stored picture gets a signed link; a full link (or a local one) is used as it is
@@ -186,7 +213,7 @@ async function makeArt(p: TPlan): Promise<TArt | null> {
   const fills = p.pins.filter((x) => x.fill);
   if (!fills.length) return { lineUrl, fillUrl: lineUrl, aspect };
   const art = await loadLineArt(lineUrl);
-  const paint = renderFills(art, fills.map((f) => ({ x: f.x, y: f.y, hex: f.hex })));
+  const paint = renderFills(art, fills.map((f) => ({ x: f.x, y: f.y, hex: f.hex, blend: f.blend ? { hexes: f.blend.colors.map((c) => c.hex), aim: f.blend.aim } : null })));
   const c = document.createElement('canvas');
   c.width = art.w; c.height = art.h;
   const g = c.getContext('2d')!;

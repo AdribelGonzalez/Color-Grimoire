@@ -199,9 +199,14 @@ export function paletteCard(size: number, slot: { title: string; colors: (TColor
 }
 
 // ------------------------------------------------------------------ page palette: the planned page with its pins, and its colors (4 × 5.25 in)
-export interface PagePin { x: number; y: number; code: string; hex: string }
+/** dots: a blend's pin (code is then the blend's name): the colors its area uses, light to dark */
+export interface PagePin { x: number; y: number; code: string; hex: string; dots?: string[] }
+/** A blend on the page: its colors stay together on the card, outlined, under its name. */
+export interface PageGroup { name: string; colors: TColor[] }
 export interface PageSlot {
   title: string; label: string; colors: TColor[]; pins: PagePin[];
+  /** the page's blends, after its colors */
+  groups?: PageGroup[];
   /** the set every color comes from, for the footer */
   foot?: string;
   /** line art (B&W) and the page with its fills (Filled); null while loading */
@@ -209,15 +214,48 @@ export interface PageSlot {
   /** fill the rest of a partial last row with empty spots, to write in extra colors */
   pad?: boolean;
 }
-export function pagePalette(slot: PageSlot, ctx: Ctx, { w = 288, h = 378, perRow = 8, artH = 240 } = {}): string {
+/** A spot under the page: a color, an empty spot that moves a blend on to the next row (skip), or one of blend g's colors. */
+interface Cell { c: TColor | null; skip?: boolean; g?: number }
+/** The page's colors, then each blend's colors together; a blend that fits on a row starts a new row rather than split. */
+function pageCells(colors: TColor[], groups: PageGroup[], perRow: number): Cell[] {
+  const cells: Cell[] = colors.map((c) => ({ c }));
+  groups.forEach((g, gi) => {
+    const col = cells.length % perRow;
+    if (col && g.colors.length <= perRow && col + g.colors.length > perRow) while (cells.length % perRow) cells.push({ c: null, skip: true });
+    for (const c of g.colors) cells.push({ c, g: gi });
+  });
+  return cells;
+}
+/** Spots this big (pt) or bigger are easy to color in and to read; smaller, and the card tries another layout. */
+const GOOD_SPOT = 17.9;
+interface PageLayout { perRow: number; artH: number; cells: Cell[]; rows: number; colW: number; pitchY: number; sz: number }
+/** How the colors sit under the page. Most pages keep the usual card: the page at full size and 8 spots a row.
+ *  When the spots would come out too small (lots of colors, or blends that need rows of their own), the card
+ *  tries 10, then 12 spots a row, then a slightly shorter page with more room for rows, and keeps the first
+ *  layout with good-sized spots that doesn't break a blend over two rows (if none does, the biggest spots). */
+function pageLayout(slot: PageSlot, w: number, h: number, perRow: number, artH: number, boxTop: number): PageLayout {
+  const groups = slot.groups ?? [], footH = slot.foot ? 12 : 0, longest = Math.max(0, ...groups.map((g) => g.colors.length));
+  const one = (perRow: number, artH: number) => {
+    const cells = pageCells(slot.colors, groups, perRow), rows = Math.max(1, Math.ceil(cells.length / perRow)), colW = (w - 24) / perRow;
+    const pitchY = (h - (boxTop + artH + 8) - 6 - footH) / rows;
+    // a row with a blend needs a little more height, for its outline and name
+    const sz = Math.min(28, pitchY - (groups.length ? 22 : 16), colW - 4);
+    // (a broken blend counts as a point smaller, so of two layouts with the same spots, the unbroken one wins)
+    return { lay: { perRow, artH, cells, rows, colW, pitchY, sz }, ok: sz >= GOOD_SPOT && longest <= perRow, score: sz - (longest > perRow ? 1 : 0) };
+  };
+  const tries = [0, 24, 48, 72].flatMap((less) => [0, 2, 4].map((more) => one(perRow + more, artH - less)));
+  return (tries.find((t) => t.ok) ?? tries.reduce((b, t) => (t.score > b.score + 0.5 ? t : b))).lay;
+}
+export function pagePalette(slot: PageSlot, ctx: Ctx, { w = 288, h = 378, perRow: perRow0 = 8, artH: artH0 = 240 } = {}): string {
   let s = '';
   const f = FONTS[ctx.font], mode = ctx.mode;
   const bw = Math.min(ratio(slot.label, LABEL) * 5.6, w * 0.45);
   const lx = 12 + ratio('Palette', LABEL) * 7.8 + 5;
   s += T(12, 19, 'Palette', 7.8) + dots(lx - 1, 19.7, w - 12 - bw - 6, 19.7);
   s += T(lx + 1, 17.8, slot.title, fit(slot.title, w - 12 - bw - 8 - lx, 11, f), f) + T(w - 12, 19, slot.label, Math.min(5.6, (w * 0.45) / Math.max(ratio(slot.label, LABEL), 0.01)), LABEL, { anchor: 'end' });
-  // the page fits a box (w - 24) wide and artH tall, centered
   const boxW = w - 24, boxTop = 27;
+  const lay = pageLayout(slot, w, h, perRow0, artH0, boxTop), { perRow, artH } = lay;
+  // the page fits a box (w - 24) wide and artH tall, centered
   let aw = artH * slot.aspect, ah = artH;
   if (aw > boxW) { aw = boxW; ah = boxW / slot.aspect; }
   const ax = (w - aw) / 2, ay = boxTop + (artH - ah) / 2;
@@ -228,21 +266,75 @@ export function pagePalette(slot: PageSlot, ctx: Ctx, { w = 288, h = 378, perRow
     const ps = 5;
     for (const p of slot.pins) {
       if (!p.code) continue;
-      const tw = ratio(p.code, f) * ps + 3.4, th = ps + 1.8, px = ax + (p.x / 100) * aw, py = ay + (p.y / 100) * ah;
+      const th = ps + 1.8, px = ax + (p.x / 100) * aw, py = ay + (p.y / 100) * ah;
+      if (p.dots?.length) {
+        // a blend: its name, then a dot of each color (past 6 colors, one little bar instead, so the tag stays short),
+        // in an edge that runs light to dark. Near the card's sides it slides inward so it isn't cut off.
+        const k = p.dots.length, nw = ratio(p.code, f) * ps, dr = ps * 0.34, bar = k > 6;
+        const runW = (bar ? 6 : k) * (dr * 2 + 0.8) - 0.8, tw = 1.7 + nw + 0.8 + runW + 1.9;
+        const x0 = Math.max(4, Math.min(px - tw / 2, w - 4 - tw)), rx = x0 + 1.7 + nw + 0.8;
+        let grad = '';
+        if (mode !== 'bw' && k > 1) {
+          const stops = p.dots.map((d, i) => `<stop offset="${(i / (k - 1)).toFixed(3)}" stop-color="${d}"/>`).join(''), id = 'pb' + hash(stops);
+          s += `<defs><linearGradient id="${id}" x1="0" x2="1">${stops}</linearGradient></defs>`;
+          grad = `url(#${id})`;
+        }
+        s += `<rect x="${n2(x0)}" y="${n2(py - th / 2)}" width="${n2(tw)}" height="${n2(th)}" rx="${n2(th / 2)}" fill="#fff" stroke="${mode === 'bw' ? '#000' : grad || p.dots[0]}" stroke-width="${mode === 'bw' ? 0.45 : 0.9}"/>`;
+        s += T(x0 + 1.7, py + 0.1, p.code, ps, f, { extra: 'dominant-baseline="central"' });
+        // in black & white the dots (or bar) are left white, to color in
+        if (bar) s += `<rect x="${n2(rx)}" y="${n2(py - dr)}" width="${n2(runW)}" height="${n2(dr * 2)}" rx="${n2(dr)}" fill="${mode === 'bw' ? '#fff' : grad || p.dots[0]}" stroke="#000" stroke-width="0.3"/>`;
+        else p.dots.forEach((d, i) => { s += `<circle cx="${n2(rx + dr + i * (dr * 2 + 0.8))}" cy="${n2(py)}" r="${n2(dr)}" fill="${mode === 'bw' ? '#fff' : d}" stroke="#000" stroke-width="0.3"/>`; });
+        continue;
+      }
+      const tw = ratio(p.code, f) * ps + 3.4;
       s += `<rect x="${n2(px - tw / 2)}" y="${n2(py - th / 2)}" width="${n2(tw)}" height="${n2(th)}" rx="${n2(th / 2)}" fill="#fff" stroke="${mode === 'bw' ? '#000' : p.hex}" stroke-width="${mode === 'bw' ? 0.45 : 0.9}"/>`;
       s += T(px, py + 0.1, p.code, ps, f, { anchor: 'middle', extra: 'dominant-baseline="central"' });
     }
   }
   if (slot.foot) s += setFoot(w / 2, h - 9, slot.foot, w - 24, 'middle').svg;
-  const n = slot.colors.length;
+  // the colors, then each blend's colors together
+  const groups = slot.groups ?? [], { cells, rows, colW, pitchY } = lay, n = cells.length;
   if (!n) return s;
-  const rows = Math.ceil(n / perRow), colW = (w - 24) / perRow;
-  const top = boxTop + artH + 8, avail = h - top - 6 - (slot.foot ? 12 : 0), pitchY = avail / rows;
-  const sz = Math.max(8, Math.min(28, pitchY - 16, colW - 4));
+  const top = boxTop + artH + 8, sz = Math.max(8, lay.sz);
   const total = slot.pad ? rows * perRow : n;
+  const inRow = (r: number) => { let m = Math.min(perRow, total - r * perRow); while (m > 0 && cells[r * perRow + m - 1]?.skip) m--; return m; };
+  const cxOf = (j: number) => w / 2 + ((j % perRow) - (inRow(Math.floor(j / perRow)) - 1) / 2) * colW;
+  const cyOf = (r: number) => top + pitchY * r + sz / 2 + 2;
+  // each blend: an outline around its colors (one on each row it's on), with its name and a little gradient bar in the top edge
+  const segs: { gi: number; r: number; xa: number; xb: number; first: boolean }[] = [];
+  groups.forEach((_, gi) => {
+    const rowsOf = new Map<number, number[]>();
+    cells.forEach((c, j) => { if (c.g === gi) { const r = Math.floor(j / perRow); rowsOf.set(r, [...(rowsOf.get(r) ?? []), j]); } });
+    [...rowsOf].forEach(([r, js], k) => segs.push({ gi, r, xa: cxOf(js[0]) - colW / 2 + 1.5, xb: cxOf(js[js.length - 1]) + colW / 2 - 1.5, first: k === 0 }));
+  });
+  for (const sg of segs) {
+    const g = groups[sg.gi], { xa, xb } = sg, cy = cyOf(sg.r);
+    const ya = cy - sz / 2 - 4.5, yb = cy + sz / 2 + (mode === 'fill' ? 4 : 11);
+    s += rect(xa, ya, xb - xa, yb - ya, 5, 0.6);
+    // a short blend's name may run on past its outline, up to the next blend on the row (or the card's edge);
+    // a name that still doesn't fit is shortened
+    const room = segs.reduce((m, o) => (o.r === sg.r && o.xa > xa ? Math.min(m, o.xa) : m), w - 8) - 3 - (xa + 6);
+    let name = g.name, ns = Math.min(5.6, room / Math.max(ratio(name, NAMEF), 0.01));
+    if (ns < 4.2) {
+      ns = 4.2;
+      while (name.length > 1 && ratio(name + '…', NAMEF) * ns > room) name = name.slice(0, -1).trimEnd();
+      name += '…';
+    }
+    const nw = ratio(name, NAMEF) * ns;
+    // the gradient bar, on the blend's first row when it fits inside the outline after the name
+    const barW = sg.first ? Math.min(22, xb - (xa + 6 + nw + 3) - 4) : 0, hasBar = barW >= 6;
+    s += `<rect x="${n2(xa + 4)}" y="${n2(ya - ns * 0.62)}" width="${n2(nw + 4 + (hasBar ? barW + 3 : 0))}" height="${n2(ns * 1.24)}" fill="#fff"/>`;
+    s += T(xa + 6, ya + 0.1, name, ns, NAMEF, { extra: 'dominant-baseline="central"' });
+    if (hasBar) {
+      const hexes = g.colors.map((c) => c.hex), stops = hexes.map((hx, i) => `<stop offset="${(hexes.length === 1 ? 0 : i / (hexes.length - 1)).toFixed(3)}" stop-color="${hx}"/>`).join('');
+      const id = 'pg' + hash(stops);
+      if (!isBW(mode)) s += `<defs><linearGradient id="${id}" x1="0" x2="1">${stops}</linearGradient></defs>`;
+      s += rect(xa + 6 + nw + 3, ya - 1.7, barW, 3.4, 1.7, 0.45, isBW(mode) ? 'none' : `url(#${id})`);
+    }
+  }
   for (let j = 0; j < total; j++) {
-    const r = Math.floor(j / perRow), i = j % perRow, inRow = Math.min(perRow, total - r * perRow);
-    const cx = w / 2 + (i - (inRow - 1) / 2) * colW, cy = top + pitchY * r + sz / 2 + 2, c = slot.colors[j];
+    if (cells[j]?.skip) continue;
+    const cx = cxOf(j), cy = cyOf(Math.floor(j / perRow)), c = cells[j]?.c;
     s += swatch(cx, cy, sz, c ?? null, j, ctx);
     if (!c) s += dots(cx - colW * 0.32, cy + sz / 2 + 8, cx + colW * 0.32, cy + sz / 2 + 8);
     else if (mode !== 'fill' && c.code) s += T(cx, cy + sz / 2 + 8, c.code, fit(c.code, colW - 2, 7, f), f, { anchor: 'middle' });

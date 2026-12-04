@@ -1,10 +1,15 @@
 'use client';
 // Paint-bucket fill for line art: find the white area under a tap (bounded by dark lines)
-// and paint it. Fills are recomputed from the image + pin positions, so only pins are stored.
+// and paint it, in one color or as a blend's gradient. Fills are recomputed from the image + pin
+// positions, so only pins are stored.
 import { hexToRgb } from './color';
 
 export interface LineArt { w: number; h: number; wall: Uint8Array } // wall[i] = 1 where there's a line
-export interface FillSpec { x: number; y: number; hex: string } // x/y in % of the image
+/** Which way a blend runs across its area: from its light end (x1, y1) to its dark end (x2, y2), each an
+ *  offset from the pin in % of the image, so the aim moves with the pin. */
+export type Aim = [number, number, number, number];
+/** x/y in % of the image. blend: its colors light to dark; aim null = light at the top of the area, dark at the bottom. */
+export interface FillSpec { x: number; y: number; hex: string; blend?: { hexes: string[]; aim?: Aim | null } | null }
 
 const MAX_SIDE = 1400; // work at a reduced size: fast on iPad, still smooth on screen
 
@@ -28,44 +33,123 @@ export async function loadLineArt(src: string, threshold = 170): Promise<LineArt
   return { w, h, wall };
 }
 
-/** Scanline flood fill from (sx, sy) over non-line pixels. Returns the region mask. */
-export function regionAt(art: LineArt, xPct: number, yPct: number): Uint8Array | null {
-  const { w, h, wall } = art;
-  let sx = Math.min(w - 1, Math.max(0, Math.round((xPct / 100) * w)));
-  let sy = Math.min(h - 1, Math.max(0, Math.round((yPct / 100) * h)));
-  // tapped right on a line? step to the nearest open pixel
-  if (wall[sy * w + sx]) {
-    let found = false;
-    for (let r = 1; r <= 8 && !found; r++) {
-      for (let dy = -r; dy <= r && !found; dy++) for (let dx = -r; dx <= r && !found; dx++) {
-        const x = sx + dx, y = sy + dy;
-        if (x >= 0 && y >= 0 && x < w && y < h && !wall[y * w + x]) { sx = x; sy = y; found = true; }
+// ------------------------------------------------------------------ areas
+// Every open patch of the page, found once per picture: then a fill (or dragging a fill's label around,
+// or aiming a blend) is a lookup instead of a fresh flood fill each time.
+interface Areas {
+  /** area number of each pixel, -1 on a line */
+  id: Int32Array;
+  /** the pixels of area a are px[start[a]] … px[start[a + 1] - 1] */
+  start: Int32Array;
+  px: Int32Array;
+  /** per area: min x, min y, max x, max y */
+  box: Int32Array;
+}
+const found = new WeakMap<LineArt, Areas>();
+
+function areasOf(art: LineArt): Areas {
+  const got = found.get(art);
+  if (got) return got;
+  const { w, h, wall } = art, N = w * h;
+  const id = new Int32Array(N).fill(-1);
+  let n = 0;
+  const stack: number[] = [];
+  for (let p0 = 0; p0 < N; p0++) {
+    if (wall[p0] || id[p0] >= 0) continue;
+    const a = n++;
+    stack.push(p0 % w, (p0 / w) | 0);
+    // scanline flood fill over open pixels not yet in an area
+    while (stack.length) {
+      const y = stack.pop()!, x0 = stack.pop()!;
+      const row = y * w;
+      let x = x0;
+      while (x >= 0 && !wall[row + x] && id[row + x] < 0) x--;
+      x++;
+      let up = false, down = false;
+      for (; x < w && !wall[row + x] && id[row + x] < 0; x++) {
+        id[row + x] = a;
+        if (y > 0) {
+          const o = row - w + x, open = !wall[o] && id[o] < 0;
+          if (open && !up) { stack.push(x, y - 1); up = true; } else if (!open) up = false;
+        }
+        if (y < h - 1) {
+          const o = row + w + x, open = !wall[o] && id[o] < 0;
+          if (open && !down) { stack.push(x, y + 1); down = true; } else if (!open) down = false;
+        }
       }
     }
-    if (!found) return null;
   }
-  const region = new Uint8Array(w * h);
-  const stack = [sx, sy];
-  while (stack.length) {
-    const y = stack.pop()!, x0 = stack.pop()!;
-    let x = x0;
-    const row = y * w;
-    while (x >= 0 && !wall[row + x] && !region[row + x]) x--;
-    x++;
-    let up = false, down = false;
-    for (; x < w && !wall[row + x] && !region[row + x]; x++) {
-      region[row + x] = 1;
-      if (y > 0) {
-        const o = (y - 1) * w + x, open = !wall[o] && !region[o];
-        if (open && !up) { stack.push(x, y - 1); up = true; } else if (!open) up = false;
-      }
-      if (y < h - 1) {
-        const o = (y + 1) * w + x, open = !wall[o] && !region[o];
-        if (open && !down) { stack.push(x, y + 1); down = true; } else if (!open) down = false;
-      }
+  // group the pixels by area (a counting sort), and each area's bounding box
+  const start = new Int32Array(n + 1);
+  for (let p = 0; p < N; p++) if (id[p] >= 0) start[id[p] + 1]++;
+  for (let a = 0; a < n; a++) start[a + 1] += start[a];
+  const px = new Int32Array(start[n]), at = start.slice(0, n);
+  const box = new Int32Array(n * 4);
+  for (let a = 0; a < n; a++) { box[a * 4] = w; box[a * 4 + 1] = h; box[a * 4 + 2] = -1; box[a * 4 + 3] = -1; }
+  for (let p = 0; p < N; p++) {
+    const a = id[p];
+    if (a < 0) continue;
+    px[at[a]++] = p;
+    const x = p % w, y = (p / w) | 0, b = a * 4;
+    if (x < box[b]) box[b] = x;
+    if (y < box[b + 1]) box[b + 1] = y;
+    if (x > box[b + 2]) box[b + 2] = x;
+    if (y > box[b + 3]) box[b + 3] = y;
+  }
+  const out = { id, start, px, box };
+  found.set(art, out);
+  return out;
+}
+
+/** The area under a point (x/y in % of the image), or -1. A tap right on a line steps to the nearest open pixel. */
+export function areaAt(art: LineArt, xPct: number, yPct: number): number {
+  const { w, h, wall } = art, { id } = areasOf(art);
+  const sx = Math.min(w - 1, Math.max(0, Math.round((xPct / 100) * w)));
+  const sy = Math.min(h - 1, Math.max(0, Math.round((yPct / 100) * h)));
+  if (!wall[sy * w + sx]) return id[sy * w + sx];
+  for (let r = 1; r <= 8; r++) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const x = sx + dx, y = sy + dy;
+      if (x >= 0 && y >= 0 && x < w && y < h && !wall[y * w + x]) return id[y * w + x];
     }
   }
-  return region;
+  return -1;
+}
+
+// ------------------------------------------------------------------ painting
+type Shade = (p: number) => number; // pixel → index into a 256-step color table
+const LUT = 256;
+
+/** The color table of a blend (light to dark, evenly spaced), as packed RGB. */
+function table(hexes: string[]): Uint32Array {
+  const stops = hexes.map(hexToRgb), k = stops.length, t = new Uint32Array(LUT);
+  for (let j = 0; j < LUT; j++) {
+    const seg = (j / (LUT - 1)) * (k - 1), i = Math.min(k - 2, Math.floor(seg)), f = seg - i;
+    const a = stops[i], b = stops[i + 1];
+    t[j] = (Math.round(a[0] + (b[0] - a[0]) * f) << 16) | (Math.round(a[1] + (b[1] - a[1]) * f) << 8) | Math.round(a[2] + (b[2] - a[2]) * f);
+  }
+  return t;
+}
+
+/** Where each pixel of the area sits along the blend, 0 (light) to 1 (dark). */
+function shadeOf(f: FillSpec, a: number, A: Areas, w: number, h: number): Shade {
+  const aim = f.blend?.aim;
+  if (aim) {
+    const x1 = ((f.x + aim[0]) / 100) * w, y1 = ((f.y + aim[1]) / 100) * h;
+    const dx = ((aim[2] - aim[0]) / 100) * w, dy = ((aim[3] - aim[1]) / 100) * h, L2 = dx * dx + dy * dy;
+    if (L2 >= 4) {
+      return (p) => {
+        const t = (((p % w) - x1) * dx + (((p / w) | 0) - y1) * dy) / L2;
+        return t <= 0 ? 0 : t >= 1 ? LUT - 1 : Math.round(t * (LUT - 1));
+      };
+    }
+  }
+  // no aim: light at the top of the area, dark at the bottom
+  const top = A.box[a * 4 + 1], span = Math.max(1, A.box[a * 4 + 3] - top);
+  return (p) => {
+    const t = (((p / w) | 0) - top) / span;
+    return t <= 0 ? 0 : t >= 1 ? LUT - 1 : Math.round(t * (LUT - 1));
+  };
 }
 
 /** Paint all fills (later ones win) onto a transparent canvas the size of the line art. */
@@ -76,21 +160,28 @@ export function renderFills(art: LineArt, fills: FillSpec[], canvas?: HTMLCanvas
   const ctx = c.getContext('2d')!;
   const out = ctx.createImageData(w, h);
   const px = out.data;
+  const A = fills.length ? areasOf(art) : null;
+  const N = w * h;
   for (const f of fills) {
-    const region = regionAt(art, f.x, f.y);
-    if (!region) continue;
-    const [r, g, b] = hexToRgb(f.hex);
-    for (let p = 0; p < region.length; p++) {
-      if (!region[p]) continue;
+    const a = areaAt(art, f.x, f.y);
+    if (a < 0 || !A) continue;
+    const hexes = f.blend?.hexes.length ? f.blend.hexes : [f.hex];
+    const lut = hexes.length > 1 ? table(hexes) : null, shade = lut ? shadeOf(f, a, A, w, h) : null;
+    const [r0, g0, b0] = hexToRgb(hexes[0]);
+    const put = (i: number, at: number) => {
+      if (lut) { const v = lut[shade!(at)]; px[i] = v >> 16; px[i + 1] = (v >> 8) & 255; px[i + 2] = v & 255; }
+      else { px[i] = r0; px[i + 1] = g0; px[i + 2] = b0; }
+      px[i + 3] = 255;
+    };
+    for (let k = A.start[a], end = A.start[a + 1]; k < end; k++) {
+      const p = A.px[k];
+      put(p * 4, p);
       // grow one pixel into the anti-aliased edge so no white halo shows next to the lines
-      const i = p * 4;
-      px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = 255;
       const x = p % w;
-      for (const q of [p - 1, p + 1, p - w, p + w]) {
-        if (q < 0 || q >= region.length || region[q] || (q % w !== x && Math.abs((q % w) - x) > 1)) continue;
-        const j = q * 4;
-        if (px[j + 3] === 0) { px[j] = r; px[j + 1] = g; px[j + 2] = b; px[j + 3] = 255; }
-      }
+      if (x > 0 && A.id[p - 1] !== a && px[(p - 1) * 4 + 3] === 0) put((p - 1) * 4, p - 1);
+      if (x < w - 1 && A.id[p + 1] !== a && px[(p + 1) * 4 + 3] === 0) put((p + 1) * 4, p + 1);
+      if (p >= w && A.id[p - w] !== a && px[(p - w) * 4 + 3] === 0) put((p - w) * 4, p - w);
+      if (p + w < N && A.id[p + w] !== a && px[(p + w) * 4 + 3] === 0) put((p + w) * 4, p + w);
     }
   }
   ctx.putImageData(out, 0, 0);

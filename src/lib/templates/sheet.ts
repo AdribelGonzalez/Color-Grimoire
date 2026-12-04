@@ -218,28 +218,44 @@ export function drawItem(it: Item, src: Sources | null, ctx: Ctx, onArt: () => v
   }
 }
 /** The page card. With a set, the palette and the pins on the page switch together (one page color, one
- *  marker), and Filled shows the page in those markers. */
+ *  marker), and Filled shows the page in those markers. Blends on the page get their own groups of colors,
+ *  and switch with the set too. */
 export function drawPage(plan: TPlan, src: Sources, ctx: Ctx, onArt: () => void, set?: string, pad?: boolean): string {
   const pp = src.pal.get(plan.palKey);
-  let colors: TColor[] = (plan.colors ?? pp?.colors ?? []).slice(0, 32), page = plan;
+  const planned = (plan.colors ?? pp?.colors ?? []).slice(0, 32), plannedGroups = plan.blends ?? [];
+  let colors: TColor[] = planned, groups = plannedGroups, page = plan;
   const want = setFor({ set }, src), k = (c: { code: string; hex: string }) => (c.code + '|' + c.hex).toLowerCase();
   if (want) {
     const each = new Map<string, TColor>();
-    for (const c of [...colors, ...plan.pins.map((p) => ({ code: p.code, hex: p.hex, name: '' }))]) if (!each.has(k(c))) each.set(k(c), c);
+    const pinCols = plan.pins.flatMap((p) => p.blend ? p.blend.colors : [{ code: p.code, hex: p.hex, name: '' }]);
+    for (const c of [...colors, ...pinCols, ...groups.flatMap((g) => g.colors)]) if (!each.has(k(c))) each.set(k(c), c);
     const list = [...each.values()], out = swapToSet(list.map(asL), want).cols;
     const to = new Map(list.map((c, i) => [k(c), out[i] ?? c]));
-    colors = colors.map((c) => to.get(k(c)) ?? c);
-    page = { ...plan, pins: plan.pins.map((p) => { const m = to.get(k(p)); return m ? { ...p, code: p.code && m.code, hex: m.hex } : p; }) };
+    const sw = (c: TColor): TColor => (to.get(k(c)) as TColor | undefined) ?? c;
+    colors = colors.map(sw);
+    groups = groups.map((g) => ({ ...g, colors: g.colors.map(sw) }));
+    page = {
+      ...plan, pins: plan.pins.map((p) => {
+        if (p.blend) { const cols = p.blend.colors.map(sw); return { ...p, hex: cols[0]?.hex ?? p.hex, blend: { ...p.blend, colors: cols } }; }
+        const m = to.get(k(p));
+        return m ? { ...p, code: p.code && m.code, hex: m.hex } : p;
+      }),
+    };
   }
-  const all = [...colors, ...page.pins.filter((p) => p.code).map((p) => ({ code: p.code, hex: p.hex, name: '' }))].map(asL);
+  const all = [...colors, ...page.pins.filter((p) => p.code && !p.blend).map((p) => ({ code: p.code, hex: p.hex, name: '' })), ...groups.flatMap((g) => g.colors)].map(asL);
   const one = want && !missingOf(all, want).length ? want : src.markers ? setOf(all, src.markers.sets) : null;
   // on screen: a dot on each stand-in color, and everything as it looks on the paper
-  colors = onScreen((plan.colors ?? pp?.colors ?? []).slice(0, 32), colors, ctx) as TColor[];
-  if (ctx.paper) page = { ...page, pins: page.pins.map((p) => ({ ...p, hex: inkOn(p.hex, ctx.paper!) })) };
+  colors = onScreen(planned, colors, ctx) as TColor[];
+  groups = groups.map((g, i) => ({ ...g, colors: onScreen(plannedGroups[i].colors, g.colors, ctx) as TColor[] }));
+  if (ctx.paper) {
+    const ink = (h: string) => inkOn(h, ctx.paper!);
+    page = { ...page, pins: page.pins.map((p) => ({ ...p, hex: ink(p.hex), ...(p.blend ? { blend: { ...p.blend, colors: p.blend.colors.map((c) => ({ ...c, hex: ink(c.hex) })) } } : {}) })) };
+  }
   const art = planArt(page, onArt);
   return pagePalette({
-    title: pp?.name ?? plan.name, label: plan.name, colors,
-    pins: page.pins, lineUrl: art?.lineUrl ?? null, fillUrl: art?.fillUrl ?? null, aspect: art?.aspect ?? 0.85, foot: one ? setLabel(one) : undefined, pad,
+    title: pp?.name ?? plan.name, label: plan.name, colors, groups,
+    pins: page.pins.map((p) => (p.blend ? { x: p.x, y: p.y, code: p.code, hex: p.hex, dots: p.blend.colors.map((c) => c.hex) } : p)),
+    lineUrl: art?.lineUrl ?? null, fillUrl: art?.fillUrl ?? null, aspect: art?.aspect ?? 0.85, foot: one ? setLabel(one) : undefined, pad,
   }, ctx);
 }
 

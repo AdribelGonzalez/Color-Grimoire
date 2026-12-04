@@ -5,13 +5,14 @@ import Link from 'next/link';
 import { Copy, Eye, EyeOff, ImagePlus, MapPin, PaintBucket, Paintbrush, Printer, Send, Trash2, Trophy, Undo2, Users, Wand2, ZoomIn, ZoomOut } from 'lucide-react';
 import { isDark, isHex } from '@/lib/color';
 import { loadStash, sortEntries } from '@/lib/data';
-import { loadLineArt, renderFills, type LineArt } from '@/lib/fill';
+import { areaAt, loadLineArt, renderFills, type Aim, type LineArt } from '@/lib/fill';
+import { BLEND_UPDATE_MSG, blendCss, blendHex, cleanBlend, fillSpec, isUsed, legendColors, legendOf, needsBlendUpdate, toggleUse, usedColors, type PinBlend } from '@/lib/pinBlend';
 import { loadPalette } from '@/lib/palettes';
 import { indexEntries, nearest } from '@/lib/match';
 import { createProject, PROJECT_COLS, STATUS, useProjectOptions, type Project } from '@/lib/projects';
 import { currentUserId, downloadImage, removeImage, signedUrl, supabase, uploadImage } from '@/lib/supabase';
 import { colorOnFor, ProjectFields, type ProjectLinks } from '@/components/ProjectFields';
-import { ColorToDrop } from '@/components/ColorToDrop';
+import { ColorToDrop, type DropBrush } from '@/components/ColorToDrop';
 import { Flower } from '@/components/Flower';
 import { InspirationBoard } from '@/components/InspirationBoard';
 import { FinishedSheet } from '@/components/FinishedSheet';
@@ -22,18 +23,25 @@ import { TagInput } from '@/components/TagInput';
 import { tagSuggestions } from '@/lib/tags';
 import { PagePhotoButton, PagePhotoSheet } from '@/components/PagePhoto';
 
-interface Pin { id: string; stash_item_id: string | null; hex: string; label: string; x: number; y: number; note: string | null; fill: boolean; created_at?: string }
-interface Brush { hex: string; label: string; sub?: string }
-const PIN_COLS = 'id, stash_item_id, hex, label, x, y, note, fill, created_at';
+/** blend: a blend from my library instead of one marker (update 027); label is then the blend's name and hex its lightest color in use */
+interface Pin { id: string; stash_item_id: string | null; hex: string; label: string; x: number; y: number; note: string | null; fill: boolean; blend: PinBlend | null; created_at?: string }
+type Brush = DropBrush;
+const PIN_BASE = 'id, stash_item_id, hex, label, x, y, note, fill, created_at';
+const PIN_COLS = PIN_BASE + ', blend';
 
-/** One pin edit that Undo can take back. A removed pin is kept whole so it comes back exactly as it was. */
+/** One pin edit that Undo can take back. A removed pin is kept whole so it comes back exactly as it was.
+ *  blend: a blend area's colors or aim changed (from = how it was). */
 type Edit =
   | { kind: 'add'; pin: Pin }
   | { kind: 'move'; id: string; label: string; from: { x: number; y: number } }
-  | { kind: 'remove'; pin: Pin; index: number };
+  | { kind: 'remove'; pin: Pin; index: number }
+  | { kind: 'blend'; id: string; label: string; what: 'aimed' | 'recolored'; from: PinBlend };
 const MAX_UNDO = 50;
-const editPin = (e: Edit) => (e.kind === 'move' ? e.id : e.pin.id);
+const editPin = (e: Edit) => (e.kind === 'move' || e.kind === 'blend' ? e.id : e.pin.id);
 const xy = (p: { x: number; y: number }) => ({ x: +p.x.toFixed(3), y: +p.y.toFixed(3) });
+const r3 = (n: number) => +n.toFixed(3);
+/** A pin row as saved: the blend only when there is one, so plain pins still save before update 027 is run. */
+const pinRow = ({ id: _id, created_at: _c, blend, ...rest }: Pin) => { void _id; void _c; return { ...rest, ...xy(rest), ...(blend ? { blend } : {}) }; };
 
 async function load(id: string) {
   const sb = supabase();
@@ -45,8 +53,15 @@ async function load(id: string) {
   if (error) throw new Error(error.message);
   if (!project) return null;
   const p = project as unknown as Project;
-  const [{ data: pins }, stash, palette, img, done, me] = await Promise.all([
-    sb.from('project_pins').select(PIN_COLS).eq('project_id', id).order('created_at'),
+  // with blends; before update 027 is run, without (and blends can't be dropped yet)
+  const pinsOf = (cols: string) => sb.from('project_pins').select(cols).eq('project_id', id).order('created_at');
+  const pinsWithBlends = async () => {
+    const r = await pinsOf(PIN_COLS);
+    if (r.error && needsBlendUpdate(r.error.message)) return { ...(await pinsOf(PIN_BASE)), blends: false };
+    return { ...r, blends: true };
+  };
+  const [{ data: pins, blends: blendsReady }, stash, palette, img, done, me] = await Promise.all([
+    pinsWithBlends(),
     loadStash(),
     p.palette_id ? loadPalette(p.palette_id) : Promise.resolve(null),
     signedUrl(p.image_path),
@@ -55,7 +70,8 @@ async function load(id: string) {
   ]);
   return {
     project: p,
-    pins: ((pins ?? []) as Pin[]).map((x) => ({ ...x, x: +x.x, y: +x.y })),
+    pins: ((pins ?? []) as unknown as Pin[]).map((x) => ({ ...x, x: +x.x, y: +x.y, blend: cleanBlend(x.blend) })),
+    blendsReady,
     entries: stash.entries.filter((e) => isHex(e.hex)).sort(sortEntries),
     palette,
     img,
@@ -86,7 +102,11 @@ export default function PlannerPage() {
   // after marking a page Finished: ask for a photo of it (skippable)
   const [finishing, setFinishing] = useState<null | 'prompt' | 'add'>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: string | null; x0: number; y0: number; moved: boolean; pointer: number; from: { x: number; y: number } | null } | null>(null);
+  // start: where the press began (% of the page); aim: set once a drag on the page aims a blend
+  // (the blend area's pin id, or null for a new fill)
+  const drag = useRef<{ id: string | null; x0: number; y0: number; moved: boolean; pointer: number; from: { x: number; y: number } | null; start: { x: number; y: number }; aim?: string | null } | null>(null);
+  // a blend being aimed by a drag (shown live): light at (x1, y1), dark at (x2, y2), in % of the page
+  const [aiming, setAiming] = useState<{ pin: string | null; x1: number; y1: number; x2: number; y2: number } | null>(null);
   // pinch-to-zoom: two fingers zoom + pan, one finger still drops / drags pins
   const viewRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState({ s: 1, x: 0, y: 0 });
@@ -114,6 +134,7 @@ export default function PlannerPage() {
       const [a, b] = [...touches.current.values()];
       pinching.current = true;
       drag.current = null; // a second finger means zoom, never a drop
+      setAiming(null);
       pinch.current = { d0: Math.hypot(a.x - b.x, a.y - b.y), s0: zoom.s, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
     }
   };
@@ -167,20 +188,26 @@ export default function PlannerPage() {
         const pid = savedId(e.id);
         return pid ? pins_().update(xy(e.from)).eq('id', pid) : { error: null };
       }));
+    } else if (e.kind === 'blend') {
+      const hex = blendHex(e.from);
+      setPins((p) => p.map((q) => (same(q, e.id) ? { ...q, blend: e.from, hex } : q)));
+      ({ error } = await save(async () => {
+        const pid = savedId(e.id);
+        return pid ? pins_().update({ blend: e.from, hex }).eq('id', pid) : { error: null };
+      }));
     } else {
       // put the pin back in its old place, with its old id, so older undo steps still find it
       setPins((p) => [...p.slice(0, e.index), e.pin, ...p.slice(e.index)]);
       ({ error } = await save(async () => {
         const pid = savedId(e.pin.id);
         if (!pid) return { error: null };
-        const { id: _old, created_at, ...rest } = e.pin;
-        void _old;
-        return pins_().insert({ ...rest, ...xy(e.pin), id: pid, user_id: await currentUserId(), project_id: id, ...(created_at ? { created_at } : {}) });
+        const { created_at } = e.pin;
+        return pins_().insert({ ...pinRow(e.pin), id: pid, user_id: await currentUserId(), project_id: id, ...(created_at ? { created_at } : {}) });
       }));
     }
     if (error) { toast(`Could not undo: ${error.message}`); reload(); return; }
-    const label = e.kind === 'move' ? e.label : e.pin.label;
-    toast(`Undone: ${e.kind === 'add' ? 'dropped' : e.kind === 'move' ? 'moved' : 'removed'} ${label}`);
+    const label = e.kind === 'move' || e.kind === 'blend' ? e.label : e.pin.label;
+    toast(`Undone: ${e.kind === 'add' ? 'dropped' : e.kind === 'move' ? 'moved' : e.kind === 'blend' ? (e.what === 'aimed' ? 'aimed' : 'changed the colors of') : 'removed'} ${label}`);
   }
   // Ctrl+Z / Cmd+Z, except while typing in a box (that keeps its own undo)
   useEffect(() => {
@@ -203,8 +230,12 @@ export default function PlannerPage() {
   }, [data?.img]);
   useEffect(() => {
     if (!art || !fillRef.current) return;
-    renderFills(art, pins.filter((p) => p.fill).map((p) => ({ x: p.x, y: p.y, hex: p.hex })), fillRef.current);
-  }, [art, pins, showColors]);
+    // while a blend is being aimed, show it aimed as the finger moves
+    const a = aiming, aimOf = (x: number, y: number): Aim | null => (a ? [r3(a.x1 - x), r3(a.y1 - y), r3(a.x2 - x), r3(a.y2 - y)] : null);
+    const fills = pins.filter((p) => p.fill).map((p) => fillSpec(p, a?.pin === p.id ? aimOf(p.x, p.y) : undefined));
+    if (a && !a.pin && brush?.blend) fills.push(fillSpec({ x: a.x1, y: a.y1, hex: brush.hex, blend: brush.blend }, aimOf(a.x1, a.y1)));
+    renderFills(art, fills, fillRef.current);
+  }, [art, pins, showColors, aiming, brush]);
 
   // Stash matches for palette colors, so a palette swatch drops a pin labeled with a real marker code.
   const paletteBrushes: Brush[] = useMemo(() => {
@@ -226,26 +257,31 @@ export default function PlannerPage() {
     return { x: Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100)), y: Math.min(100, Math.max(0, ((e.clientY - r.top) / r.height) * 100)) };
   };
 
-  async function drop(x: number, y: number) {
+  /** Drop the brush at x/y. aim: a blend fill aimed by dragging (offsets from the pin, see Aim). */
+  async function drop(x: number, y: number, aim: Aim | null = null) {
     if (!brush) return toast('Pick a color first');
     const { hex, label } = brush;
     const fill = tool === 'fill';
-    const tmp: Pin = { id: 'tmp-' + Date.now(), stash_item_id: null, hex, label, x, y, note: null, fill };
+    // a pin (not a fill) has nothing to aim
+    const blend = brush.blend ? { ...brush.blend, aim: fill ? aim : null } : null;
+    if (blend && !data!.blendsReady) return toast(BLEND_UPDATE_MSG);
+    const tmp: Pin = { id: 'tmp-' + Date.now(), stash_item_id: null, hex, label, x, y, note: null, fill, blend };
     setPins((p) => [...p, tmp]);
     remember({ kind: 'add', pin: tmp });
     const { data: row, error } = await save(async () => {
       const res = await supabase()
         .from('project_pins')
-        .insert({ user_id: await currentUserId(), project_id: project.id, hex, label, ...xy({ x, y }), fill })
-        .select(PIN_COLS)
+        .insert({ user_id: await currentUserId(), project_id: project.id, hex, label, ...xy({ x, y }), fill, ...(blend ? { blend } : {}) })
+        .select(data!.blendsReady ? PIN_COLS : PIN_BASE)
         .single();
       // recorded before the next save runs, so a quick move/remove/undo of this pin finds it
-      if (res.data) savedIds.current.set(tmp.id, (res.data as Pin).id);
+      if (res.data) savedIds.current.set(tmp.id, (res.data as unknown as Pin).id);
       return res;
     });
-    if (error) { toast(error.message); setPins((p) => p.filter((q) => q.id !== tmp.id)); forget(tmp.id); return; }
-    const saved: Pin = { ...(row as Pin), x, y };
-    setPins((p) => p.map((q) => (q.id === tmp.id ? saved : q)));
+    if (error) { toast(needsBlendUpdate(error.message) ? BLEND_UPDATE_MSG : error.message); setPins((p) => p.filter((q) => q.id !== tmp.id)); forget(tmp.id); return; }
+    const saved: Pin = { ...(row as unknown as Pin), x, y, blend };
+    // keep what changed on screen while it saved (a quick drag, or a blend re-aimed or recolored)
+    setPins((p) => p.map((q) => (q.id === tmp.id ? { ...saved, x: q.x, y: q.y, hex: q.hex, blend: q.blend } : q)));
     setSelected((s) => (s === tmp.id ? saved.id : s));
   }
   async function movePin(pinId: string, from: { x: number; y: number } | null, x: number, y: number) {
@@ -256,6 +292,19 @@ export default function PlannerPage() {
       return pid ? supabase().from('project_pins').update(xy({ x, y })).eq('id', pid) : { error: null };
     });
     if (error) toast(error.message);
+  }
+  /** Change a blend area: which of its colors it uses, or which way it runs. */
+  async function changeBlend(pinId: string, next: PinBlend, what: 'aimed' | 'recolored') {
+    const pin = pins.find((q) => q.id === pinId);
+    if (!pin?.blend) return;
+    remember({ kind: 'blend', id: pinId, label: pin.label, what, from: pin.blend });
+    const hex = blendHex(next);
+    setPins((p) => p.map((q) => (q.id === pinId ? { ...q, blend: next, hex } : q)));
+    const { error } = await save(async () => {
+      const pid = savedId(pinId);
+      return pid ? supabase().from('project_pins').update({ blend: next, hex }).eq('id', pid) : { error: null };
+    });
+    if (error) toast(needsBlendUpdate(error.message) ? BLEND_UPDATE_MSG : error.message);
   }
   async function deletePin(pinId: string) {
     const index = pins.findIndex((q) => q.id === pinId);
@@ -276,7 +325,7 @@ export default function PlannerPage() {
     return { hex, code, name: e?.name || null, line: e ? `${e.brand} ${e.line}`.trim() : null };
   };
   const eyebrow = `${project.books ? `${project.books.artist ?? ''} · ${project.books.title}` : 'Page planner'}${project.page_number ? ` · p.${project.page_number}` : ''}`;
-  const legend = [...new Map(pins.map((p) => [p.label + p.hex, p])).values()].map((p) => ({ ...p, count: pins.filter((q) => q.label === p.label && q.hex === p.hex).length }));
+  const legend = legendOf(pins);
   const sel = pins.find((p) => p.id === selected) ?? null;
 
   return (
@@ -367,8 +416,11 @@ export default function PlannerPage() {
                     {zoom.s > 1 && <button className="btn small" onClick={() => setZoom({ s: 1, x: 0, y: 0 })}>{Math.round(zoom.s * 100)}% · Fit</button>}
                   </span>
                   {brush ? (
-                    <span className="chip"><b>DROPPING</b><span className="inline-block h-3 w-3 rounded-full" style={{ background: brush.hex, border: '1.5px solid var(--ink)' }} /> {brush.label}</span>
+                    <span className="chip"><b>DROPPING</b>{brush.blend
+                      ? <span className="inline-block h-3 w-7 rounded-full" style={{ background: blendCss(usedColors(brush.blend).map((c) => c.hex)), border: '1.5px solid var(--ink)' }} />
+                      : <span className="inline-block h-3 w-3 rounded-full" style={{ background: brush.hex, border: '1.5px solid var(--ink)' }} />} {brush.label}</span>
                   ) : <span className="sub">Pick a color, then tap the page.</span>}
+                  {brush?.blend && tool === 'fill' && mine && <span className="sub text-xs leading-tight">Tap an area, or drag across it: light where you start, dark where you let go.</span>}
                 </div>
                 <div
                   ref={viewRef}
@@ -416,20 +468,29 @@ export default function PlannerPage() {
                     const target = (e.target as HTMLElement).closest('[data-pin]') as HTMLElement | null;
                     e.currentTarget.setPointerCapture(e.pointerId);
                     const pin = target ? pins.find((q) => q.id === target.dataset.pin) : undefined;
-                    drag.current = { id: target?.dataset.pin ?? null, x0: e.clientX, y0: e.clientY, moved: false, pointer: e.pointerId, from: pin ? { x: pin.x, y: pin.y } : null };
+                    drag.current = { id: target?.dataset.pin ?? null, x0: e.clientX, y0: e.clientY, moved: false, pointer: e.pointerId, from: pin ? { x: pin.x, y: pin.y } : null, start: pos(e) };
                   }}
                   onPointerMove={(e) => {
                     const d = drag.current;
                     if (!d || d.pointer !== e.pointerId) return;
-                    if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 6) d.moved = true;
-                    if (d.id && d.moved) {
-                      const { x, y } = pos(e);
-                      setPins((p) => p.map((q) => (q.id === d.id ? { ...q, x, y } : q)));
+                    if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 6) {
+                      d.moved = true;
+                      // a drag on the page aims a blend: the selected blend area when it starts inside it,
+                      // otherwise a new fill with the blend being dropped
+                      if (!d.id && art) {
+                        const at = areaAt(art, d.start.x, d.start.y);
+                        d.aim = at < 0 ? undefined : sel?.fill && sel.blend && areaAt(art, sel.x, sel.y) === at ? sel.id : tool === 'fill' && brush?.blend ? null : undefined;
+                      }
                     }
+                    if (!d.moved) return;
+                    const { x, y } = pos(e);
+                    if (d.id) setPins((p) => p.map((q) => (q.id === d.id ? { ...q, x, y } : q)));
+                    else if (d.aim !== undefined) setAiming({ pin: d.aim, x1: d.start.x, y1: d.start.y, x2: x, y2: y });
                   }}
                   onPointerUp={(e) => {
                     const d = drag.current;
                     drag.current = null;
+                    setAiming(null);
                     if (!d || pinching.current) return;
                     const { x, y } = pos(e);
                     if (d.id) {
@@ -438,9 +499,14 @@ export default function PlannerPage() {
                     } else if (!d.moved) {
                       setSelected(null);
                       if (show || tool === 'fill') drop(x, y);
+                    } else if (d.aim !== undefined) {
+                      // light where the drag started, dark where it ended
+                      const s0 = d.start, p = d.aim ? pins.find((q) => q.id === d.aim) : null;
+                      if (p?.blend) changeBlend(p.id, { ...p.blend, aim: [r3(s0.x - p.x), r3(s0.y - p.y), r3(x - p.x), r3(y - p.y)] }, 'aimed');
+                      else if (!d.aim) drop(s0.x, s0.y, [0, 0, r3(x - s0.x), r3(y - s0.y)]);
                     }
                   }}
-                  onPointerCancel={() => (drag.current = null)}
+                  onPointerCancel={() => { drag.current = null; setAiming(null); }}
                   onContextMenu={(e) => e.preventDefault()}
                 >
                   <img src={showDone && data.done ? data.done : data.img} alt={project.title} draggable={false} />
@@ -451,10 +517,38 @@ export default function PlannerPage() {
                       style={{ mixBlendMode: 'multiply', opacity: showColors ? 1 : 0, width: '100%', height: '100%' }}
                     />
                   )}
+                  {aiming && (() => {
+                    // the drag that aims a blend: a dotted line from its light end to its dark end
+                    const used = (() => { const b = aiming.pin ? pins.find((q) => q.id === aiming.pin)?.blend : brush?.blend; return b ? usedColors(b) : []; })();
+                    const k = 1 / zoom.s, at = (v: number) => `${v}%`;
+                    return (
+                      <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" style={{ zIndex: 4 }} aria-hidden>
+                        <line x1={at(aiming.x1)} y1={at(aiming.y1)} x2={at(aiming.x2)} y2={at(aiming.y2)} stroke="#fffbf3" strokeWidth={6 * k} strokeLinecap="round" />
+                        <line x1={at(aiming.x1)} y1={at(aiming.y1)} x2={at(aiming.x2)} y2={at(aiming.y2)} stroke="#2f2734" strokeWidth={2.5 * k} strokeLinecap="round" strokeDasharray={`${6 * k} ${5 * k}`} />
+                        <circle cx={at(aiming.x1)} cy={at(aiming.y1)} r={8 * k} fill={used[0]?.hex ?? '#fffbf3'} stroke="#2f2734" strokeWidth={2.5 * k} />
+                        <circle cx={at(aiming.x2)} cy={at(aiming.y2)} r={8 * k} fill={used[used.length - 1]?.hex ?? '#2f2734'} stroke="#2f2734" strokeWidth={2.5 * k} />
+                      </svg>
+                    );
+                  })()}
                   {!showDone && tool === 'fill' && mine && !art && pins.length === 0 && (
                     <span className="pointer-events-none absolute top-2 left-2 rounded-full px-2 text-xs" style={{ background: 'var(--card)', border: '1.5px solid var(--ink)' }}>Preparing fill…</span>
                   )}
-                  {show && !showDone && pins.map((p) => p.fill ? (
+                  {show && !showDone && pins.map((p) => p.blend ? (
+                    <span
+                      key={p.id}
+                      data-pin={p.id}
+                      className={`absolute cursor-grab ${p.fill ? '' : 'grid place-items-center'}`}
+                      // a blend's tag is long: near the left or right edge it hangs inward instead of centered, so it isn't cut off
+                      style={{
+                        left: `${p.x}%`, top: `${p.y}%`, translate: `${p.x < 18 ? '-12px' : p.x > 82 ? 'calc(12px - 100%)' : '-50%'} ${p.fill ? '-50%' : '-100%'}`,
+                        scale: String(1 / zoom.s), transformOrigin: `${p.x < 18 ? '12px' : p.x > 82 ? 'calc(100% - 12px)' : '50%'} ${p.fill ? '50%' : '100%'}`,
+                        pointerEvents: 'auto', touchAction: 'none', zIndex: p.id === selected ? 3 : 2, opacity: p.fill ? 0.92 : 1,
+                      }}
+                    >
+                      <BlendTag b={p.blend} big={!p.fill} ring={p.id === selected ? (p.fill ? '0 0 0 2px #8f6fe8' : '0 0 0 3px #fff, 0 0 0 5px #8f6fe8') : p.fill ? '0 1px 0 #2f2734' : '0 2px 0 #2f2734'} />
+                      {!p.fill && <span style={{ width: 0, height: 0, borderLeft: '6px solid transparent', borderRight: '6px solid transparent', borderTop: '8px solid #2f2734' }} />}
+                    </span>
+                  ) : p.fill ? (
                     <span
                       key={p.id}
                       data-pin={p.id}
@@ -479,11 +573,28 @@ export default function PlannerPage() {
                 </div>
                 {sel && mine && (
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-2xl px-2 py-1" style={{ border: '2.5px solid var(--ink)', background: 'var(--lav-soft)' }}>
-                    <Flower hex={sel.hex} size={24} stroke={2} />
+                    {sel.blend
+                      ? <span className="inline-block h-5 w-10 shrink-0 rounded-full" style={{ background: blendCss(usedColors(sel.blend).map((c) => c.hex)), border: '2px solid var(--ink)' }} />
+                      : <Flower hex={sel.hex} size={24} stroke={2} />}
                     <b className="font-[family-name:var(--font-display)] text-lg leading-none">{sel.label}</b>
                     {/* on a phone the hint drops to its own short line under the code and button */}
-                    <span className="sub order-last w-full text-xs leading-tight max-sm:!text-xs sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">{sel.fill ? 'Fill: drag the label to fill a different area' : 'Drag the pin to move it'}</span>
+                    <span className="sub order-last w-full text-xs leading-tight max-sm:!text-xs sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">
+                      {sel.blend && sel.fill ? 'Drag inside the area to aim the blend, or drag the label to fill a different area' : sel.fill ? 'Fill: drag the label to fill a different area' : 'Drag the pin to move it'}
+                    </span>
                     <button className="btn small ml-auto !min-h-[28px] !py-0" onClick={() => deletePin(sel.id)}><Trash2 size={14} /> Remove pin</button>
+                    {sel.blend && (
+                      <div className="order-last flex w-full flex-wrap items-center gap-1 pb-0.5">
+                        <span className="sub text-xs">Colors here:</span>
+                        {sel.blend.colors.map((c, i) => (
+                          <button key={i} className="filter !px-2 !py-0.5" aria-pressed={isUsed(sel.blend!, i)} title={c.name}
+                            onClick={() => changeBlend(sel.id, toggleUse(sel.blend!, i), 'recolored')}>
+                            <span className="mr-1 inline-block h-3 w-3 rounded-full align-[-1px]" style={{ background: c.hex, border: '1.5px solid var(--ink)', opacity: isUsed(sel.blend!, i) ? 1 : 0.35 }} />
+                            {c.code || c.name}
+                          </button>
+                        ))}
+                        {sel.fill && sel.blend.aim && <button className="filter !px-2 !py-0.5" onClick={() => changeBlend(sel.id, { ...sel.blend!, aim: null }, 'aimed')}>↓ Top to bottom</button>}
+                      </div>
+                    )}
                   </div>
                 )}
               </>
@@ -498,8 +609,25 @@ export default function PlannerPage() {
               <h3 className="text-[1.4rem]">Legend</h3>
               {legend.length === 0 ? <p className="sub">Pins you drop are listed here.</p> : (
                 <ul className="m-0 grid list-none gap-1 p-0">
-                  {legend.map((l) => (
-                    <li key={l.label + l.hex} className="flex items-center gap-2">
+                  {legend.map((l) => l.kind === 'blend' ? (
+                    // a blend: its name, then the markers its areas use, together
+                    <li key={l.key} className="grid gap-1 rounded-2xl px-2 py-1.5" style={{ border: '2px solid var(--ink)', background: 'var(--lav-soft)' }}>
+                      <div className="flex items-center gap-2">
+                        <span className="inline-block h-4 w-10 shrink-0 rounded-full" style={{ background: blendCss(l.colors.map((c) => c.hex)), border: '2px solid var(--ink)' }} />
+                        <b className="min-w-0 font-[family-name:var(--font-display)] text-lg leading-none">{l.name}</b>
+                        <span className="sub text-xs">blend · {l.count}×</span>
+                      </div>
+                      <div className="flex flex-wrap gap-x-2.5 gap-y-0.5">
+                        {l.colors.map((c) => (
+                          <span key={c.code + c.hex} className="flex items-center gap-1" title={c.name}>
+                            <Flower hex={c.hex} size={24} stroke={2} />
+                            <b className="font-[family-name:var(--font-display)]">{c.code || c.name}</b>
+                          </span>
+                        ))}
+                      </div>
+                    </li>
+                  ) : (
+                    <li key={l.key} className="flex items-center gap-2">
                       <Flower hex={l.hex} size={28} stroke={2} />
                       <b className="font-[family-name:var(--font-display)] text-lg">{l.label}</b>
                       <span className="sub text-xs">{l.count}×</span>
@@ -515,7 +643,7 @@ export default function PlannerPage() {
           title={project.title}
           eyebrow={project.books ? eyebrow : undefined}
           readOnly={!mine}
-          pinColors={legend.map((l) => asColor(l.label, l.hex))}
+          pinColors={legendColors(legend).map((c) => asColor(c.code, c.hex))}
           paletteColors={paletteBrushes.filter((b) => isHex(b.hex)).map((b) => asColor(b.label, b.hex))}
           entries={data.entries}
         />
@@ -602,6 +730,25 @@ function EditProject({ project, onClose, onSaved, onDeleted, onAddFinished }: { 
   );
 }
 
+/** A blend's tag on the page: its name, then each marker its area uses as a dot and code, in a gradient edge. */
+function BlendTag({ b, big, ring }: { b: PinBlend; big?: boolean; ring: string }) {
+  const used = usedColors(b), hexes = used.map((c) => c.hex);
+  return (
+    <span
+      className={`inline-flex items-center rounded-full font-bold whitespace-nowrap ${big ? 'gap-1 px-1.5 text-[12px] leading-[18px]' : 'gap-[3px] px-1 text-[10px] leading-[14px]'}`}
+      style={{ color: '#2f2734', border: `${big ? 2.5 : 2}px solid transparent`, background: `linear-gradient(#fffbf3, #fffbf3) padding-box, ${blendCss(hexes.length > 1 ? hexes : [hexes[0], hexes[0]])} border-box`, boxShadow: ring }}
+    >
+      <span>{b.name}</span>
+      {used.map((c, i) => (
+        <span key={i} className="inline-flex items-center gap-[2px] font-semibold">
+          <i className={`inline-block shrink-0 rounded-full ${big ? 'h-2 w-2' : 'h-[7px] w-[7px]'}`} style={{ background: c.hex, boxShadow: '0 0 0 1px #2f2734' }} />
+          {c.code || c.name}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 async function shareLink(title: string, toast: (m: string) => void) {
   const url = window.location.href;
   try {
@@ -620,7 +767,7 @@ async function copyToMine(project: Project, pins: Pin[]): Promise<string> {
   });
   const user_id = await currentUserId();
   if (pins.length) {
-    const { error } = await supabase().from('project_pins').insert(pins.map((p) => ({ user_id, project_id: id, hex: p.hex, label: p.label, x: p.x, y: p.y, note: p.note, fill: p.fill })));
+    const { error } = await supabase().from('project_pins').insert(pins.map((p) => ({ user_id, project_id: id, hex: p.hex, label: p.label, x: p.x, y: p.y, note: p.note, fill: p.fill, ...(p.blend ? { blend: p.blend } : {}) })));
     if (error) throw new Error(error.message);
   }
   const sections = await loadSections(project.id).catch(() => null);

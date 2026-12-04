@@ -1,19 +1,23 @@
 'use client';
 // "Color to drop" in the planner: pick which supplies to plan with (some sets, or everything),
 // and a palette whose colors sit in a quick-pick box, each turned into the closest marker
-// from the chosen supplies.
+// from the chosen supplies. My saved blends sit in a box too: a blend drops as a group of colors,
+// and chips under it pick which of its colors the next areas use.
 import { useEffect, useMemo, useState } from 'react';
-import { isHex } from '@/lib/color';
+import { hexToLab, isHex } from '@/lib/color';
 import { mediumLabel, type StashEntry } from '@/lib/data';
 import { indexEntries, nearest } from '@/lib/match';
 import { loadPalettes } from '@/lib/palettes';
+import { loadBlends } from '@/lib/library/blends';
+import { blendCss, blendHex, isUsed, toggleUse, type PinBlend } from '@/lib/pinBlend';
 import { supabase } from '@/lib/supabase';
 import { Flower } from './Flower';
 import { MultiPicker, Picker, type PickerOption } from './Picker';
 import { setsOf } from './SetChooser';
 import { useAsync, useToast } from './ui';
 
-export interface DropBrush { hex: string; label: string; sub?: string }
+/** blend: a blend from my library (hex is then its lightest color in use, label its name) */
+export interface DropBrush { hex: string; label: string; sub?: string; blend?: PinBlend }
 
 /** the supply sets to plan with, remembered per page (new pages start with the last ones used) */
 const SET_KEY = 'cg-drop-set';
@@ -42,6 +46,27 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
   useEffect(() => setPal(paletteId ?? ''), [paletteId]);
   const [q, setQ] = useState('');
   const palettes = useAsync(() => loadPalettes());
+  // my blends (none if the Blends library isn't set up yet), each as a blend a pin can carry: light end
+  // first (a blend saved dark to light is turned round), since a fill runs light to dark
+  const blendRows = useAsync(() => loadBlends().catch(() => []));
+  const blends = useMemo(() => (blendRows.data ?? []).map((b): PinBlend => {
+    const colors = b.colors.filter((c) => !!c && isHex(c.hex)).map((c) => ({ code: c!.code, hex: c!.hex.toLowerCase(), name: c!.name, key: c!.key }));
+    if (colors.length > 1 && hexToLab(colors[0].hex)[0] < hexToLab(colors[colors.length - 1].hex)[0]) colors.reverse();
+    return { id: b.id, name: b.name, aim: null, colors };
+  }).filter((b) => b.colors.length > 0), [blendRows.data]);
+  // which colors of each blend I last chose, so picking a blend again keeps them
+  const [uses, setUses] = useState<Record<string, number[] | undefined>>({});
+  function pickBlend(b: PinBlend) {
+    const use = b.id ? uses[b.id] : undefined;
+    const nb = use?.every((i) => i < b.colors.length) ? { ...b, use } : b;
+    onPick({ hex: blendHex(nb), label: nb.name, blend: nb });
+  }
+  function toggleColor(i: number) {
+    if (!brush?.blend) return;
+    const nb = toggleUse(brush.blend, i);
+    if (nb.id) setUses((u) => ({ ...u, [nb.id!]: nb.use }));
+    onPick({ ...brush, hex: blendHex(nb), blend: nb });
+  }
 
   const sets = useMemo(() => {
     const by = new Map<string, { medium: string; n: number }>();
@@ -104,7 +129,7 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
     onPaletteChange?.();
   }
 
-  const isOn = (b: { hex: string | null; label: string }) => brush?.hex === b.hex && brush.label === b.label;
+  const isOn = (b: { hex: string | null; label: string }) => !brush?.blend && brush?.hex === b.hex && brush.label === b.label;
 
   return (
     <section className="card grid gap-2 !p-3">
@@ -136,6 +161,39 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
               ))}
             </div>
           ) : <p className="sub text-sm">This palette has no colors yet.</p>}
+        </div>
+      )}
+
+      {blends.length > 0 && (
+        <div className="grid gap-1 rounded-2xl p-2" style={{ border: '2px solid var(--ink)', background: 'var(--lav-soft)' }}>
+          <span className="sub text-xs font-semibold">Blends</span>
+          <div className="grid max-h-[30dvh] grid-cols-2 gap-1 overflow-auto">
+            {blends.map((b) => {
+              const on = !!b.id && brush?.blend?.id === b.id;
+              return (
+                <button key={b.id} className="swatch-btn !justify-items-stretch !gap-1 !px-1.5" aria-pressed={on}
+                  title={b.colors.map((c) => c.code || c.name).join(' → ')}
+                  style={on ? { borderColor: 'var(--ink)', background: 'var(--card)' } : undefined}
+                  onClick={() => pickBlend(b)}>
+                  <span className="block h-4 rounded-full" style={{ background: blendCss(b.colors.map((c) => c.hex)), border: '2px solid var(--ink)' }} />
+                  <small className="!text-[.8rem] font-semibold" style={{ color: 'var(--ink)' }}>{b.name}</small>
+                </button>
+              );
+            })}
+          </div>
+          {brush?.blend && (
+            <div className="grid gap-1 border-t-2 pt-1.5" style={{ borderColor: 'var(--ink)' }}>
+              <span className="sub text-xs"><b>{brush.blend.name}</b>: tap a color to leave it out of the next areas you fill.</span>
+              <div className="flex flex-wrap gap-1">
+                {brush.blend.colors.map((c, i) => (
+                  <button key={i} className="filter !px-2 !py-0.5" aria-pressed={isUsed(brush.blend!, i)} onClick={() => toggleColor(i)} title={c.name}>
+                    <span className="mr-1 inline-block h-3 w-3 rounded-full align-[-1px]" style={{ background: c.hex, border: '1.5px solid var(--ink)', opacity: isUsed(brush.blend!, i) ? 1 : 0.35 }} />
+                    {c.code || c.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
