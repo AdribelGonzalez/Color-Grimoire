@@ -1,6 +1,7 @@
 'use client';
 // Client-side image helpers: compression before upload, and k-means palette extraction.
 import { rgbToHex, rgbToLab, type RGB } from './color';
+import { encodePage, lossyBlob } from './pageimage';
 
 export async function loadBitmap(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
   if ('createImageBitmap' in window) {
@@ -36,22 +37,25 @@ export async function fitImage(file: Blob | ImageBitmap | HTMLImageElement, maxS
   return encode(img, (w, h) => maxSide / Math.max(w, h), quality);
 }
 
-async function encode(img: ImageBitmap | HTMLImageElement, ratio: (w: number, h: number) => number, quality: number): Promise<Blob> {
+function drawScaled(img: ImageBitmap | HTMLImageElement, ratio: (w: number, h: number) => number): HTMLCanvasElement {
   const [w0, h0] = dims(img);
   const scale = Math.min(1, ratio(w0, h0));
-  const w = Math.round(w0 * scale), h = Math.round(h0 * scale);
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = Math.round(w0 * scale);
+  canvas.height = Math.round(h0 * scale);
   const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img as CanvasImageSource, 0, 0, w, h);
-  const toBlob = (type: string) =>
-    new Promise<Blob | null>((res) => canvas.toBlob((b) => res(b), type, quality));
-  let blob = await toBlob('image/webp');
-  if (!blob || blob.type !== 'image/webp') blob = await toBlob('image/jpeg');
-  if (!blob) throw new Error('Could not compress image');
-  return blob;
+  ctx.drawImage(img as CanvasImageSource, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+function encode(img: ImageBitmap | HTMLImageElement, ratio: (w: number, h: number) => number, quality: number): Promise<Blob> {
+  return lossyBlob(drawScaled(img, ratio), quality);
+}
+
+/** A coloring page (photo, screenshot): max maxWidth wide, gray PNG when it's line art (see pageimage.ts). */
+export async function compressPage(file: Blob, maxWidth = 2000): Promise<Blob> {
+  return encodePage(drawScaled(await loadBitmap(file), (w) => maxWidth / w));
 }
 
 /** Main colors of an image (small downsample, background dropped). */

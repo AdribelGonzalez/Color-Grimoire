@@ -3,6 +3,7 @@
 // find the page, straighten it (perspective warp from 4 corners), even out shadows
 // and uneven light, and make the paper white with crisp lines.
 import { loadBitmap } from './image';
+import { encodePage } from './pageimage';
 
 export interface Pt { x: number; y: number } // 0..1 of the image
 export interface Quad { tl: Pt; tr: Pt; br: Pt; bl: Pt }
@@ -291,16 +292,12 @@ export function render(p: Prepared, mode: CleanMode, strength: number, out?: Ima
   return img;
 }
 
-/** Encode a finished page for upload (WebP, JPEG fallback). */
+/** Encode a finished page for upload (gray PNG for line art, else WebP/JPEG; see pageimage.ts). */
 export async function toBlob(img: ImageData): Promise<Blob> {
   const c = document.createElement('canvas');
   c.width = img.width; c.height = img.height;
   c.getContext('2d')!.putImageData(img, 0, 0);
-  const enc = (type: string, q: number) => new Promise<Blob | null>((res) => c.toBlob(res, type, q));
-  let b = await enc('image/webp', 0.9);
-  if (!b || b.type !== 'image/webp') b = await enc('image/jpeg', 0.9);
-  if (!b) throw new Error('Could not save the page');
-  return b;
+  return encodePage(c);
 }
 
 /* ---------------- small helpers ---------------- */

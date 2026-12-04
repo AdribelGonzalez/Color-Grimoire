@@ -49,7 +49,7 @@ export async function signedUrl(path: string | null | undefined): Promise<string
 
 export async function uploadImage(blob: Blob, folder: string, name: string): Promise<string> {
   const uid = await currentUserId();
-  const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+  const ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg';
   const path = `${uid}/${folder}/${name}-${Date.now()}.${ext}`;
   const { error } = await supabase().storage.from(BUCKET).upload(path, blob, { contentType: blob.type, upsert: true });
   if (error) throw new Error(error.message);

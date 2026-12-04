@@ -1,5 +1,6 @@
 'use client';
-import { compressImage } from './image';
+import { compressImage, compressPage } from './image';
+import { encodePage, extFor, lossyBlob } from './pageimage';
 import { currentUserId, supabase, uploadAt } from './supabase';
 
 export type BookFormat = 'physical' | 'scanned' | 'digital';
@@ -71,17 +72,11 @@ export async function loadBookPages(bookId: string): Promise<BookPage[]> {
 
 const PAGE_WIDTH = 2000; // ~235 dpi across a letter page: crisp line art when printed
 
-async function canvasToBlob(canvas: HTMLCanvasElement, quality = 0.86): Promise<Blob> {
-  const get = (t: string) => new Promise<Blob | null>((r) => canvas.toBlob(r, t, quality));
-  let b = await get('image/webp');
-  if (!b || b.type !== 'image/webp') b = await get('image/jpeg');
-  if (!b) throw new Error('Could not encode page');
-  return b;
-}
+const canvasToBlob = (canvas: HTMLCanvasElement, quality = 0.82) => lossyBlob(canvas, quality);
 
 async function storePage(bookId: string, blob: Blob, page: number | null, source: 'pdf' | 'photo', title?: string | null) {
   const uid = await currentUserId();
-  const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+  const ext = extFor(blob);
   const path = `${uid}/books/${bookId}/${page != null ? `p${String(page).padStart(3, '0')}` : 'photo'}-${Date.now()}.${ext}`;
   await uploadAt(path, blob);
   const { data, error } = await supabase()
@@ -142,7 +137,7 @@ export async function importPdfPages(
   for (const n of pages) {
     if (cancelled()) break;
     const canvas = await renderPdfPage(doc, n, PAGE_WIDTH);
-    await storePage(bookId, await canvasToBlob(canvas), n, 'pdf');
+    await storePage(bookId, await encodePage(canvas), n, 'pdf');
     canvas.width = canvas.height = 0; // free memory on iPad
     onProgress(++done);
   }
@@ -159,7 +154,7 @@ export async function setCoverFromCanvas(bookId: string, canvas: HTMLCanvasEleme
 }
 
 export async function setCoverBlob(bookId: string, blob: Blob) {
-  const path = `covers/${bookId}-${Date.now()}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`;
+  const path = `covers/${bookId}-${Date.now()}.${extFor(blob)}`;
   await uploadAt(path, blob);
   const { error } = await supabase().from('books').update({ cover_path: path }).eq('id', bookId);
   if (error) throw new Error(error.message);
@@ -197,7 +192,7 @@ export async function findMissingCovers(books: Pick<Book, 'id' | 'isbn' | 'sourc
 export async function importPhotoPages(bookId: string, files: Blob[], startAt: number | null, onProgress: (done: number) => void, prepared = false) {
   let done = 0;
   for (const f of files) {
-    const blob = prepared ? f : await compressImage(f, PAGE_WIDTH, 0.86);
+    const blob = prepared ? f : await compressPage(f, PAGE_WIDTH);
     await storePage(bookId, blob, startAt != null ? startAt + done : null, 'photo');
     onProgress(++done);
   }

@@ -41,7 +41,7 @@ export async function loadFinished(opts: { projectId?: string } = {}): Promise<F
 /** Finished pieces my friend shared with me. */
 export const loadFriendFinished = (): Promise<FromFriend<FinishedPiece>[]> => loadSharedWithMe<FinishedPiece>('finished_pieces', COLS, 'finished_on');
 
-export const VIEW_SIDE = 2000;
+export const VIEW_SIDE = 1600;
 export const THUMB_SIDE = 480;
 
 export interface FinishedFields { title?: string | null; note?: string | null; project_id?: string | null; book_id?: string | null; finished_on?: string }
@@ -50,7 +50,7 @@ export interface FinishedFields { title?: string | null; note?: string | null; p
 export async function addFinished(file: File, extra: FinishedFields = {}) {
   const me = await currentUserId();
   const img = await loadBitmap(file);
-  const [full, thumb, colors] = await Promise.all([fitImage(img, VIEW_SIDE, 0.86), fitImage(img, THUMB_SIDE, 0.72), imageColors(img, 6)]);
+  const [full, thumb, colors] = await Promise.all([fitImage(img, VIEW_SIDE, 0.8), fitImage(img, THUMB_SIDE, 0.72), imageColors(img, 6)]);
   const image_path = await uploadImage(full, 'finished', 'finished');
   let thumb_path: string | null = null;
   let id = '';

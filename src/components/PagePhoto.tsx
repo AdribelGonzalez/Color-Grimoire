@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ImagePlus, Maximize, RotateCcw, RotateCw, Wand2 } from 'lucide-react';
 import { Sheet, useToast } from './ui';
-import { compressImage } from '@/lib/image';
+import { compressPage } from '@/lib/image';
 import { detectPage, FULL, loadPhoto, prepare, render, rotate90, toBlob, warp, type CleanMode, type Prepared, type Pt, type Quad } from '@/lib/pagephoto';
 
 const MODES: [CleanMode, string, string][] = [
@@ -94,7 +94,7 @@ export function PagePhotoSheet({ file, onUse, onClose, onSkip, title = 'Clean up
   async function skip() {
     if (!onSkip) return;
     setBusy('Saving…');
-    try { await onSkip(await compressImage(file, 2000, 0.86)); } catch (e) { toast(e instanceof Error ? e.message : 'Could not save'); setBusy(null); }
+    try { await onSkip(await compressPage(file)); } catch (e) { toast(e instanceof Error ? e.message : 'Could not save'); setBusy(null); }
   }
   function turn(dir: 1 | -1) {
     if (!src) return;

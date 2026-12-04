@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BookOpen, Check, Heart, ImagePlus, MapPin, Maximize2, Plus, Printer, Sparkles, Tag, Trophy, Users } from 'lucide-react';
-import { compressImage } from '@/lib/image';
+import { compressPage } from '@/lib/image';
 import { loadBookPages, loadFavoritePages, type BookPage, type FavoritePage } from '@/lib/books';
 import { createProject, loadProjects, STATUS, useProjectOptions, type Project } from '@/lib/projects';
 import { uploadImage } from '@/lib/supabase';
@@ -113,7 +113,7 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
     if (!name) return toast('Give the page a title');
     setBusy(true);
     try {
-      const image_path = from === 'book' ? page?.image_path ?? null : ready ? await uploadImage(ready.blob, 'projects', 'page') : file ? await uploadImage(await compressImage(file, 2000, 0.86), 'projects', 'page') : null;
+      const image_path = from === 'book' ? page?.image_path ?? null : ready ? await uploadImage(ready.blob, 'projects', 'page') : file ? await uploadImage(await compressPage(file), 'projects', 'page') : null;
       const id = await createProject({
         title: name, book_id: links.bookId || null, palette_id: links.paletteId || null, paper_id: links.paperId || null,
         color_on: colorOnFor(links, opts), image_path, book_page_id: from === 'book' ? page?.id ?? null : null, page_number: from === 'book' ? page?.page_number ?? null : null,

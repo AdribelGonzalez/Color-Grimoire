@@ -135,7 +135,7 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
     setBusy(true);
     try {
       let path = refPath;
-      if (refFile) path = await uploadImage(await compressImage(refFile), 'palettes', 'reference');
+      if (refFile) path = await uploadImage(await compressImage(refFile, 1200, 0.75), 'palettes', 'reference');
       const id = await savePalette(initial?.id ?? null, {
         name: name.trim(), tags, notes: notes.trim() || null, source_url: sourceUrl.trim() || null, source_image_path: path,
       }, colors);
