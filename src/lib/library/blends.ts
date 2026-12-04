@@ -18,6 +18,8 @@ export interface Blend {
   updated_at: string;
   /** shared with my friend (update 021; undefined before it) */
   shared?: boolean;
+  /** only loaded for friends' blends (update 023) */
+  tags?: string[];
 }
 export type BlendDraft = Omit<Blend, 'id' | 'updated_at' | 'shared'> & { id: string | null };
 
@@ -36,11 +38,14 @@ export async function loadBlends(): Promise<Blend[]> {
 
 /** Blends my friend shared with me. */
 export async function loadFriendBlends(): Promise<FromFriend<Blend>[]> {
-  return (await loadSharedWithMe<Blend>('blends', COLS, 'updated_at')).map((b) => ({ ...b, colors: cleanCols(b.colors) }));
+  const rows = await loadSharedWithMe<Blend>('blends', COLS + ', tags', 'updated_at').catch(() => loadSharedWithMe<Blend>('blends', COLS, 'updated_at'));
+  return rows.map((b) => ({ ...b, colors: cleanCols(b.colors), tags: Array.isArray(b.tags) ? b.tags : [] }));
 }
 /** A friend's blend, copied into my own library (their palette isn't mine, so it becomes one I made). */
-export function copyBlend(b: Blend): Promise<Blend> {
-  return saveBlend({ id: null, name: b.name, source: 'made', palette_id: null, palette_name: null, colors: b.colors, card_label: b.card_label });
+export async function copyBlend(b: Blend): Promise<Blend> {
+  const nb = await saveBlend({ id: null, name: b.name, source: 'made', palette_id: null, palette_name: null, colors: b.colors, card_label: b.card_label });
+  if (b.tags?.length) await supabase().from('blends').update({ tags: b.tags }).eq('id', nb.id);
+  return nb;
 }
 
 export async function saveBlend(b: BlendDraft): Promise<Blend> {
