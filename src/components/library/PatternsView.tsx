@@ -26,7 +26,7 @@ import type { FromFriend } from '@/lib/sharing';
 import { FromTag, MineOrShared, ShareSwitch } from '@/components/Share';
 import { BySet, CardSvg, ColBtn, LibModal, ModeChips, NeedsUpdate, SetBadge, SetBar, Spots, SrcChips, addCard, colId, poolOf, useCardStyle, useToastBar, type Toast } from './common';
 
-type Maker = { kind: 'pic'; p: Pattern | null; pal?: string } | { kind: 'make'; p: Pattern | null; spec?: PSpec; name?: string; src?: string; was?: Record<string, string>; pal?: string };
+export type Maker = { kind: 'pic'; p: Pattern | null; pal?: string } | { kind: 'make'; p: Pattern | null; spec?: PSpec; name?: string; src?: string; was?: Record<string, string>; pal?: string };
 const shortLink = (u: string) => { const s = u.replace(/^https?:\/\/(www\.)?/, ''); return s.length > 28 ? s.slice(0, 28) + '…' : s; };
 const motifName = (k: string) => SIMPLE.find((x) => x[0] === k)?.[1] ?? SH.labels?.[k] ?? k;
 
@@ -216,7 +216,7 @@ function PatternTile({ p, set, photo, onTap, onEdit, onPalette, onAdd, onSwap, o
 // ------------------------------------------------------------------ a picture: crop to the pattern, find its colors, match them to my markers
 type Img = HTMLImageElement | ImageBitmap;
 type FoundL = Found & { lab: Lab };
-function PictureImport({ p, pal, m, set, ctx, toast, onClose, onSaved, onDelete }: {
+export function PictureImport({ p, pal, m, set, ctx, toast, onClose, onSaved, onDelete }: {
   p: Pattern | null; pal?: string; m: Markers; set: MSet | null; ctx: Ctx; toast: Toast; onClose: () => void; onSaved: (p: Pattern, add: boolean) => void; onDelete: (p: Pattern) => void;
 }) {
   const [img, setImg] = useState<Img | null>(null);
@@ -471,7 +471,7 @@ function PictureImport({ p, pal, m, set, ctx, toast, onClose, onSaved, onDelete 
 
 // ------------------------------------------------------------------ the pattern maker
 const RANGES: ['size' | 'gap' | 'turn', string, number, number][] = [['size', 'Size', 6, 40], ['gap', 'Space', 0, 24], ['turn', 'Turn', 0, 90]];
-function PatternMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete }: {
+export function PatternMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete }: {
   start: Extract<Maker, { kind: 'make' }>; m: Markers; set: MSet | null; ctx: Ctx; toast: Toast;
   onClose: () => void; onSaved: (p: Pattern, add: boolean, tall: boolean) => void; onDelete: (p: Pattern) => void;
 }) {

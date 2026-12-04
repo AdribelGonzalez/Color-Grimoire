@@ -15,6 +15,9 @@ import { Flower } from './Flower';
 import { MultiPicker, Picker, type PickerOption } from './Picker';
 import { setsOf } from './SetChooser';
 import { useAsync, useToast } from './ui';
+import dynamic from 'next/dynamic';
+
+const QuickAdd = dynamic(() => import('./library/QuickAdd'), { ssr: false });
 
 /** blend: a blend from my library (hex is then its lightest color in use, label its name) */
 export interface DropBrush { hex: string; label: string; sub?: string; blend?: PinBlend }
@@ -54,6 +57,12 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
     if (colors.length > 1 && hexToLab(colors[0].hex)[0] < hexToLab(colors[colors.length - 1].hex)[0]) colors.reverse();
     return { id: b.id, name: b.name, aim: null, colors };
   }).filter((b) => b.colors.length > 0), [blendRows.data]);
+  // a blend just made with "+" is picked right away
+  const [newBlend, setNewBlend] = useState<string | null>(null);
+  useEffect(() => {
+    const b = newBlend && blends.find((x) => x.id === newBlend);
+    if (b) { setNewBlend(null); onPick({ hex: blendHex(b), label: b.name, blend: b }); }
+  }, [newBlend, blends, onPick]);
   // which colors of each blend I last chose, so picking a blend again keeps them
   const [uses, setUses] = useState<Record<string, number[] | undefined>>({});
   function pickBlend(b: PinBlend) {
@@ -133,7 +142,10 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
 
   return (
     <section className="card grid gap-2 !p-3">
-      <h3 className="text-[1.4rem]">Color to drop</h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-[1.4rem]">Color to drop</h3>
+        <QuickAdd pal={pal || undefined} onBlend={(b) => { blendRows.setData((l) => [b, ...(l ?? []).filter((x) => x.id !== b.id)]); setNewBlend(b.id); }} />
+      </div>
       <div className="grid gap-2">
         <div className="label min-w-0"><span>Colors from</span>
           <MultiPicker title="Colors from" none="All my supplies" value={chosenSets} onChange={pickSets} options={setOptions} />
