@@ -12,6 +12,7 @@ import type { Sources, TPalette, TPlan } from '@/lib/templates/sources';
 import { bySetFirst, missingOf, useColoringWith } from '@/lib/library/markers';
 import type { Blend } from '@/lib/library/blends';
 import { signedUrl } from '@/lib/supabase';
+import { printBlocked, sheetsPdf } from '@/lib/templates/pdf';
 import {
   KIND, SPOT, allFree, asL, cloneSheet, firstFree, gridOf, infoOf, nearSpot, onSheet, pack, placeAll as packBasket, placed, sheetsOf, spanOf, takesSet, tidy, waiting,
   type Item, type NewItem, type Pos, type SheetState,
@@ -531,6 +532,27 @@ export function SheetPreview({ api }: { api: SheetApi }) {
   useEffect(() => { setI(0); setFill(p?.fill ?? true); }, [p]);
   const svgs = useMemo(() => (p ? renderSheets(api, p.items, fill) : []), [p, fill, api.env.body, api.env.sheet, api.env.paper]); // eslint-disable-line react-hooks/exhaustive-deps
   const n = svgs.length, k = Math.min(i, Math.max(0, n - 1));
+  // iPhone/iPad home-screen app: window.print() does nothing there, so the sheets go out as a PDF via the share sheet
+  const [ios] = useState(printBlocked);
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [pdfErr, setPdfErr] = useState(false);
+  useEffect(() => {
+    if (!ios || !p || !svgs.length) return;
+    let live = true;
+    setPdfFile(null); setPdfErr(false);
+    const { w, h } = PAPERS[api.env.paper];
+    const t = setTimeout(() => {
+      sheetsPdf(svgs, w, h).then((b) => { if (live) setPdfFile(new File([b], `Color Grimoire ${new Date().toISOString().slice(0, 10)}.pdf`, { type: 'application/pdf' })); })
+        .catch(() => { if (live) setPdfErr(true); });
+    }, 300);
+    return () => { live = false; clearTimeout(t); };
+  }, [ios, p, svgs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sharePdf = () => {
+    if (!pdfFile) return;
+    if (navigator.canShare?.({ files: [pdfFile] })) { navigator.share({ files: [pdfFile] }).catch(() => { /* share sheet closed */ }); return; }
+    const u = URL.createObjectURL(pdfFile);
+    window.open(u, '_blank') ?? (window.location.href = u);
+  };
   useEffect(() => {
     if (!p) return;
     const key = (e: KeyboardEvent) => {
@@ -544,7 +566,6 @@ export function SheetPreview({ api }: { api: SheetApi }) {
   const { w: pw, h: ph, label } = PAPERS[api.env.paper], inch = (v: number) => +(v / 72).toFixed(2);
   const whole = !p.items, st = api.env.sheet;
   const cards = whole ? placed(st).length : p.items!.length, wt = whole ? waiting(st).length : 0;
-  const empty = whole ? st.sheets - [...Array(st.sheets).keys()].filter((s) => onSheet(st, s).length).length : 0;
   const print = (pdf: boolean) => {
     const keep = document.title;
     if (pdf) document.title = `Color Grimoire print sheet ${new Date().toISOString().slice(0, 10)}`;
@@ -570,8 +591,12 @@ export function SheetPreview({ api }: { api: SheetApi }) {
           <div className="tp-opts">
             <button className="mode" aria-pressed={fill} onClick={() => setFill(!fill)}>Blank cards in the gaps</button>
             <button className="mode" aria-pressed={actual} onClick={() => setActual(!actual)}>Actual size</button>
-            <button className="btn" onClick={() => print(true)}>⤓ Save PDF</button>
-            <button className="btn primary" onClick={() => print(false)}>🖨 Print</button>
+            {ios ? (
+              <button className="btn primary" disabled={!pdfFile} onClick={sharePdf}>{pdfErr ? 'PDF failed' : pdfFile ? '🖨 Print / Save PDF' : 'Making PDF…'}</button>
+            ) : <>
+              <button className="btn" onClick={() => print(true)}>⤓ Save PDF</button>
+              <button className="btn primary" onClick={() => print(false)}>🖨 Print</button>
+            </>}
           </div>
         </div>
         <div className={`tp-pvstage${actual ? ' actual' : ''}`}>
@@ -582,10 +607,7 @@ export function SheetPreview({ api }: { api: SheetApi }) {
             <button key={j} aria-current={j === k} onClick={() => setI(j)}><span dangerouslySetInnerHTML={{ __html: svg }} />{j + 1}</button>
           ))}
         </div>
-        <p className="tp-pvnote">
-          {!whole && cards === 1 ? 'Just this card' : plural(cards, 'card')} on {plural(n, 'sheet')} of {label} ({inch(pw)} × {inch(ph)} in). This is exactly what prints: print at 100% (no scaling), and cut on the grey lines.
-          {wt ? ` 🧺 ${plural(wt, 'card is', 'cards are')} still in your basket, so ${wt === 1 ? "it's" : "they're"} not in this.` : ''}{empty && n ? ' Empty sheets are left out.' : ''}
-        </p>
+        <p className="tp-pvnote">{!whole && cards === 1 ? '1 card' : plural(cards, 'card')} · {plural(n, 'sheet')} · {label}{wt ? ` · 🧺 ${wt} not included` : ''}</p>
       </div>
       <PrintOut svgs={svgs} paper={api.env.paper} />
     </>
