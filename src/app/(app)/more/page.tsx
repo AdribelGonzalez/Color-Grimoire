@@ -1,9 +1,10 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Blend, BookOpen, Camera, Download, Layers, LogOut, Moon, Paintbrush, Printer, Sparkles, Sun, SunMoon, Tag, Trophy } from 'lucide-react';
 import { buildBackup, download, stashCsv } from '@/lib/backup';
 import { storageUsage, supabase } from '@/lib/supabase';
+import { shrinkBookPages, type ShrinkProgress } from '@/lib/shrink';
 import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
 import { Flower } from '@/components/Flower';
 import { PageHead, useAsync, useToast } from '@/components/ui';
@@ -168,19 +169,38 @@ function StorageCard() {
   return (
     <section className="card grid gap-2">
       <h2>Storage</h2>
-      <p className="sub">Your photos and book pages. PDFs are never uploaded: only the pages you import, as images.</p>
       {usage.loading && !u && <p className="sub">Measuring…</p>}
       {u && (
         <>
           <div className="h-5 overflow-hidden rounded-full" style={{ border: '2.5px solid var(--ink)', background: 'var(--field)' }}>
             <div className="h-full" style={{ width: `${Math.max(1, pct)}%`, background: pct > 80 ? 'var(--warn)' : 'var(--leaf)' }} />
           </div>
-          <p className="text-sm"><b>{mb(u.total)}</b> of 1 GB free plan · {u.files} files. Your friend’s files count toward the same 1 GB.</p>
+          <p className="text-sm"><b>{mb(u.total)}</b> of 1 GB · {u.files} files</p>
           <ul className="sub m-0 grid list-none gap-0.5 p-0 text-sm">
             {Object.entries(u.byFolder).sort((a, b) => b[1] - a[1]).map(([k, v]) => <li key={k}>{LABELS[k] ?? k}: {mb(v)}</li>)}
           </ul>
+          <Shrink onDone={usage.reload} />
         </>
       )}
     </section>
+  );
+}
+
+function Shrink({ onDone }: { onDone: () => void }) {
+  const [p, setP] = useState<ShrinkProgress | null>(null);
+  const [running, setRunning] = useState(false);
+  const stop = useRef(false);
+  async function run() {
+    if (!confirm('Re-save your book pages in the smaller format? Pages look the same.')) return;
+    stop.current = false; setRunning(true);
+    try { await shrinkBookPages(setP, () => stop.current); } finally { setRunning(false); onDone(); }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {running
+        ? <button className="btn small" onClick={() => { stop.current = true; }}>Stop</button>
+        : <button className="btn small" onClick={run}>Shrink book pages</button>}
+      {p && <span className="sub text-sm">{p.done}/{p.total} · {p.changed} smaller · −{mb(p.saved)}</span>}
+    </div>
   );
 }
