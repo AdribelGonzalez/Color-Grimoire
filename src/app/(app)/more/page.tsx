@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { Blend, BookOpen, Camera, Download, Layers, LogOut, Moon, Paintbrush, Printer, Sparkles, Sun, SunMoon, Tag, Trophy } from 'lucide-react';
+import { Blend, BookOpen, Camera, Download, Layers, LogOut, Moon, Paintbrush, Printer, Sparkles, Sun, SunMoon, Tag, Trophy, Users } from 'lucide-react';
 import { buildBackup, download, stashCsv } from '@/lib/backup';
 import { storageUsage, supabase } from '@/lib/supabase';
 import { shrinkBookPages, type ShrinkProgress } from '@/lib/shrink';
@@ -79,6 +79,7 @@ export default function MorePage() {
       <PageHead eyebrow="Settings" title="More" />
       <main className="wrap">
         <nav className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="More places">
+          <Link href="/shared" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Users size={26} /><b>Shared</b></Link>
           <Link href="/sessions" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Paintbrush size={26} /><b>Sessions</b></Link>
           <Link href="/blends" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Blend size={26} /><b>Blends</b></Link>
           <Link href="/tags" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Tag size={26} /><b>Moods</b></Link>

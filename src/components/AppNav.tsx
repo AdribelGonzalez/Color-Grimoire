@@ -20,7 +20,7 @@ const TABS: { href: string; label: string; icon: typeof Home; match?: (p: string
   { href: '/blends', label: 'Blends', icon: Blend, wideOnly: true },
   { href: '/sessions', label: 'Sessions', icon: Paintbrush, wideOnly: true },
   { href: '/templates', label: 'Templates', icon: Printer, wideOnly: true },
-  { href: '/more', label: 'More', icon: Menu, match: (p: string, wide: boolean) => p.startsWith('/more') || p.startsWith('/paper') || p.startsWith('/tags') || (!wide && LIB(p)) },
+  { href: '/more', label: 'More', icon: Menu, match: (p: string, wide: boolean) => p.startsWith('/more') || p.startsWith('/shared') || p.startsWith('/paper') || p.startsWith('/tags') || (!wide && LIB(p)) },
 ];
 
 export function AppNav() {
