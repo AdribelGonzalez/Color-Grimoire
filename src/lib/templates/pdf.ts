@@ -23,52 +23,66 @@ function dataOf(url: string): Promise<string> {
   return p;
 }
 
-/** The page's Google Fonts (latin only), inlined, so the SVG drawn as a picture keeps its fonts. */
-let fontCss: Promise<string> | null = null;
-function fonts(): Promise<string> {
-  if (!fontCss) {
-    fontCss = (async () => {
-      const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href*="fonts.googleapis.com"]')];
-      let out = '';
-      for (const l of links) {
-        const css = await (await fetch(l.href)).text();
-        const blocks = css.split('/*').map((b) => b.trim()).filter((b) => b.startsWith('latin */'));
-        for (const b of blocks) {
-          const face = b.slice(b.indexOf('@font-face'));
-          const m = face.match(/url\((https:[^)]+)\)/);
-          if (!m) continue;
-          try { out += face.replace(m[1], await dataOf(m[1])) + '\n'; } catch { /* skip that font */ }
-        }
-      }
-      return out;
-    })().catch(() => '');
-  }
-  return fontCss;
-}
-
 async function standalone(svg: string, wPt: number, hPt: number): Promise<string> {
   const urls = [...new Set([...svg.matchAll(/href="((?:https?:|blob:)[^"]+)"/g)].map((m) => m[1]))];
   for (const u of urls) {
     try { svg = svg.split(`href="${u}"`).join(`href="${await dataOf(unesc(u))}"`); } catch { /* leave it out */ }
   }
-  const css = await fonts();
-  return svg.replace(/^<svg\b([^>]*)>/, (_m, a: string) =>
-    `<svg${a.replace(/\s(width|height|style)="[^"]*"/g, '')} width="${wPt}" height="${hPt}"><style>${css}</style>`);
+  return svg.replace(/^<svg\b([^>]*)>/, (_m, a: string) => `<svg${a.replace(/\s(width|height|style|class)="[^"]*"/g, '')} width="${wPt}" height="${hPt}">`);
+}
+
+interface Txt { m: DOMMatrix; str: string; x: number; y: number; font: string; fam: string; w: string; anchor: string; fill: string; central: boolean }
+/** iOS won't use web fonts inside an SVG drawn as a picture, so the text is lifted out of the SVG and
+ *  written onto the canvas with the page's own (loaded) fonts, in exactly the same place. */
+function liftText(svg: string): { rest: string; texts: Txt[] } {
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:-20000px;top:0;opacity:0;pointer-events:none;';
+  box.innerHTML = svg;
+  document.body.appendChild(box);
+  try {
+    const root = box.querySelector('svg')!;
+    const inv = root.getScreenCTM()!.inverse();
+    const texts: Txt[] = [];
+    root.querySelectorAll('text').forEach((t) => {
+      const ctm = t.getScreenCTM();
+      if (ctm && t.textContent) {
+        const fam = t.getAttribute('font-family') ?? 'Quicksand', w = t.getAttribute('font-weight') ?? '500', size = +(t.getAttribute('font-size') ?? 10);
+        texts.push({
+          m: inv.multiply(ctm), str: t.textContent, x: +(t.getAttribute('x') ?? 0), y: +(t.getAttribute('y') ?? 0),
+          font: `${w} ${size}px "${fam}", sans-serif`, fam, w, anchor: t.getAttribute('text-anchor') ?? 'start',
+          fill: t.getAttribute('fill') ?? '#000', central: t.getAttribute('dominant-baseline') === 'central',
+        });
+      }
+      t.remove();
+    });
+    return { rest: new XMLSerializer().serializeToString(root), texts };
+  } finally { box.remove(); }
 }
 
 async function jpeg(svg: string, wPt: number, hPt: number, dpi: number): Promise<{ bytes: Uint8Array; w: number; h: number }> {
-  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  const { rest, texts } = liftText(svg);
+  await Promise.all([...new Set(texts.map((t) => `${t.w} 20px "${t.fam}"`))].map((f) => document.fonts.load(f).catch(() => null)));
+  const url = URL.createObjectURL(new Blob([rest], { type: 'image/svg+xml' }));
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    await new Promise((r) => setTimeout(r, 120)); // Safari lays out the SVG's fonts a moment after decode
     const k = dpi / 72, w = Math.round(wPt * k), h = Math.round(hPt * k);
     const cv = document.createElement('canvas');
     cv.width = w; cv.height = h;
     const g = cv.getContext('2d')!;
     g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
     g.drawImage(img, 0, 0, w, h);
+    for (const t of texts) {
+      const m = t.m;
+      g.setTransform(k * m.a, k * m.b, k * m.c, k * m.d, k * m.e, k * m.f);
+      g.font = t.font;
+      g.fillStyle = t.fill;
+      g.textAlign = t.anchor === 'middle' ? 'center' : t.anchor === 'end' ? 'right' : 'left';
+      g.textBaseline = t.central ? 'middle' : 'alphabetic';
+      g.fillText(t.str, t.x, t.y);
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
     const blob = await new Promise<Blob>((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('canvas'))), 'image/jpeg', 0.92));
     return { bytes: new Uint8Array(await blob.arrayBuffer()), w, h };
   } finally { URL.revokeObjectURL(url); }
