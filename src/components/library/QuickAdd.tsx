@@ -11,7 +11,7 @@ import { addCard, useCardStyle, useToastBar } from './common';
 
 type Open = 'blend' | 'pic' | 'make' | null;
 
-export default function QuickAdd({ pal, onBlend }: { pal?: string; onBlend: (b: Blend) => void }) {
+export default function QuickAdd({ pal, onBlend, onPattern }: { pal?: string; onBlend: (b: Blend) => void; onPattern?: (id: string) => void }) {
   const [menu, setMenu] = useState(false);
   const [open, setOpen] = useState<Open>(null);
   const markers = useAsync(() => (open ? loadMarkers() : Promise.resolve(null)), [!!open]);
@@ -55,11 +55,11 @@ export default function QuickAdd({ pal, onBlend }: { pal?: string; onBlend: (b: 
       )}
       {open === 'make' && m && (
         <PatternMaker start={{ kind: 'make', p: null, pal }} m={m} set={set} ctx={ctx} toast={toast} onClose={close} onDelete={nothing}
-          onSaved={(p, add, tall) => done('pattern', p.id, p.name, add, tall)} />
+          onSaved={(p, add, tall) => { onPattern?.(p.id); done('pattern', p.id, p.name, add, tall); }} />
       )}
       {open === 'pic' && m && (
         <PictureImport p={null} pal={pal} m={m} set={set} ctx={ctx} toast={toast} onClose={close} onDelete={nothing}
-          onSaved={(p, add) => done('pattern', p.id, p.name, add)} />
+          onSaved={(p, add) => { onPattern?.(p.id); done('pattern', p.id, p.name, add); }} />
       )}
         {toastNode}
       </>, document.body)}
