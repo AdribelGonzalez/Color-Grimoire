@@ -144,7 +144,7 @@ function BlendTile({ b, m, set, onTap, onEdit, onAdd, onSwap, onShared, friend, 
 }
 
 // ------------------------------------------------------------------ the blend maker
-function BlendMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete }: {
+export function BlendMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete }: {
   start: Start; m: Markers; set: MSet | null; ctx: import('@/lib/templates/draw').Ctx; toast: Toast;
   onClose: () => void; onSaved: (b: Blend, add: boolean) => void; onDelete: (b: Blend) => void;
 }) {
