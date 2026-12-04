@@ -163,7 +163,7 @@ export function SwatchSheet({
 
         {editing === 'mine' && (
           <div className="grid gap-3 rounded-[18px] p-3" style={{ border: '2.5px solid var(--ink)' }}>
-            <ColorEditor value={myHex} compareTo={entry.officialHex} onChange={setMyHex} />
+            <ColorEditor value={myHex} compareTo={entry.officialHex} onChange={setMyHex} rgb />
             <div className="flex flex-wrap gap-2">
               <button className="btn primary" disabled={busy || !isHex(myHex)} onClick={() => run(() => saveMyHex(entry, myHex), 'Saved for your screen')}>Save</button>
               {entry.myHex && (
