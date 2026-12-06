@@ -10,7 +10,9 @@ import { indexEntries, nearest } from '@/lib/match';
 import { loadPalettes } from '@/lib/palettes';
 import { loadBlends } from '@/lib/library/blends';
 import { loadPatterns } from '@/lib/library/patterns';
-import { blendCss, blendHex, isUsed, toggleUse, type PinBlend } from '@/lib/pinBlend';
+import { blendCss, blendHex, isUsed, toggleUse, PATTERN_SCALES, type PinBlend } from '@/lib/pinBlend';
+import { patternSwatch } from '@/lib/templates/draw';
+import { photoUrl } from '@/lib/library/patterns';
 import { supabase } from '@/lib/supabase';
 import { Flower } from './Flower';
 import { MultiPicker, Picker, type PickerOption } from './Picker';
@@ -140,6 +142,16 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
   const [pat, setPat] = useState(() => { try { return localStorage.getItem(PAT_KEY) ?? ''; } catch { return ''; } });
   function pickPattern(id: string) { setPat(id); try { if (id) localStorage.setItem(PAT_KEY, id); else localStorage.removeItem(PAT_KEY); } catch {} }
   const pattern = patterns.data?.find((p) => p.id === pat) ?? null;
+  const [, bump] = useState(0);
+  const patPhoto = pattern && !pattern.spec ? photoUrl(pattern.image_path, () => bump((n) => n + 1)) : null;
+  /** fill with the pattern itself (its colors are the legend's) */
+  function pickPatternFill(scale = brush?.blend?.pattern?.scale ?? 1) {
+    if (!pattern) return;
+    const colors = pattern.colors.filter((c) => isHex(c.hex)).map((c) => ({ code: c.code, hex: c.hex.toLowerCase(), name: c.name, key: c.key ?? null }));
+    const b: PinBlend = { id: pattern.id, name: pattern.name, aim: null, colors: colors.length ? colors : [{ code: '', hex: '#ffffff', name: '', key: null }], pattern: { spec: pattern.spec, image_path: pattern.image_path, scale } };
+    onPick({ hex: blendHex(b), label: b.name, blend: b });
+  }
+  const patOn = !!pattern && brush?.blend?.pattern && brush.blend.id === pattern.id;
   const patternBrushes = useMemo(() => (pattern ? toBrushes(pattern.colors.map((c) => ({ hex: c.hex, label: c.code || c.name, key: c.key ?? null }))) : []), [pattern, toBrushes]);
 
   async function pickPalette(id: string) {
@@ -176,6 +188,19 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
       {[palette && { k: 'pal', name: palette.name, list: paletteBrushes }, pattern && { k: 'pat', name: pattern.name, list: patternBrushes }].map((box) => box && (
         <div key={box.k} className="grid gap-1 rounded-2xl p-2" style={{ border: '2px solid var(--ink)', background: 'var(--lav-soft)' }}>
           <span className="sub text-xs font-semibold">{box.name}{chosen ? ` · closest in ${chosen}` : ''}</span>
+          {box.k === 'pat' && pattern && (
+            <div className="flex flex-wrap items-center gap-1">
+              <button className="swatch-btn !flex items-center !gap-1.5 !px-2" aria-pressed={!!patOn} onClick={() => pickPatternFill()}
+                style={patOn ? { borderColor: 'var(--ink)', background: 'var(--card)' } : undefined}>
+                <span className="inline-block h-8 w-8 overflow-hidden rounded-lg" style={{ lineHeight: 0 }}
+                  dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 60 60" width="32" height="32" xmlns="http://www.w3.org/2000/svg">${patternSwatch(pattern.spec, patPhoto, 0.5, 0.5, 59, 59, 6, false)}</svg>` }} />
+                <b className="!text-[.9rem]">Pattern</b>
+              </button>
+              {patOn && PATTERN_SCALES.map((k) => (
+                <button key={k} className="filter !px-2 !py-0.5" aria-pressed={brush!.blend!.pattern!.scale === k} onClick={() => pickPatternFill(k)}>{k}×</button>
+              ))}
+            </div>
+          )}
           {box.list.length ? (
             <div className="flex flex-wrap gap-0.5">
               {box.list.map((b) => (
@@ -210,7 +235,7 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
               );
             })}
           </div>
-          {brush?.blend && (
+          {brush?.blend && !brush.blend.pattern && (
             <div className="grid gap-1 border-t-2 pt-1.5" style={{ borderColor: 'var(--ink)' }}>
               <span className="sub text-xs"><b>{brush.blend.name}</b>: tap a color to leave it out of the next areas you fill.</span>
               <div className="flex flex-wrap gap-1">

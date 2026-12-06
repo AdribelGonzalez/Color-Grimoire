@@ -2,7 +2,7 @@
 // of the blend (its name and colors, light to dark), which of those colors its area uses, and, for a fill,
 // which way the gradient runs. A copy, so a shared page and the print view show it exactly as planned.
 import { isHex } from './color';
-import type { Aim, FillSpec } from './fill';
+import type { Aim, FillSpec, PatternLook } from './fill';
 
 export interface BlendColor { code: string; hex: string; name: string; key: string | null }
 export interface PinBlend {
@@ -15,6 +15,8 @@ export interface PinBlend {
   use?: number[];
   /** fills only: which way the gradient runs (see Aim); null = light at the top, dark at the bottom */
   aim?: Aim | null;
+  /** a pattern from my library instead of a blend (its colors are the pattern's colors) */
+  pattern?: PatternLook | null;
 }
 
 /** True when the error means update 027 hasn't been run yet (no "blend" column on pins). */
@@ -31,7 +33,11 @@ export function cleanBlend(v: unknown): PinBlend | null {
   if (!colors.length) return null;
   const use = Array.isArray(b.use) ? [...new Set(b.use.filter((i) => Number.isInteger(i) && i >= 0 && i < colors.length))].sort((x, y) => x - y) : undefined;
   const aim = Array.isArray(b.aim) && b.aim.length === 4 && b.aim.every((n) => Number.isFinite(n)) ? (b.aim.map(Number) as Aim) : null;
-  return { id: typeof b.id === 'string' ? b.id : null, name: String(b.name ?? 'Blend'), colors, ...(use?.length ? { use } : {}), aim };
+  const pt = b.pattern && typeof b.pattern === 'object' ? b.pattern : null;
+  const pattern = pt && (pt.spec || pt.image_path)
+    ? { spec: pt.spec && typeof pt.spec === 'object' && typeof pt.spec.motif === 'string' ? pt.spec : null, image_path: typeof pt.image_path === 'string' ? pt.image_path : null, scale: Number.isFinite(+pt.scale) && +pt.scale > 0 ? +pt.scale : 1 }
+    : null;
+  return { id: typeof b.id === 'string' ? b.id : null, name: String(b.name ?? 'Blend'), colors, ...(use?.length ? { use } : {}), aim, ...(pattern ? { pattern } : {}) };
 }
 
 /** The colors this area uses, light to dark. */
@@ -58,13 +64,14 @@ export function blendCss(hexes: string[], deg = 90): string {
 /** A pin as the fill renderer wants it. */
 export function fillSpec(p: { x: number; y: number; hex: string; blend?: PinBlend | null }, aim?: Aim | null): FillSpec {
   if (!p.blend) return { x: p.x, y: p.y, hex: p.hex };
+  if (p.blend.pattern) return { x: p.x, y: p.y, hex: p.hex, pattern: p.blend.pattern };
   return { x: p.x, y: p.y, hex: p.hex, blend: { hexes: usedColors(p.blend).map((c) => c.hex), aim: aim === undefined ? p.blend.aim : aim } };
 }
 
 // ------------------------------------------------------------------ the legend: single markers, and each blend as a group
 export type LegendItem =
   | { kind: 'color'; key: string; label: string; hex: string; count: number }
-  | { kind: 'blend'; key: string; name: string; colors: BlendColor[]; count: number };
+  | { kind: 'blend'; key: string; name: string; colors: BlendColor[]; count: number; pattern?: boolean };
 const colorKey = (c: { code: string; hex: string }) => (c.code + '|' + c.hex).toLowerCase();
 
 /** Each marker once (with how many pins use it), and each blend once under its name, with the colors its
@@ -82,7 +89,7 @@ export function legendOf(pins: { label: string; hex: string; blend?: PinBlend | 
       if (it?.kind === 'blend') {
         it.count++;
         for (const c of usedColors(p.blend)) if (!it.colors.some((x) => colorKey(x) === colorKey(c))) it.colors.push(c);
-      } else out.set(key, { kind: 'blend', key, name: p.blend.name, colors: [...usedColors(p.blend)], count: 1 });
+      } else out.set(key, { kind: 'blend', key, name: p.blend.name, colors: [...usedColors(p.blend)], count: 1, ...(p.blend.pattern ? { pattern: true } : {}) });
     } else {
       const key = 'c:' + p.label + p.hex;
       const it = out.get(key);
@@ -105,3 +112,6 @@ export function legendColors(items: LegendItem[]): { code: string; hex: string }
   }
   return [...out.values()];
 }
+
+/** Pattern sizes to pick from (× its printed size). */
+export const PATTERN_SCALES = [0.5, 0.75, 1, 1.5, 2];

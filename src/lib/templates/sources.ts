@@ -6,7 +6,8 @@ import { liveHexes } from '@/lib/palettes';
 import { isHex } from '@/lib/color';
 import { loadStash, type StashEntry } from '@/lib/data';
 import { indexEntries, nearest } from '@/lib/match';
-import { loadLineArt, renderFills, type Aim } from '@/lib/fill';
+import { loadLineArt, renderFills, type Aim, type PatternLook } from '@/lib/fill';
+import { withTextures } from '@/lib/patternFill';
 import { cleanBlend, legendOf, needsBlendUpdate, usedColors } from '@/lib/pinBlend';
 import { loadBlends, type Blend } from '@/lib/library/blends';
 import { loadPatterns, type Pattern } from '@/lib/library/patterns';
@@ -21,7 +22,7 @@ export interface TPalette {
 }
 /** blend: a blend from the planner (code is then its name, hex its lightest color): which library blend it came from,
  *  the colors its area uses, light to dark, and its aim */
-export interface TPin { x: number; y: number; code: string; hex: string; fill: boolean; blend?: { id: string | null; colors: TColor[]; aim: Aim | null } }
+export interface TPin { x: number; y: number; code: string; hex: string; fill: boolean; blend?: { id: string | null; colors: TColor[]; aim: Aim | null; pattern?: PatternLook | null } }
 /** A blend on the page, for the card's colors: its name and the colors its areas use, kept together. */
 export interface TBlendGroup { name: string; colors: TColor[] }
 export interface TPlan {
@@ -151,7 +152,7 @@ export async function loadSources(): Promise<Sources> {
     const pinRows = rows.map((p) => ({ ...p, blend: cleanBlend(p.blend) }));
     const pins: TPin[] = pinRows.map((p) => ({
       x: +p.x, y: +p.y, code: p.label.trim(), hex: p.hex, fill: !!p.fill,
-      ...(p.blend ? { blend: { id: p.blend.id, colors: usedColors(p.blend).map(tc), aim: p.blend.aim ?? null } } : {}),
+      ...(p.blend ? { blend: { id: p.blend.id, colors: usedColors(p.blend).map(tc), aim: p.blend.aim ?? null, ...(p.blend.pattern ? { pattern: p.blend.pattern } : {}) } } : {}),
     }));
     const blends = legendOf(pinRows).flatMap((l) => (l.kind === 'blend' ? [{ name: l.name, colors: l.colors.map(tc) }] : []));
     return { id: r.id, name, sub, palKey, imagePath: r.image_path, pins, colors, blends };
@@ -197,7 +198,7 @@ const arts = new Map<string, TArt | null>();
 const loading = new Map<string, Promise<TArt | null>>();
 /** Plan id + its fills, so a changed plan gets a fresh picture. */
 const artKey = (p: TPlan) => p.id + '|' + p.imagePath + '|' + p.pins.filter((x) => x.fill)
-  .map((x) => `${x.x},${x.y},${x.hex}${x.blend ? `,${x.blend.colors.map((c) => c.hex).join('-')},${x.blend.aim ?? ''}` : ''}`).join(';');
+  .map((x) => `${x.x},${x.y},${x.hex}${x.blend ? `,${x.blend.colors.map((c) => c.hex).join('-')},${x.blend.aim ?? ''}${x.blend.pattern ? ',' + JSON.stringify(x.blend.pattern) : ''}` : ''}`).join(';');
 
 async function makeArt(p: TPlan): Promise<TArt | null> {
   // a stored picture gets a signed link; a full link (or a local one) is used as it is
@@ -213,7 +214,7 @@ async function makeArt(p: TPlan): Promise<TArt | null> {
   const fills = p.pins.filter((x) => x.fill);
   if (!fills.length) return { lineUrl, fillUrl: lineUrl, aspect };
   const art = await loadLineArt(lineUrl);
-  const paint = renderFills(art, fills.map((f) => ({ x: f.x, y: f.y, hex: f.hex, blend: f.blend ? { hexes: f.blend.colors.map((c) => c.hex), aim: f.blend.aim } : null })));
+  const paint = renderFills(art, await withTextures(art, fills.map((f) => (f.blend?.pattern ? { x: f.x, y: f.y, hex: f.hex, pattern: f.blend.pattern } : { x: f.x, y: f.y, hex: f.hex, blend: f.blend ? { hexes: f.blend.colors.map((c) => c.hex), aim: f.blend.aim } : null }))));
   const c = document.createElement('canvas');
   c.width = art.w; c.height = art.h;
   const g = c.getContext('2d')!;
