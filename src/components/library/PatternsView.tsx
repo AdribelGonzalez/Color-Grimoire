@@ -2,7 +2,7 @@
 // Patterns: patterns I drew, saved from online or a book, or made here. A picture is cropped to a square,
 // its main colors are found (leaving out the white paper and black lines) and matched to my closest
 // markers; the colors found are kept so it can be matched again to another set. The pattern maker
-// makes simple repeats (dots, stripes, gingham, zigzag, waves, scales, or my shapes) that can also
+// makes simple repeats (dots, stripes, gingham, plaid, zigzag, waves, scales, or my shapes) that can also
 // print in black & white, as outlines to color in.
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -542,7 +542,7 @@ export function PatternMaker({ start, m, set, ctx, toast, onClose, onSaved, onDe
       main={<>
         <label className="lb-field">Name<input value={name} placeholder={auto} onChange={(e) => setName(e.target.value)} /></label>
         <h3>Pattern</h3>
-        <div className="lb-motifs">{SIMPLE.map(([k, l]) => <button key={k} className="lb-motif" aria-pressed={spec.motif === k} onClick={() => up({ motif: k, ...(k === 'gingham' || k === 'scales' ? { gap: Math.min(spec.gap, k === 'scales' ? 2 : 24) } : {}) })}><span dangerouslySetInnerHTML={{ __html: mini(k) }} />{l}</button>)}</div>
+        <div className="lb-motifs">{SIMPLE.map(([k, l]) => <button key={k} className="lb-motif" aria-pressed={spec.motif === k} onClick={() => up({ motif: k, ...(k === 'gingham' || k === 'scales' ? { gap: Math.min(spec.gap, k === 'scales' ? 2 : 24) } : {}), ...(k === 'plaid' && spec.motif !== 'plaid' && !spec.turn ? { turn: 45 } : {}) })}><span dangerouslySetInnerHTML={{ __html: mini(k) }} />{l}</button>)}</div>
         <h3>Or one of your shapes</h3>
         <div className="lb-motifs">{SH.order.map((k) => <button key={k} className="lb-motif" aria-pressed={spec.motif === k} title={motifName(k)} onClick={() => up({ motif: k })}><span dangerouslySetInnerHTML={{ __html: mini(k) }} />{motifName(k)}</button>)}</div>
         {cellish && <div className="tp-chips"><span className="sub">Layout:</span>{LAYOUTS.map(([k, l]) => <button key={k} className="filter" aria-pressed={spec.layout === k} onClick={() => up({ layout: k })}>{l}</button>)}</div>}
