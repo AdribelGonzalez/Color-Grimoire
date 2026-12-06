@@ -3,13 +3,21 @@
 // and paint it, in one color or as a blend's gradient. Fills are recomputed from the image + pin
 // positions, so only pins are stored.
 import { hexToRgb } from './color';
+import type { PatSpec } from './templates/draw';
 
 export interface LineArt { w: number; h: number; wall: Uint8Array } // wall[i] = 1 where there's a line
 /** Which way a blend runs across its area: from its light end (x1, y1) to its dark end (x2, y2), each an
  *  offset from the pin in % of the image, so the aim moves with the pin. */
 export type Aim = [number, number, number, number];
 /** x/y in % of the image. blend: its colors light to dark; aim null = light at the top of the area, dark at the bottom. */
-export interface FillSpec { x: number; y: number; hex: string; blend?: { hexes: string[]; aim?: Aim | null } | null }
+export interface FillSpec {
+  x: number; y: number; hex: string; blend?: { hexes: string[]; aim?: Aim | null } | null;
+  /** a pattern from my library instead: see patternFill.ts, which turns it into tex (the page covered in it) */
+  pattern?: PatternLook | null;
+  tex?: Uint8ClampedArray | null;
+}
+/** A pattern as a fill: a made one (spec) or a picture (image_path), at scale × its printed size. */
+export interface PatternLook { spec: PatSpec | null; image_path: string | null; scale: number }
 
 const MAX_SIDE = 1400; // work at a reduced size: fast on iPad, still smooth on screen
 
@@ -168,8 +176,10 @@ export function renderFills(art: LineArt, fills: FillSpec[], canvas?: HTMLCanvas
     const hexes = f.blend?.hexes.length ? f.blend.hexes : [f.hex];
     const lut = hexes.length > 1 ? table(hexes) : null, shade = lut ? shadeOf(f, a, A, w, h) : null;
     const [r0, g0, b0] = hexToRgb(hexes[0]);
+    const tex = f.tex;
     const put = (i: number, at: number) => {
-      if (lut) { const v = lut[shade!(at)]; px[i] = v >> 16; px[i + 1] = (v >> 8) & 255; px[i + 2] = v & 255; }
+      if (tex) { const t = at * 4; px[i] = tex[t]; px[i + 1] = tex[t + 1]; px[i + 2] = tex[t + 2]; }
+      else if (lut) { const v = lut[shade!(at)]; px[i] = v >> 16; px[i + 1] = (v >> 8) & 255; px[i + 2] = v & 255; }
       else { px[i] = r0; px[i + 1] = g0; px[i + 2] = b0; }
       px[i + 3] = 255;
     };

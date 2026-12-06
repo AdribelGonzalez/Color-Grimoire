@@ -3,6 +3,7 @@
 // Optional: color pins on the art, plus a legend page listing every marker (a blend as a group, under its name).
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { withTextures } from '@/lib/patternFill';
 import { loadLineArt, renderFills } from '@/lib/fill';
 import { Printer } from 'lucide-react';
 import { isDark } from '@/lib/color';
@@ -46,7 +47,7 @@ export default function PrintPage() {
   useEffect(() => {
     if (!data?.img || !fills.length || !fillRef.current) return;
     const canvas = fillRef.current;
-    loadLineArt(data.img).then((art) => renderFills(art, fills.map((f) => fillSpec(f)), canvas)).catch(() => {});
+    loadLineArt(data.img).then(async (art) => renderFills(art, await withTextures(art, fills.map((f) => fillSpec(f))), canvas)).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, withFills]);
   const hasPins = !!data?.pins.length;

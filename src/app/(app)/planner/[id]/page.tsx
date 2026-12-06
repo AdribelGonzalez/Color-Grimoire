@@ -6,7 +6,8 @@ import { Copy, Eye, EyeOff, ImagePlus, MapPin, PaintBucket, Paintbrush, Printer,
 import { isDark, isHex } from '@/lib/color';
 import { loadStash, sortEntries } from '@/lib/data';
 import { areaAt, loadLineArt, renderFills, type Aim, type LineArt } from '@/lib/fill';
-import { BLEND_UPDATE_MSG, blendCss, blendHex, cleanBlend, fillSpec, isUsed, legendColors, legendOf, needsBlendUpdate, toggleUse, usedColors, type PinBlend } from '@/lib/pinBlend';
+import { withTextures } from '@/lib/patternFill';
+import { BLEND_UPDATE_MSG, blendCss, blendHex, cleanBlend, fillSpec, isUsed, legendColors, legendOf, needsBlendUpdate, toggleUse, usedColors, PATTERN_SCALES, type PinBlend } from '@/lib/pinBlend';
 import { loadPalette } from '@/lib/palettes';
 import { indexEntries, nearest } from '@/lib/match';
 import { createProject, PROJECT_COLS, STATUS, useProjectOptions, type Project } from '@/lib/projects';
@@ -35,7 +36,7 @@ type Edit =
   | { kind: 'add'; pin: Pin }
   | { kind: 'move'; id: string; label: string; from: { x: number; y: number } }
   | { kind: 'remove'; pin: Pin; index: number }
-  | { kind: 'blend'; id: string; label: string; what: 'aimed' | 'recolored'; from: PinBlend };
+  | { kind: 'blend'; id: string; label: string; what: 'aimed' | 'recolored' | 'resized'; from: PinBlend };
 const MAX_UNDO = 50;
 const editPin = (e: Edit) => (e.kind === 'move' || e.kind === 'blend' ? e.id : e.pin.id);
 const xy = (p: { x: number; y: number }) => ({ x: +p.x.toFixed(3), y: +p.y.toFixed(3) });
@@ -207,7 +208,7 @@ export default function PlannerPage() {
     }
     if (error) { toast(`Could not undo: ${error.message}`); reload(); return; }
     const label = e.kind === 'move' || e.kind === 'blend' ? e.label : e.pin.label;
-    toast(`Undone: ${e.kind === 'add' ? 'dropped' : e.kind === 'move' ? 'moved' : e.kind === 'blend' ? (e.what === 'aimed' ? 'aimed' : 'changed the colors of') : 'removed'} ${label}`);
+    toast(`Undone: ${e.kind === 'add' ? 'dropped' : e.kind === 'move' ? 'moved' : e.kind === 'blend' ? (e.what === 'aimed' ? 'aimed' : e.what === 'resized' ? 'resized' : 'changed the colors of') : 'removed'} ${label}`);
   }
   // Ctrl+Z / Cmd+Z, except while typing in a box (that keeps its own undo)
   useEffect(() => {
@@ -234,7 +235,13 @@ export default function PlannerPage() {
     const a = aiming, aimOf = (x: number, y: number): Aim | null => (a ? [r3(a.x1 - x), r3(a.y1 - y), r3(a.x2 - x), r3(a.y2 - y)] : null);
     const fills = pins.filter((p) => p.fill).map((p) => fillSpec(p, a?.pin === p.id ? aimOf(p.x, p.y) : undefined));
     if (a && !a.pin && brush?.blend) fills.push(fillSpec({ x: a.x1, y: a.y1, hex: brush.hex, blend: brush.blend }, aimOf(a.x1, a.y1)));
-    renderFills(art, fills, fillRef.current);
+    const canvas = fillRef.current;
+    renderFills(art, fills, canvas);
+    // patterns: shown in their first color until the pattern is drawn, then for real
+    if (!fills.some((f) => f.pattern)) return;
+    let live = true;
+    withTextures(art, fills).then((f) => { if (live) renderFills(art, f, canvas); });
+    return () => { live = false; };
   }, [art, pins, showColors, aiming, brush]);
 
   // Stash matches for palette colors, so a palette swatch drops a pin labeled with a real marker code.
@@ -294,7 +301,7 @@ export default function PlannerPage() {
     if (error) toast(error.message);
   }
   /** Change a blend area: which of its colors it uses, or which way it runs. */
-  async function changeBlend(pinId: string, next: PinBlend, what: 'aimed' | 'recolored') {
+  async function changeBlend(pinId: string, next: PinBlend, what: 'aimed' | 'recolored' | 'resized') {
     const pin = pins.find((q) => q.id === pinId);
     if (!pin?.blend) return;
     remember({ kind: 'blend', id: pinId, label: pin.label, what, from: pin.blend });
@@ -428,7 +435,7 @@ export default function PlannerPage() {
                       ? <span className="inline-block h-3 w-7 rounded-full" style={{ background: blendCss(usedColors(brush.blend).map((c) => c.hex)), border: '1.5px solid var(--ink)' }} />
                       : <span className="inline-block h-3 w-3 rounded-full" style={{ background: brush.hex, border: '1.5px solid var(--ink)' }} />} {brush.label}</span>
                   ) : <span className="sub">Pick a color, then tap the page.</span>}
-                  {brush?.blend && tool === 'fill' && mine && <span className="sub text-xs leading-tight">Tap an area, or drag across it: light where you start, dark where you let go.</span>}
+                  {brush?.blend && !brush.blend.pattern && tool === 'fill' && mine && <span className="sub text-xs leading-tight">Tap an area, or drag across it: light where you start, dark where you let go.</span>}
                 </div>
                 <div
                   ref={viewRef}
@@ -487,7 +494,7 @@ export default function PlannerPage() {
                       // otherwise a new fill with the blend being dropped
                       if (!d.id && art) {
                         const at = areaAt(art, d.start.x, d.start.y);
-                        d.aim = at < 0 ? undefined : sel?.fill && sel.blend && areaAt(art, sel.x, sel.y) === at ? sel.id : tool === 'fill' && brush?.blend ? null : undefined;
+                        d.aim = at < 0 ? undefined : sel?.fill && sel.blend && !sel.blend.pattern && areaAt(art, sel.x, sel.y) === at ? sel.id : tool === 'fill' && brush?.blend && !brush.blend.pattern ? null : undefined;
                       }
                     }
                     if (!d.moved) return;
@@ -587,10 +594,19 @@ export default function PlannerPage() {
                     <b className="font-[family-name:var(--font-display)] text-lg leading-none">{sel.label}</b>
                     {/* on a phone the hint drops to its own short line under the code and button */}
                     <span className="sub order-last w-full text-xs leading-tight max-sm:!text-xs sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">
-                      {sel.blend && sel.fill ? 'Drag inside the area to aim the blend, or drag the label to fill a different area' : sel.fill ? 'Fill: drag the label to fill a different area' : 'Drag the pin to move it'}
+                      {sel.blend?.pattern && sel.fill ? 'Drag the label to fill a different area' : sel.blend && sel.fill ? 'Drag inside the area to aim the blend, or drag the label to fill a different area' : sel.fill ? 'Fill: drag the label to fill a different area' : 'Drag the pin to move it'}
                     </span>
                     <button className="btn small ml-auto !min-h-[28px] !py-0" onClick={() => deletePin(sel.id)}><Trash2 size={14} /> Remove pin</button>
-                    {sel.blend && (
+                    {sel.blend?.pattern && (
+                      <div className="order-last flex w-full flex-wrap items-center gap-1 pb-0.5">
+                        <span className="sub text-xs">Size:</span>
+                        {PATTERN_SCALES.map((k) => (
+                          <button key={k} className="filter !px-2 !py-0.5" aria-pressed={sel.blend!.pattern!.scale === k}
+                            onClick={() => changeBlend(sel.id, { ...sel.blend!, pattern: { ...sel.blend!.pattern!, scale: k } }, 'resized')}>{k}×</button>
+                        ))}
+                      </div>
+                    )}
+                    {sel.blend && !sel.blend.pattern && (
                       <div className="order-last flex w-full flex-wrap items-center gap-1 pb-0.5">
                         <span className="sub text-xs">Colors here:</span>
                         {sel.blend.colors.map((c, i) => (
@@ -623,7 +639,7 @@ export default function PlannerPage() {
                       <button type="button" className="flex items-center gap-2 text-left" disabled={!mine} aria-pressed={pickedKey === l.key} onClick={() => pickLegend(l.key)}>
                         <span className="inline-block h-4 w-10 shrink-0 rounded-full" style={{ background: blendCss(l.colors.map((c) => c.hex)), border: '2px solid var(--ink)' }} />
                         <b className="min-w-0 font-[family-name:var(--font-display)] text-lg leading-none">{l.name}</b>
-                        <span className="sub text-xs">blend · {l.count}×</span>
+                        <span className="sub text-xs">{l.pattern ? 'pattern' : 'blend'} · {l.count}×</span>
                       </button>
                       <div className="flex flex-wrap gap-x-2.5 gap-y-0.5">
                         {l.colors.map((c) => (
