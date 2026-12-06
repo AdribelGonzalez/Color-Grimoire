@@ -478,7 +478,7 @@ export function thumbSVG(body: string, span: [number, number], h = 46): string {
 // ------------------------------------------------------------------ pattern cards: a made pattern (or a picture of one), with its colors
 /** What a made pattern needs to be drawn (the Patterns page's spec fits this). */
 export interface PatSpec { motif: string; layout: string; size: number; gap: number; turn: number; bg: { hex: string } | null; cols: { hex: string }[] }
-export const PATTERN_SIMPLE = ['dots', 'stripes', 'gingham', 'zigzag', 'waves', 'scales'];
+export const PATTERN_SIMPLE = ['dots', 'stripes', 'gingham', 'plaid', 'zigzag', 'waves', 'scales'];
 /**
  * The pattern in a W × H box (1 unit = 1/72 in, the same as on the card); bw = outlines only, to color in.
  * Ids come from the content (prefix "tg", like the blend bars), so a copy for the printer can rename them.
@@ -497,6 +497,24 @@ export function patternArt(sp: PatSpec, W: number, H: number, bw: boolean): stri
     const p = s + Math.max(g, 1), a = bw ? 1 : 0.55, fv = fillOf(0), fh = fillOf(N > 1 ? 1 : 0);
     for (let x = cx - R; x < cx + R; x += p) o += `<rect x="${n2(x)}" y="${n2(cy - R)}" width="${n2(s)}" height="${n2(2 * R)}" fill="${fv}" fill-opacity="${a}"${bw ? ln(0.6) : ''}/>`;
     for (let y = cy - R; y < cy + R; y += p) o += `<rect x="${n2(cx - R)}" y="${n2(y)}" width="${n2(2 * R)}" height="${n2(s)}" fill="${fh}" fill-opacity="${a}"${bw ? ln(0.6) : ''}/>`;
+    return turn(o);
+  }
+  if (M === 'plaid') {
+    // built like it's colored: wide bands of color 1, narrower bands of color 2 (see-through, so the
+    // crossings come out darker), then thin lines of color 3 down the middle of each gap, both ways
+    const nb = s * 0.6, gp = s * 0.5 + g * 1.5, P = s + nb + 2 * gp, lw = Math.max(0.8, s * 0.1), a = 0.55;
+    const fa = fillOf(0), fb = fillOf(N > 1 ? 1 : 0), fl = bw ? '#000' : cols[2 % N]?.hex ?? '#555';
+    const sett: [number, number, string][] = [[0, s, fa], [s + gp, nb, fb]];
+    for (const dir of [0, 1]) for (let t = Math.floor((-R) / P) * P; t < R; t += P) for (const [off, w, f] of sett) {
+      const p0 = (dir ? cy : cx) + t + off;
+      o += dir ? `<rect x="${n2(cx - R)}" y="${n2(p0)}" width="${n2(2 * R)}" height="${n2(w)}" fill="${f}" fill-opacity="${bw ? 1 : a}"${bw ? ln(0.6) : ''}/>`
+        : `<rect x="${n2(p0)}" y="${n2(cy - R)}" width="${n2(w)}" height="${n2(2 * R)}" fill="${f}" fill-opacity="${bw ? 1 : a}"${bw ? ln(0.6) : ''}/>`;
+    }
+    for (const dir of [0, 1]) for (let t = Math.floor((-R) / P) * P; t < R; t += P) for (const off of [s + gp / 2, s + gp + nb + gp / 2]) {
+      const p0 = n2((dir ? cy : cx) + t + off);
+      o += dir ? `<line x1="${n2(cx - R)}" y1="${p0}" x2="${n2(cx + R)}" y2="${p0}" stroke="${fl}" stroke-width="${n2(bw ? 0.6 : lw)}"/>`
+        : `<line x1="${p0}" y1="${n2(cy - R)}" x2="${p0}" y2="${n2(cy + R)}" stroke="${fl}" stroke-width="${n2(bw ? 0.6 : lw)}"/>`;
+    }
     return turn(o);
   }
   if (M === 'zigzag' || M === 'waves') {

@@ -1,6 +1,6 @@
 'use client';
 // The pattern library: a picture of a pattern (cropped to a square and saved small, like the
-// Inspiration board) or one made here (dots, stripes, gingham, zigzag, waves, scales, or my shapes).
+// Inspiration board) or one made here (dots, stripes, gingham, plaid, zigzag, waves, scales, or my shapes).
 // A picture keeps the colors found in it, so it can be matched again to another marker set later.
 import { rgbToHex, rgbToLab, type Lab, type RGB } from '@/lib/color';
 import { currentUserId, removeImage, signedUrl, supabase, uploadImage } from '@/lib/supabase';
@@ -27,7 +27,7 @@ export interface Pattern {
 }
 export type PatternDraft = Omit<Pattern, 'id' | 'updated_at' | 'image_path' | 'shared'> & { id: string | null; image_path: string | null };
 
-export const SIMPLE: [string, string][] = [['dots', 'Dots'], ['stripes', 'Stripes'], ['gingham', 'Gingham'], ['zigzag', 'Zigzag'], ['waves', 'Waves'], ['scales', 'Scales']];
+export const SIMPLE: [string, string][] = [['dots', 'Dots'], ['stripes', 'Stripes'], ['gingham', 'Gingham'], ['plaid', 'Plaid'], ['zigzag', 'Zigzag'], ['waves', 'Waves'], ['scales', 'Scales']];
 export const LAYOUTS: [PLayout, string][] = [['grid', 'Grid'], ['brick', 'Brick'], ['halfdrop', 'Half-drop'], ['tossed', 'Tossed']];
 export const FROM: [Exclude<PFrom, 'made'>, string][] = [['drew', '✏️ I drew it'], ['online', '🌐 From online'], ['book', '📖 From a book'], ['other', 'Other']];
 export const FROM_TXT: Record<PFrom, string> = { drew: '✏️ Your drawing', online: '🌐 From online', book: '📖 From a book', other: '📷 A picture', made: '🧩 Made here' };
