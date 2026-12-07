@@ -3,7 +3,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Camera, ExternalLink, FileText, MapPin, Printer, Tag, X } from 'lucide-react';
 import {
-  BOOK_COLS, importPdfPages, MY_BOOK_COLS, myFormats, paperNotes, importPhotoPages, loadBookPages, openPdf, parseRange, renderPdfPage, setCoverFromCanvas,
+  BOOK_COLS, importPdfPages, markBookOpened, MY_BOOK_COLS, myFormats, paperNotes, importPhotoPages, loadBookPages, openPdf, parseRange, renderPdfPage, setCoverFromCanvas,
   type Book, type BookPage, type MyBook,
 } from '@/lib/books';
 import { createProject } from '@/lib/projects';
@@ -48,6 +48,7 @@ export default function BookPage() {
   const [lb, setLb] = useState<number | null>(null);
   const [tagging, setTagging] = useState<string | null>(null);
   const [tagBook, setTagBook] = useState(false);
+  useEffect(() => { markBookOpened(id); }, [id]);
 
   if (loading && !data) return <main className="wrap"><Loading what="this book" /></main>;
   if (error) return <main className="wrap"><ErrorNote error={error} /></main>;
