@@ -128,6 +128,8 @@ export default function PlannerPage() {
   // (the blend area's pin id, or null for a new fill)
   const drag = useRef<{ id: string | null; x0: number; y0: number; moved: boolean; pointer: number; from: { x: number; y: number } | null; start: { x: number; y: number }; aim?: string | null } | null>(null);
   // a blend being aimed by a drag (shown live): light at (x1, y1), dark at (x2, y2), in % of the page
+  // the angle slider of the selected blend area, while it's being moved (shown live, saved on release)
+  const [turn, setTurn] = useState<{ pin: string; deg: number } | null>(null);
   const [aiming, setAiming] = useState<{ pin: string | null; x1: number; y1: number; x2: number; y2: number } | null>(null);
   // pinch-to-zoom: two fingers zoom + pan, one finger still drops / drags pins
   const viewRef = useRef<HTMLDivElement>(null);
@@ -364,8 +366,6 @@ export default function PlannerPage() {
     else setBrush({ hex: p.hex, label: p.label });
   }
   const sel = pins.find((p) => p.id === selected) ?? null;
-  // the angle slider of the selected blend area, while it's being moved (shown live, saved on release)
-  const [turn, setTurn] = useState<{ pin: string; deg: number } | null>(null);
   function previewTurn(p: Pin, deg: number) {
     setTurn({ pin: p.id, deg });
     const a = art && aimAcross(art, p.x, p.y, deg);
