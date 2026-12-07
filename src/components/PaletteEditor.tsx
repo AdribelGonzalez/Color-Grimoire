@@ -17,6 +17,7 @@ import { SetChooser, setsOf, useMatchSets } from './SetChooser';
 import { downloadImage, removeImage, signedUrl, uploadImage } from '@/lib/supabase';
 import { ColorEditor } from './ColorEditor';
 import { Flower } from './Flower';
+import { SwatchSheet } from './SwatchSheet';
 import { ImageSampler } from './ImageSampler';
 import { MediumIcon } from './MediumIcon';
 import { useAsync, useToast } from './ui';
@@ -60,6 +61,11 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
     return buildCodeIndex((stash.data?.entries ?? []).filter(sets.filter).sort((a, b) => order(a) - order(b)));
   }, [stash.data, sets.chosen, sets.filter]);
   const entryByKey = useMemo(() => new Map((stash.data?.entries ?? []).map((e) => [e.key, e])), [stash.data]);
+  const allIdx = useMemo(() => indexEntries(stash.data?.entries ?? []), [stash.data]);
+  const allTags = useMemo(() => [...new Set((stash.data?.entries ?? []).flatMap((e) => e.tags))].sort(), [stash.data]);
+  const [swatch, setSwatch] = useState<StashEntry | null>(null);
+  /** The marker behind a palette color: the one it came from, else the closest one. */
+  const entryFor = (c: DraftColor) => (c.source_key && entryByKey.get(c.source_key)) || (allIdx.length ? nearest(allIdx, c.hex, 1)[0]?.e : undefined);
   const addHit = (h: CodeHit) => add({ hex: h.entry.hex!, label: h.entry.code || h.entry.name, source_key: h.entry.key });
 
   /** A color from a screenshot or the generator: snapped to the closest marker in the chosen sets, or kept as hex. */
@@ -255,7 +261,7 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
             <ul className="m-0 grid list-none gap-1.5 p-0">
               {colors.map((c, i) => (
                 <li key={(c.source_key ?? c.hex) + i} className="flex min-w-0 items-center gap-2 rounded-2xl py-0.5 pr-1 pl-1.5" style={{ border: '2px solid var(--ink)', background: 'var(--field)' }}>
-                  <Flower hex={c.hex} size={28} stroke={2} tilt={c.hex} />
+                  <button type="button" className="shrink-0" aria-label={`Open ${c.label ?? c.hex}`} onClick={() => { const e = entryFor(c); if (e) setSwatch(e); }}><Flower hex={c.hex} size={28} stroke={2} tilt={c.hex} /></button>
                   <span className="grid min-w-0 flex-1 leading-tight">
                     <b className="truncate font-[family-name:var(--font-display)] text-[1rem]">{c.label ?? c.hex}</b>
                     <span className="sub truncate text-xs">
@@ -293,6 +299,7 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
         <label className="label"><span>Notes</span><textarea className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         <button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : initial ? 'Save changes' : 'Save palette'}</button>
       </aside>
+      {swatch && <SwatchSheet key={swatch.key} entry={swatch} index={allIdx} allTags={allTags} onClose={() => setSwatch(null)} onOpen={setSwatch} onSaved={() => { setSwatch(null); stash.reload(); }} />}
     </div>
   );
 }
