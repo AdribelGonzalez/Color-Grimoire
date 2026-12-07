@@ -3,6 +3,7 @@
 // Suggestions wait in this browser (localStorage) so leaving the page doesn't lose them.
 import { fitImage } from './image';
 import { cleanTag, sameTag, tagKey } from './tagMatch';
+import { broaden, isMood } from './tagGroups';
 import { currentUserId, downloadImage, supabase } from './supabase';
 
 export interface TagPage { id: string; book_id: string | null; page_number: number | null; title: string | null; image_path: string; tags: string[]; books: { title: string } | null }
@@ -34,17 +35,29 @@ export const loadPending = (): Pending => {
 };
 export const savePending = (p: Pending) => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* full */ } };
 
-/** Use the spelling I already have ("cosy" → "cozy"), drop repeats. */
+/** Use the spelling I already have ("cosy" → "cozy"), drop repeats, add the broad tags (sunflower → flowers). */
 export function snapTags(tags: string[], known: string[]): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
-  for (const raw of tags) {
+  const skip = tags.some((t) => /^(not a page|cover|color test)$/i.test(t.trim()));
+  for (const raw of skip ? tags : broaden(tags)) {
     const c = cleanTag(raw);
     if (!c) continue;
     const k = tagKey(c);
-    const hit = known.find((t) => tagKey(t) === k) ?? known.find((t) => sameTag(t, c));
+    const hit = known.find((t) => tagKey(t) === k) ?? (isMood(c) ? undefined : known.find((t) => sameTag(t, c)));
     const t = hit ?? c;
     if (!seen.has(tagKey(t))) { seen.add(tagKey(t)); out.push(t); }
+  }
+  return out;
+}
+
+/** Tagged pages that would gain broad tags (sunflower → flowers), ready for review. */
+export function missingBroad(pages: TagPage[], known: string[]): Pending {
+  const out: Pending = {};
+  for (const p of pages) {
+    if (!p.tags.length) continue;
+    const next = snapTags(p.tags, known);
+    if (next.length > p.tags.length) out[p.id] = { tags: next };
   }
   return out;
 }

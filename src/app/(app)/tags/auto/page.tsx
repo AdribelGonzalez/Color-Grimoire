@@ -1,8 +1,8 @@
 'use client';
 // Auto-tag book pages: Claude suggests tags per page, I check them, then save.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ClipboardPaste, Download, Sparkles, Square, X } from 'lucide-react';
-import { exportSheets, loadPending, loadTagPages, pageLabel, parsePasted, savePending, shareFiles, snapTags, suggestTags, type Pending, type TagPage } from '@/lib/autotag';
+import { Check, ClipboardPaste, Download, Layers, Sparkles, Square, X } from 'lucide-react';
+import { exportSheets, loadPending, missingBroad, loadTagPages, pageLabel, parsePasted, savePending, shareFiles, snapTags, suggestTags, type Pending, type TagPage } from '@/lib/autotag';
 import { knownTags, setTags } from '@/lib/tags';
 import { Thumb } from '@/components/Thumb';
 import { TagInput } from '@/components/TagInput';
@@ -49,6 +49,13 @@ export default function AutoTagPage() {
     if (n) update((p) => ({ ...p, ...found }));
     toast(n ? `${n} page${n === 1 ? '' : 's'} to review${missed ? `, ${missed} not found` : ''}` : 'No pages found');
     if (n) setPaste(null);
+  }
+  async function addBroad() {
+    const known = (await knownTags()).map(([t]) => t);
+    const found = missingBroad((pages ?? []).filter((p) => !pending[p.id]), known);
+    const n = Object.keys(found).length;
+    if (n) update((p) => ({ ...p, ...found }));
+    toast(n ? `${n} page${n === 1 ? '' : 's'} to review` : 'All set');
   }
   const update = (fn: (p: Pending) => Pending) => setPending((p) => { const n = fn(p); savePending(n); return n; });
 
@@ -140,6 +147,7 @@ export default function AutoTagPage() {
                   <Download size={18} /> {exp ? `${exp.done} / ${exp.total}` : `Export${pool.length ? ` (${pool.length})` : ''}`}
                 </button>
                 <button className="btn" onClick={() => setPaste('')}><ClipboardPaste size={18} /> Paste tags</button>
+                <button className="btn" onClick={addBroad}><Layers size={18} /> Broad tags</button>
                 {ready && (
                   <button className="btn primary" disabled={!pool.length} onClick={start}>
                     <Sparkles size={18} /> Suggest tags
