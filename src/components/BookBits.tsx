@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { BookOpen, ClipboardPaste, Heart, ImagePlus, Link2, ScanLine, Search, TabletSmartphone, X } from 'lucide-react';
 import { fetchCover, FORMATS, loadArtists, loadPublishers, isPRH, myFormats, paperNotes as visibleNotes, setCoverFromFile, setMyBook, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { currentUserId, signedUrl, supabase } from '@/lib/supabase';
@@ -195,10 +196,36 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
             <label className="label"><span>My notes</span><textarea className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
           </>
         )}
-        <button className="btn primary justify-self-start" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+          {book && <MergeBook book={book} />}
+        </div>
       </div>
     </Sheet>
   );
+}
+
+/** "Merge with…": this book's pages, shelf entry, tags and plans move onto the picked book, then this duplicate goes away (update 028). */
+function MergeBook({ book }: { book: Pick<Book, 'id' | 'title'> }) {
+  const toast = useToast();
+  const router = useRouter();
+  const others = useAsync(async () => {
+    const { data, error } = await supabase().from('books').select('id, title, artist').neq('id', book.id).order('title');
+    if (error) throw new Error(error.message);
+    const same = (t: string) => t.trim().toLowerCase() === book.title.trim().toLowerCase();
+    const rows = (data ?? []) as { id: string; title: string; artist: string | null }[];
+    const opt = (b: (typeof rows)[number], group: string) => ({ value: b.id, label: b.title, hint: b.artist ?? undefined, group });
+    return [...rows.filter((b) => same(b.title)).map((b) => opt(b, 'Same title')), ...rows.filter((b) => !same(b.title)).map((b) => opt(b, 'Other books'))];
+  });
+  async function merge(keep: string) {
+    const target = others.data?.find((o) => o.value === keep);
+    if (!target || !confirm(`Merge into "${target.label}${target.hint ? ` · ${target.hint}` : ''}"? Pages, shelf, tags and plans move there.`)) return;
+    const { error } = await supabase().rpc('merge_books', { keep, dup: book.id });
+    if (error) return toast(/merge_books/.test(error.message) ? 'Run update 028 first' : error.message);
+    toast('Books merged');
+    router.replace(`/books/${keep}`);
+  }
+  return <Picker title="Merge with" placeholder="Merge with…" threshold={0} className="w-auto" value="" onChange={(v) => v && merge(v)} options={others.data ?? []} />;
 }
 
 /** Cover: a photo, a pasted image, a link (to the picture or to the book's shop/publisher page), or "find it for me". */
