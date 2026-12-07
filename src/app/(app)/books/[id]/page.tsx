@@ -1,6 +1,6 @@
 'use client';
 import { useParams, useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, ExternalLink, FileText, MapPin, Printer, Tag, X } from 'lucide-react';
 import {
   BOOK_COLS, importPdfPages, MY_BOOK_COLS, myFormats, paperNotes, importPhotoPages, loadBookPages, openPdf, parseRange, renderPdfPage, setCoverFromCanvas,
@@ -268,7 +268,9 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
   const [review, setReview] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   // a photo that needs a look: the sheet resolves with the page, or null to stop
-  const [ask, setAsk] = useState<{ file: File; step: string; done: (b: Blob | null) => void } | null>(null);
+  const [ask, setAsk] = useState<{ file: File; step: string; done: (b: Blob | null | 'skip') => void } | null>(null);
+  const thumbs = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
+  useEffect(() => () => thumbs.forEach((u) => URL.revokeObjectURL(u)), [thumbs]);
   const stop = useRef(false);
 
   async function run() {
@@ -279,14 +281,15 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
       for (let i = 0; i < files.length && !stop.current; i++) {
         const f = files[i], step = `${i + 1} of ${files.length}`;
         setStatus(`${step}…`);
-        let blob: Blob | null = f;
+        let blob: Blob | null | 'skip' = f;
         if (clean) {
           blob = review ? null : await autoClean(f).catch(() => null);
-          if (!blob) blob = await new Promise<Blob | null>((done) => setAsk({ file: f, step, done }));
+          if (!blob) blob = await new Promise<Blob | null | 'skip'>((done) => setAsk({ file: f, step, done }));
           setAsk(null);
+          if (blob === 'skip') continue;
           if (!blob) break;
         }
-        await importPhotoPages(bookId, [blob], first != null ? first + i : null, () => {}, clean);
+        await importPhotoPages(bookId, [blob as Blob], first != null ? first + saved : null, () => {}, clean);
         saved++;
       }
       toast(`Added ${saved} page${saved === 1 ? '' : 's'}`);
@@ -304,6 +307,17 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
         <Camera size={18} /> {files.length ? `${files.length} image${files.length > 1 ? 's' : ''} chosen` : 'Choose photos'}
         <input type="file" accept="image/*" multiple hidden onChange={(e) => setFiles([...(e.target.files ?? [])])} />
       </label>
+      {files.length > 0 && status == null && (
+        <div className="flex flex-wrap gap-2">
+          {files.map((f, i) => (
+            <div key={thumbs[i]} className="relative">
+              <img src={thumbs[i]} alt={`Photo ${i + 1}`} className="h-20 w-16 rounded-md object-cover" />
+              <span className="absolute bottom-0.5 left-1 text-xs font-bold text-white" style={{ textShadow: '0 1px 2px #000' }}>{i + 1}</span>
+              <button className="btn small icon absolute -top-1.5 -right-1.5" aria-label={`Remove photo ${i + 1}`} onClick={() => setFiles(files.filter((_, j) => j !== i))}><X size={12} /></button>
+            </div>
+          ))}
+        </div>
+      )}
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} />
         Straighten and clean
@@ -322,7 +336,7 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
       )}
       {ask && (
         <PagePhotoSheet key={ask.step} file={ask.file} step={files.length > 1 ? ask.step : undefined}
-          onUse={ask.done} onSkip={ask.done} onClose={() => ask.done(null)} />
+          onUse={ask.done} onSkip={ask.done} onLeaveOut={() => ask.done('skip')} onClose={() => ask.done(null)} />
       )}
     </section>
   );

@@ -21,8 +21,8 @@ type Corner = (typeof CORNERS)[number];
  * The cleanup sheet. onUse gets an upload-ready image; onSkip (when given) uses the photo as it is
  * (still resized and compressed like before), for screenshots and images that are already clean.
  */
-export function PagePhotoSheet({ file, onUse, onClose, onSkip, title = 'Clean up the page photo', step: counter }: {
-  file: Blob; onUse: (b: Blob) => void | Promise<void>; onClose: () => void; onSkip?: (b: Blob) => void | Promise<void>; title?: string; step?: string;
+export function PagePhotoSheet({ file, onUse, onClose, onSkip, onLeaveOut, title = 'Clean up the page photo', step: counter }: {
+  file: Blob; onUse: (b: Blob) => void | Promise<void>; onClose: () => void; onSkip?: (b: Blob) => void | Promise<void>; onLeaveOut?: () => void; title?: string; step?: string;
 }) {
   const toast = useToast();
   const [src, setSrc] = useState<HTMLCanvasElement | null>(null);
@@ -112,7 +112,6 @@ export function PagePhotoSheet({ file, onUse, onClose, onSkip, title = 'Clean up
     const p = pos(e), r = box.current.getBoundingClientRect();
     const d = (k: Corner) => Math.hypot((quad[k].x - p.x) * r.width, (quad[k].y - p.y) * r.height);
     const k = CORNERS.reduce((a, b) => (d(b) < d(a) ? b : a));
-    if (d(k) > Math.max(70, r.width * 0.2)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     setDragging(k);
   }
@@ -133,9 +132,9 @@ export function PagePhotoSheet({ file, onUse, onClose, onSkip, title = 'Clean up
           <>
             <p className="sub text-sm">Drag the corners to the page</p>
             <div className="flex justify-center">
-              <div ref={box} className="relative touch-none select-none" style={{ aspectRatio: String(aspect), width: `min(100%, ${(58 * aspect).toFixed(2)}dvh, ${Math.round(680 * aspect)}px)` }}
+              <div ref={box} className="relative touch-none select-none" onContextMenu={(e) => e.preventDefault()} style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none', aspectRatio: String(aspect), width: `min(100%, ${(58 * aspect).toFixed(2)}dvh, ${Math.round(680 * aspect)}px)` }}
                 onPointerDown={down} onPointerMove={move} onPointerUp={() => setDragging(null)} onPointerCancel={() => setDragging(null)}>
-                {preview ? <img src={preview} alt="Your photo" draggable={false} className="absolute inset-0 h-full w-full rounded-xl object-fill" /> : <div className="absolute inset-0 animate-pulse rounded-xl bg-[var(--lav-soft)]" />}
+                {preview ? <img src={preview} alt="Your photo" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full rounded-xl object-fill" style={{ WebkitTouchCallout: 'none' }} /> : <div className="absolute inset-0 animate-pulse rounded-xl bg-[var(--lav-soft)]" />}
                 {quad && (
                   <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1 1" preserveAspectRatio="none">
                     <path fillRule="evenodd" fill="rgba(20,14,30,.45)" d={`M0 0H1V1H0Z M${quad.tl.x} ${quad.tl.y} L${quad.tr.x} ${quad.tr.y} L${quad.br.x} ${quad.br.y} L${quad.bl.x} ${quad.bl.y}Z`} />
@@ -166,6 +165,7 @@ export function PagePhotoSheet({ file, onUse, onClose, onSkip, title = 'Clean up
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn primary" disabled={!quad || !!busy} onClick={straighten}>{busy ?? <>Straighten &amp; clean</>}</button>
               {onSkip && <button type="button" className="btn ghost" disabled={!!busy} onClick={skip}>Use the photo as it is</button>}
+              {onLeaveOut && <button type="button" className="btn ghost" disabled={!!busy} onClick={onLeaveOut}>Skip this photo</button>}
             </div>
           </>
         )}
@@ -187,6 +187,7 @@ export function PagePhotoSheet({ file, onUse, onClose, onSkip, title = 'Clean up
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn primary" disabled={!!busy} onClick={use}><Check size={16} /> {busy ?? 'Use this page'}</button>
               <button type="button" className="btn" disabled={!!busy} onClick={() => setStage('corners')}>Adjust corners</button>
+              {onLeaveOut && <button type="button" className="btn ghost" disabled={!!busy} onClick={onLeaveOut}>Skip this photo</button>}
             </div>
           </>
         )}
