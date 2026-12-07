@@ -378,3 +378,6 @@ summary::-webkit-details-marker { display: none; }
 .plan-grip { cursor: grab; display: none; }
 @media (hover: hover) and (pointer: fine) { .plan-grip { display: inline-flex; } }
 .plan-fold:has(span) { margin-right: auto; order: -1; }
+.tile { border: 2.5px solid var(--ink); border-radius: 16px; background: var(--field); padding: 12px; min-width: 0; }
+.plan-side .card { padding: 12px; }
+.plan-side .card h2 { font-size: 1.4rem; }

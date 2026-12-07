@@ -400,7 +400,7 @@ export default function PlannerPage() {
         {mine && <Link className="btn small" href={`/sessions?page=${project.id}`}><Paintbrush size={16} /> Session</Link>}
         {mine && <PencilButton label="Edit page" onClick={() => setEditing(true)} />}
       </PageHead>
-      <main className="wrap">
+      <main className="wrap !max-w-[1440px]">
         {mine ? (
           <div className="flex flex-wrap items-center gap-1.5">
             {STATUS.map(([s, l]) => (
