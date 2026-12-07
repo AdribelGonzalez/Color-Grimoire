@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { Check, ImagePlus, Maximize, RotateCcw, RotateCw, Wand2 } from 'lucide-react';
 import { Sheet, useToast } from './ui';
 import { compressPage } from '@/lib/image';
-import { detectPage, FULL, loadPhoto, prepare, render, rotate90, toBlob, warp, type CleanMode, type Prepared, type Pt, type Quad } from '@/lib/pagephoto';
+import { detectPage, findPage, FULL, loadPhoto, prepare, render, rotate90, toBlob, warp, type CleanMode, type Prepared, type Pt, type Quad } from '@/lib/pagephoto';
 
 const MODES: [CleanMode, string, string][] = [
   ['lines', 'Crisp lines', 'Pure white paper, black lines. Best for planning and printing.'],
@@ -194,6 +194,19 @@ export function PagePhotoSheet({ file, onUse, onClose, onSkip, title = 'Clean up
     </Sheet>,
     document.body,
   );
+}
+
+/**
+ * Clean a page photo with no questions, using the look picked last time. Null when the page
+ * can't be found with confidence (then show the sheet instead).
+ */
+export async function autoClean(file: Blob): Promise<Blob | null> {
+  const c = await loadPhoto(file);
+  const f = findPage(c);
+  if (!f.sure) return null;
+  const mode = (localStorageGet('pagephoto-mode') as CleanMode) || 'lines';
+  const strength = +(localStorageGet('pagephoto-strength') ?? 50) || 50;
+  return toBlob(render(prepare(warp(c, f.quad)), mode, strength));
 }
 
 /** A button that picks a photo (or opens the camera on phones), runs it through the cleanup, and hands back the clean image. */

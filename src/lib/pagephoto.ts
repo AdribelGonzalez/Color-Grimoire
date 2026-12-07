@@ -43,13 +43,33 @@ export const FULL: Quad = { tl: { x: 0, y: 0 }, tr: { x: 1, y: 0 }, br: { x: 1, 
 
 /* ---------------- finding the page ---------------- */
 
-/**
- * Guess the page's 4 corners: the page is the big bright shape in the photo. Threshold a small
- * copy (Otsu), take the bright blob under the middle, and pick its extreme corners.
- * Falls back to the whole photo when nothing page-like stands out.
- */
+/** Where the page is, and whether the guess is good enough to use without a look. */
+export interface Found { quad: Quad; sure: boolean }
+
 export function detectPage(src: HTMLCanvasElement): Quad {
-  const S = 360;
+  return findPage(src).quad;
+}
+
+/**
+ * Find the page: paper is bright and colorless (a wooden desk, a hand or a lamp-lit wall are
+ * not), so threshold "brightness minus color" on a small copy, cut thin bridges to things
+ * touching it (a mug behind the book), keep the paper shape around the middle with the drawing
+ * filled in, and fit the biggest 4-corner shape inside its outline. An open book then gets cut
+ * at the fold, keeping the page with the drawing.
+ */
+export function findPage(src: HTMLCanvasElement): Found {
+  const a = findWith(src, 1.5);
+  if (a.sure) return a;
+  // a white page on a pale, colorless table: brightness alone separates them better
+  const b = findWith(src, 0);
+  return b.sure ? b : a.quad === FAIL ? b : a;
+}
+
+const FAIL: Quad = { tl: { x: 0.02, y: 0.02 }, tr: { x: 0.98, y: 0.02 }, br: { x: 0.98, y: 0.98 }, bl: { x: 0.02, y: 0.98 } };
+
+function findWith(src: HTMLCanvasElement, colorWeight: number): Found {
+  const fail = { quad: FAIL, sure: false };
+  const S = 400;
   const s = Math.min(1, S / Math.max(src.width, src.height));
   const w = Math.max(8, Math.round(src.width * s)), h = Math.max(8, Math.round(src.height * s));
   const c = document.createElement('canvas');
@@ -57,15 +77,77 @@ export function detectPage(src: HTMLCanvasElement): Quad {
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(src, 0, 0, w, h);
   const d = ctx.getImageData(0, 0, w, h).data;
-  let g = new Float32Array(w * h);
-  for (let i = 0, p = 0; p < g.length; i += 4, p++) g[p] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-  // blur away the drawing's lines so the page reads as one bright shape
-  g = boxBlur(boxBlur(g, w, h, 3), w, h, 3);
+  const N = w * h;
+  let sc = new Float32Array(N);
+  for (let i = 0, p = 0; p < N; i += 4, p++) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    sc[p] = 0.299 * r + 0.587 * g + 0.114 * b - colorWeight * (Math.max(r, g, b) - Math.min(r, g, b));
+  }
+  sc = boxBlur(sc, w, h, 1);
+  const thr = otsu(sc);
+  const mask = new Uint8Array(N);
+  for (let p = 0; p < N; p++) mask[p] = sc[p] > thr ? 1 : 0;
 
-  // Otsu threshold
+  // opening: shrink, label, grow back inside the mask
+  const R = 2;
+  const er = morph(mask, w, h, R, false);
+  const { lab, sizes } = labels(er, w, h);
+  const order = sizes.map((n, i) => [n, i]).slice(1).sort((x, y) => y[0] - x[0]).slice(0, 6);
+  const mid = ((h / 2) | 0) * w + ((w / 2) | 0);
+  let best: Uint8Array | null = null, bestScore = 0, bestArea = 0;
+  for (const [n, id] of order) {
+    if (n < N * 0.02) break;
+    const one = new Uint8Array(N);
+    for (let p = 0; p < N; p++) one[p] = lab[p] === id ? 1 : 0;
+    const grown = morph(one, w, h, R, true);
+    for (let p = 0; p < N; p++) grown[p] &= mask[p];
+    const filled = fillHoles(grown, w, h);
+    let area = 0, cx = 0, cy = 0;
+    for (let p = 0; p < N; p++) if (filled[p]) { area++; cx += p % w; cy += (p / w) | 0; }
+    cx = cx / area / w - 0.5; cy = cy / area / h - 0.5;
+    const score = area * (filled[mid] ? 1 : 0.5) * (1 - Math.hypot(cx, cy));
+    if (score > bestScore) { bestScore = score; best = filled; bestArea = area; }
+  }
+  if (!best || bestArea < N * 0.08) return fail;
+
+  // convex outline, then the biggest quad on it
+  const pts: [number, number][] = [];
+  let edge = 0;
+  for (let y = 0; y < h; y++) {
+    let x0 = -1, x1 = -1;
+    for (let x = 0; x < w; x++) if (best[y * w + x]) { if (x0 < 0) x0 = x; x1 = x; }
+    if (x0 < 0) continue;
+    pts.push([x0, y], [x1 + 1, y], [x0, y + 1], [x1 + 1, y + 1]);
+    if (x0 === 0) edge++;
+    if (x1 === w - 1) edge++;
+    if (y === 0 || y === h - 1) edge += x1 - x0 + 1;
+  }
+  const hull = convexHull(pts);
+  if (hull.length < 4) return fail;
+  const hullArea = polyArea(hull);
+  const quadPx = refineQuad(best, w, h, biggestQuad(hull));
+  let quad: Quad = { tl: norm(quadPx[0], w, h), tr: norm(quadPx[1], w, h), br: norm(quadPx[2], w, h), bl: norm(quadPx[3], w, h) };
+  const qa = quadArea(quad);
+  if (qa < 0.08) return fail;
+
+  // how well the quad matches the paper: little paper left out, little else let in
+  const [inP, outP] = quadCover(best, w, h, quadPx);
+  const fit = inP / bestArea, extra = outP / Math.max(1, inP);
+  const perim = 2 * (w + h) * Math.sqrt(qa);
+  let sure = fit > 0.85 && extra < 0.05 && hullArea > 0 && qa < 0.97 && edge < perim * 0.25 && corners90(quad, w, h);
+
+  // an open book: keep the page with the drawing
+  try {
+    const cut = cutAtFold(c, quad);
+    if (cut) quad = cut;
+  } catch { sure = false; }
+  return { quad, sure };
+}
+
+function otsu(v: Float32Array): number {
   const hist = new Array(256).fill(0);
-  for (const v of g) hist[Math.min(255, Math.max(0, v | 0))]++;
-  const total = g.length;
+  for (const x of v) hist[Math.min(255, Math.max(0, x | 0))]++;
+  const total = v.length;
   let sum = 0;
   for (let i = 0; i < 256; i++) sum += i * hist[i];
   let sumB = 0, wB = 0, best = 0, thr = 128;
@@ -79,10 +161,18 @@ export function detectPage(src: HTMLCanvasElement): Quad {
     const between = wB * wF * (mB - mF) ** 2;
     if (between > best) { best = between; thr = t; }
   }
+  return thr;
+}
 
-  // label the bright blob nearest the middle (or the biggest one)
-  const mask = new Uint8Array(w * h);
-  for (let p = 0; p < g.length; p++) mask[p] = g[p] > thr ? 1 : 0;
+/** Binary dilate (grow) or erode with a square of radius r. */
+function morph(m: Uint8Array, w: number, h: number, r: number, grow: boolean): Uint8Array {
+  const f = rankFilter(Float32Array.from(m), w, h, r, grow);
+  const o = new Uint8Array(m.length);
+  for (let i = 0; i < o.length; i++) o[i] = f[i] > 0.5 ? 1 : 0;
+  return o;
+}
+
+function labels(mask: Uint8Array, w: number, h: number) {
   const lab = new Int32Array(w * h);
   const stack: number[] = [];
   const sizes: number[] = [0];
@@ -102,25 +192,196 @@ export function detectPage(src: HTMLCanvasElement): Quad {
     }
     sizes.push(n);
   }
-  let pick = lab[((h / 2) | 0) * w + ((w / 2) | 0)];
-  const biggest = sizes.reduce((b, n, i) => (n > sizes[b] ? i : b), 0);
-  if (!pick || sizes[pick] < sizes[biggest] * 0.5) pick = biggest;
-  if (!pick || sizes[pick] < total * 0.12) return inset(FULL, 0.02);
+  return { lab, sizes };
+}
 
-  // extreme points along the diagonals
-  let tl = 0, tr = 0, br = 0, bl = 0;
-  let vtl = Infinity, vtr = -Infinity, vbr = -Infinity, vbl = -Infinity;
-  for (let p = 0; p < lab.length; p++) {
-    if (lab[p] !== pick) continue;
-    const x = (p % w) / w, y = ((p / w) | 0) / h;
-    if (x + y < vtl) { vtl = x + y; tl = p; }
-    if (x + y > vbr) { vbr = x + y; br = p; }
-    if (x - y > vtr) { vtr = x - y; tr = p; }
-    if (y - x > vbl) { vbl = y - x; bl = p; }
+/** Everything the shape encloses (the drawing inside the page) becomes part of it. */
+function fillHoles(m: Uint8Array, w: number, h: number): Uint8Array {
+  const out = new Uint8Array(m.length).fill(1);
+  const stack: number[] = [];
+  const seed = (p: number) => { if (!m[p] && out[p]) { out[p] = 0; stack.push(p); } };
+  for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
+  while (stack.length) {
+    const q = stack.pop()!;
+    const x = q % w;
+    if (x > 0) seed(q - 1);
+    if (x < w - 1) seed(q + 1);
+    if (q >= w) seed(q - w);
+    if (q + w < m.length) seed(q + w);
   }
-  const pt = (p: number): Pt => ({ x: ((p % w) + 0.5) / w, y: (((p / w) | 0) + 0.5) / h });
-  const q = { tl: pt(tl), tr: pt(tr), br: pt(br), bl: pt(bl) };
-  return quadArea(q) < 0.1 ? inset(FULL, 0.02) : q;
+  return out;
+}
+
+function convexHull(pts: [number, number][]): [number, number][] {
+  const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: [number, number][] = [], up: [number, number][] = [];
+  for (const q of p) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+
+function polyArea(p: [number, number][]): number {
+  let a = 0;
+  for (let i = 0; i < p.length; i++) { const u = p[i], v = p[(i + 1) % p.length]; a += u[0] * v[1] - v[0] * u[1]; }
+  return Math.abs(a) / 2;
+}
+
+/** Count paper pixels inside the quad, and non-paper pixels inside it. */
+function quadCover(m: Uint8Array, w: number, h: number, q: [number, number][]): [number, number] {
+  let inP = 0, outP = 0;
+  const ys = q.map((p) => p[1]);
+  const y0 = Math.max(0, Math.floor(Math.min(...ys))), y1 = Math.min(h - 1, Math.ceil(Math.max(...ys)));
+  for (let y = y0; y <= y1; y++) {
+    const cy = y + 0.5;
+    let xl = Infinity, xr = -Infinity;
+    for (let i = 0; i < 4; i++) {
+      const a = q[i], b = q[(i + 1) % 4];
+      if ((a[1] <= cy && b[1] > cy) || (b[1] <= cy && a[1] > cy)) {
+        const x = a[0] + ((cy - a[1]) / (b[1] - a[1])) * (b[0] - a[0]);
+        if (x < xl) xl = x;
+        if (x > xr) xr = x;
+      }
+    }
+    if (xl > xr) continue;
+    const x0 = Math.max(0, Math.ceil(xl - 0.5)), x1 = Math.min(w - 1, Math.floor(xr - 0.5));
+    for (let x = x0; x <= x1; x++) if (m[y * w + x]) inP++; else outP++;
+  }
+  return [inP, outP];
+}
+
+/**
+ * Nudge the corners until the quad hugs the paper: things stuck to the page's outline (a mug,
+ * a lamp-lit wall) pull hull corners out, and every pixel of them the quad swallows costs more
+ * than the paper it gains.
+ */
+function refineQuad(m: Uint8Array, w: number, h: number, start: [number, number][]): [number, number][] {
+  const score = (q: [number, number][]) => { const [a, b] = quadCover(m, w, h, q); return a - 3 * b; };
+  let q = start.map((p) => [p[0], p[1]] as [number, number]);
+  let cur = score(q);
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  for (let step = Math.max(4, Math.round(Math.max(w, h) / 25)); step >= 1; step = step > 1 ? Math.floor(step / 2) : 0) {
+    for (let round = 0; round < 40; round++) {
+      let moved = false;
+      for (let k = 0; k < 4; k++) {
+        for (const [dx, dy] of dirs) {
+          const t = q.slice();
+          t[k] = [Math.min(w, Math.max(0, q[k][0] + dx * step)), Math.min(h, Math.max(0, q[k][1] + dy * step))];
+          const sc = score(t);
+          if (sc > cur) { cur = sc; q = t; moved = true; }
+        }
+      }
+      if (!moved) break;
+    }
+  }
+  return q;
+}
+
+/** The largest-area quad with corners on the hull, returned as tl, tr, br, bl. */
+function biggestQuad(hull: [number, number][]): [number, number][] {
+  const n = hull.length;
+  const ext = (f: (p: [number, number]) => number) => hull.reduce((b, p, i) => (f(p) > f(hull[b]) ? i : b), 0);
+  let idx = [ext((p) => -p[0] - p[1]), ext((p) => p[0] - p[1]), ext((p) => p[0] + p[1]), ext((p) => p[1] - p[0])];
+  const area = (ix: number[]) => polyArea(ix.map((i) => hull[i]));
+  for (let round = 0; round < 8; round++) {
+    let moved = false;
+    for (let k = 0; k < 4; k++) {
+      const prev = idx[(k + 3) % 4], next = idx[(k + 1) % 4];
+      let bestI = idx[k], bestA = area(idx);
+      for (let i = (prev + 1) % n; i !== next; i = (i + 1) % n) {
+        const t = idx.slice(); t[k] = i;
+        const a = area(t);
+        if (a > bestA + 1e-6) { bestA = a; bestI = i; }
+      }
+      if (bestI !== idx[k]) { idx[k] = bestI; moved = true; }
+    }
+    if (!moved) break;
+  }
+  if (new Set(idx).size < 4) idx = [ext((p) => -p[0] - p[1]), ext((p) => p[0] - p[1]), ext((p) => p[0] + p[1]), ext((p) => p[1] - p[0])];
+  return idx.map((i) => hull[i]);
+}
+
+const norm = (p: [number, number], w: number, h: number): Pt => ({ x: Math.min(1, Math.max(0, p[0] / w)), y: Math.min(1, Math.max(0, p[1] / h)) });
+
+/** Corners roughly square (in pixels), so it is a page seen at a sane angle. */
+function corners90(q: Quad, w: number, h: number): boolean {
+  const p = [q.tl, q.tr, q.br, q.bl].map((t) => [t.x * w, t.y * h]);
+  for (let i = 0; i < 4; i++) {
+    const a = p[(i + 3) % 4], b = p[i], c = p[(i + 1) % 4];
+    const u = [a[0] - b[0], a[1] - b[1]], v = [c[0] - b[0], c[1] - b[1]];
+    const cos = (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]) || 1);
+    if (Math.abs(cos) > 0.5) return false; // outside 60°..120°
+  }
+  return true;
+}
+
+/** Point (u, v) of the unit square, mapped into the quad (normalized coords). */
+function onQuad(m: number[], u: number, v: number): Pt {
+  const z = m[6] * u + m[7] * v + 1;
+  return { x: (m[0] * u + m[1] * v + m[2]) / z, y: (m[3] * u + m[4] * v + m[5]) / z };
+}
+
+/**
+ * Straighten a small copy and look for a book fold: a dark valley in the plain margin
+ * between the drawing and a side of the quad. Cut there, keeping the drawing's side.
+ */
+function cutAtFold(small: HTMLCanvasElement, q: Quad): Quad | null {
+  const img = warp(small, q, 300);
+  const { width: W, height: H, data } = img;
+  const L = new Float32Array(W * H);
+  for (let i = 0, p = 0; p < L.length; i += 4, p++) L[p] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+  const sorted = Float32Array.from(L).sort();
+  const paper = sorted[Math.floor(sorted.length * 0.8)];
+  const ink = (p: number) => L[p] < paper * 0.55;
+  // the drawing's extent: where the middle 97% of the ink is (ignores stitches, specks, page numbers)
+  const extent = (n: number, count: (i: number) => number): [number, number] | null => {
+    const c = Array.from({ length: n }, (_, i) => count(i));
+    const tot = c.reduce((a, b) => a + b, 0);
+    if (tot < n) return null;
+    let a = 0, b = n - 1, acc = 0;
+    for (; a < n; a++) { acc += c[a]; if (acc > tot * 0.015) break; }
+    acc = 0;
+    for (; b > 0; b--) { acc += c[b]; if (acc > tot * 0.015) break; }
+    return a < b ? [a, b] : null;
+  };
+  const colInk = (x: number) => { let k = 0; for (let y = 0; y < H; y++) if (ink(y * W + x)) k++; return k; };
+  const rowInk = (y: number) => { let k = 0; for (let x = 0; x < W; x++) if (ink(y * W + x)) k++; return k; };
+  const xs = extent(W, colInk), ys = extent(H, rowInk);
+  if (!xs || !ys) return null;
+  const [x0, x1] = xs, [y0, y1] = ys;
+  if (x1 - x0 < W * 0.25 || y1 - y0 < H * 0.25) return null;
+
+  // brightness along one axis, averaged across the drawing's extent on the other
+  const prof = (n: number, at: (i: number, j: number) => number, j0: number, j1: number) => {
+    const p = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let a = 0; for (let j = j0; j <= j1; j++) a += at(i, j); p[i] = a / (j1 - j0 + 1); }
+    const sm = new Float32Array(n);
+    for (let i = 0; i < n; i++) sm[i] = (p[Math.max(0, i - 1)] + p[i] + p[Math.min(n - 1, i + 1)]) / 3;
+    return sm;
+  };
+  const valley = (p: Float32Array, a: number, b: number): number => {
+    // a fold is a sharp dark dip or step in otherwise smooth, plain paper
+    a = Math.max(0, a); b = Math.min(p.length, b);
+    if (b - a < 8) return -1;
+    let at = -1, best = paper * 0.08;
+    for (let i = a + 2; i < b - 2; i++) { const g = Math.abs(p[i + 2] - p[i - 2]); if (g > best) { best = g; at = i; } }
+    if (at < 0) return -1;
+    let m = at;
+    for (let i = Math.max(a, at - 4); i < Math.min(b, at + 5); i++) if (p[i] < p[m]) m = i;
+    return m;
+  };
+  const px = prof(W, (x, y) => L[y * W + x], y0, y1);
+  const py = prof(H, (y, x) => L[y * W + x], x0, x1);
+  const pad = 3;
+  let u0 = 0, u1 = 1, v0 = 0, v1 = 1;
+  const l = valley(px, 0, x0 - pad); if (l > W * 0.06) u0 = l / W;
+  const r = valley(px, x1 + pad + 1, W); if (r >= 0 && r < W * 0.94) u1 = r / W;
+  const t = valley(py, 0, y0 - pad); if (t > H * 0.06) v0 = t / H;
+  const b = valley(py, y1 + pad + 1, H); if (b >= 0 && b < H * 0.94) v1 = b / H;
+  if (u0 === 0 && u1 === 1 && v0 === 0 && v1 === 1) return null;
+  const m = squareToQuad([q.tl, q.tr, q.br, q.bl].map((p) => [p.x, p.y]) as [number, number][]);
+  return { tl: onQuad(m, u0, v0), tr: onQuad(m, u1, v0), br: onQuad(m, u1, v1), bl: onQuad(m, u0, v1) };
 }
 
 const inset = (q: Quad, m: number): Quad => ({ tl: { x: q.tl.x + m, y: q.tl.y + m }, tr: { x: q.tr.x - m, y: q.tr.y + m }, br: { x: q.br.x - m, y: q.br.y - m }, bl: { x: q.bl.x + m, y: q.bl.y - m } });
@@ -148,17 +409,17 @@ function squareToQuad(p: [number, number][]): number[] {
 }
 
 /** Output size for a quad: keep the page's proportions, longest side OUT_MAX (or less for small photos). */
-export function outputSize(src: { width: number; height: number }, q: Quad): [number, number] {
+export function outputSize(src: { width: number; height: number }, q: Quad, max = OUT_MAX): [number, number] {
   const P = (p: Pt) => [p.x * src.width, p.y * src.height];
   const len = (a: Pt, b: Pt) => { const [ax, ay] = P(a), [bx, by] = P(b); return Math.hypot(ax - bx, ay - by); };
   const w = Math.max(len(q.tl, q.tr), len(q.bl, q.br)), h = Math.max(len(q.tl, q.bl), len(q.tr, q.br));
-  const s = Math.min(OUT_MAX / Math.max(w, h), 1.5);
+  const s = Math.min(max / Math.max(w, h), max === OUT_MAX ? 1.5 : 4);
   return [Math.max(16, Math.round(w * s)), Math.max(16, Math.round(h * s))];
 }
 
 /** Cut the quad out of the photo and flatten it into a straight rectangle. */
-export function warp(src: HTMLCanvasElement, q: Quad): ImageData {
-  const [W, H] = outputSize(src, q);
+export function warp(src: HTMLCanvasElement, q: Quad, max = OUT_MAX): ImageData {
+  const [W, H] = outputSize(src, q, max);
   const sw = src.width, sh = src.height;
   const sd = src.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, sw, sh).data;
   const m = squareToQuad([q.tl, q.tr, q.br, q.bl].map((p) => [p.x * sw, p.y * sh]) as [number, number][]);

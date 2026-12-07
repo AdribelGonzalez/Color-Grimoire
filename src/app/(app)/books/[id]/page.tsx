@@ -10,7 +10,7 @@ import { createProject } from '@/lib/projects';
 import { removeImage, supabase } from '@/lib/supabase';
 import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
 import { Thumb } from '@/components/Thumb';
-import { PagePhotoSheet } from '@/components/PagePhoto';
+import { autoClean, PagePhotoSheet } from '@/components/PagePhoto';
 import { Lightbox } from '@/components/Lightbox';
 import { TagsButton, TagsSheet } from '@/components/TagsSheet';
 import { HeartButton } from '@/components/HeartButton';
@@ -265,31 +265,37 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
   const [files, setFiles] = useState<File[]>([]);
   const [start, setStart] = useState(String(nextPage));
   const [clean, setClean] = useState(true);
-  const [progress, setProgress] = useState<number | null>(null);
-  // cleanup goes one photo at a time; the finished pages wait here until the last one
-  const [at, setAt] = useState<number | null>(null);
-  const cleaned = useRef<Blob[]>([]);
-  async function upload(list: Blob[], prepared: boolean) {
-    setProgress(0);
+  const [review, setReview] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  // a photo that needs a look: the sheet resolves with the page, or null to stop
+  const [ask, setAsk] = useState<{ file: File; step: string; done: (b: Blob | null) => void } | null>(null);
+  const stop = useRef(false);
+
+  async function run() {
+    stop.current = false;
+    const first = start ? +start : null;
+    let saved = 0;
     try {
-      await importPhotoPages(bookId, list, start ? +start : null, setProgress, prepared);
-      toast(`Added ${list.length} page${list.length === 1 ? '' : 's'}`);
+      for (let i = 0; i < files.length && !stop.current; i++) {
+        const f = files[i], step = `${i + 1} of ${files.length}`;
+        setStatus(`${step}…`);
+        let blob: Blob | null = f;
+        if (clean) {
+          blob = review ? null : await autoClean(f).catch(() => null);
+          if (!blob) blob = await new Promise<Blob | null>((done) => setAsk({ file: f, step, done }));
+          setAsk(null);
+          if (!blob) break;
+        }
+        await importPhotoPages(bookId, [blob], first != null ? first + i : null, () => {}, clean);
+        saved++;
+      }
+      toast(`Added ${saved} page${saved === 1 ? '' : 's'}`);
       onDone();
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Upload failed');
-      setProgress(null);
+      setStatus(null);
+      if (saved) onDone();
     }
-  }
-  function run() {
-    if (!clean) return upload(files, false);
-    cleaned.current = [];
-    setAt(0);
-  }
-  function next(b: Blob) {
-    cleaned.current.push(b);
-    const i = (at ?? 0) + 1;
-    if (i < files.length) setAt(i);
-    else { setAt(null); upload(cleaned.current, true); }
   }
   return (
     <section className="card grid gap-3">
@@ -300,16 +306,23 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
       </label>
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} />
-        Straighten and clean each photo (white paper, crisp lines)
+        Straighten and clean
       </label>
+      {clean && (
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" checked={review} onChange={(e) => setReview(e.target.checked)} />
+          Check each page
+        </label>
+      )}
       <label className="label max-w-[200px]"><span>Number them from page</span><input className="input" type="number" min={1} value={start} onChange={(e) => setStart(e.target.value)} placeholder="leave empty for no number" /></label>
-      {progress != null ? <p className="sub">{progress} of {files.length} saved…</p> : (
+      {status != null ? (
+        <div className="flex items-center gap-3"><p className="sub">{status}</p><button className="btn small" onClick={() => { stop.current = true; }}>Stop</button></div>
+      ) : (
         <button className="btn primary justify-self-start" disabled={!files.length} onClick={run}>{clean && files.length ? 'Clean up and add' : 'Add'} {files.length || ''} page{files.length === 1 ? '' : 's'}</button>
       )}
-      {at != null && files[at] && (
-        <PagePhotoSheet key={at} file={files[at]} step={files.length > 1 ? `${at + 1} of ${files.length}` : undefined}
-          onUse={next} onSkip={next}
-          onClose={() => { setAt(null); if (cleaned.current.length && confirm(`Save the ${cleaned.current.length} page${cleaned.current.length === 1 ? '' : 's'} you already cleaned?`)) upload(cleaned.current, true); }} />
+      {ask && (
+        <PagePhotoSheet key={ask.step} file={ask.file} step={files.length > 1 ? ask.step : undefined}
+          onUse={ask.done} onSkip={ask.done} onClose={() => ask.done(null)} />
       )}
     </section>
   );
