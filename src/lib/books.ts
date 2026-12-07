@@ -191,11 +191,13 @@ export async function findMissingCovers(books: Pick<Book, 'id' | 'isbn' | 'sourc
 /** prepared = the images are already cleaned up and sized (see PagePhotoSheet), so upload them as they are. */
 export async function importPhotoPages(bookId: string, files: Blob[], startAt: number | null, onProgress: (done: number) => void, prepared = false) {
   let done = 0;
+  const ids: string[] = [];
   for (const f of files) {
     const blob = prepared ? f : await compressPage(f, PAGE_WIDTH);
-    await storePage(bookId, blob, startAt != null ? startAt + done : null, 'photo');
+    ids.push(await storePage(bookId, blob, startAt != null ? startAt + done : null, 'photo'));
     onProgress(++done);
   }
+  return ids;
 }
 
 /* ---------------- favorites: pages saved for future coloring ---------------- */

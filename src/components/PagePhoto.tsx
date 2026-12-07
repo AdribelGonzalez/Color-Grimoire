@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { Check, ImagePlus, Maximize, RotateCcw, RotateCw, Wand2 } from 'lucide-react';
 import { Sheet, useToast } from './ui';
 import { compressPage } from '@/lib/image';
-import { detectPage, findPage, FULL, loadPhoto, prepare, render, rotate90, toBlob, warp, type CleanMode, type Prepared, type Pt, type Quad } from '@/lib/pagephoto';
+import { centerDrawing, detectPage, findPage, FULL, loadPhoto, prepare, render, rotate90, toBlob, warp, type CleanMode, type Prepared, type Pt, type Quad } from '@/lib/pagephoto';
 
 const MODES: [CleanMode, string, string][] = [
   ['lines', 'Crisp lines', 'Pure white paper, black lines. Best for planning and printing.'],
@@ -31,12 +31,14 @@ export function PagePhotoSheet({ file, onUse, onClose, onSkip, onLeaveOut, title
   const [stage, setStage] = useState<'corners' | 'clean'>('corners');
   const [mode, setMode] = useState<CleanMode>(() => (localStorageGet('pagephoto-mode') as CleanMode) || 'lines');
   const [strength, setStrength] = useState(() => +(localStorageGet('pagephoto-strength') ?? 50) || 50);
+  const [center, setCenter] = useState(() => localStorageGet('pagephoto-center') !== '0');
   const [prep, setPrep] = useState<Prepared | null>(null);
   const [busy, setBusy] = useState<string | null>('Opening the photo…');
   const [dragging, setDragging] = useState<Corner | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const out = useRef<HTMLCanvasElement>(null);
   const result = useRef<ImageData | null>(null);
+  const final = useRef<ImageData | null>(null);
 
   // open the photo and find the page
   useEffect(() => {
@@ -77,19 +79,21 @@ export function PagePhotoSheet({ file, onUse, onClose, onSkip, onLeaveOut, title
     const id = requestAnimationFrame(() => {
       const c = out.current;
       if (!c) return;
-      if (c.width !== prep.w || c.height !== prep.h) { c.width = prep.w; c.height = prep.h; }
       result.current = render(prep, mode, strength, result.current ?? undefined);
-      c.getContext('2d')!.putImageData(result.current, 0, 0);
+      final.current = center && mode !== 'none' ? centerDrawing(result.current) : result.current;
+      if (c.width !== final.current.width || c.height !== final.current.height) { c.width = final.current.width; c.height = final.current.height; }
+      c.getContext('2d')!.putImageData(final.current, 0, 0);
     });
     return () => cancelAnimationFrame(id);
-  }, [stage, prep, mode, strength]);
+  }, [stage, prep, mode, strength, center]);
 
   async function use() {
-    if (!result.current) return;
+    if (!final.current) return;
     setBusy('Saving…');
     localStorageSet('pagephoto-mode', mode);
     localStorageSet('pagephoto-strength', String(strength));
-    try { await onUse(await toBlob(result.current)); } catch (e) { toast(e instanceof Error ? e.message : 'Could not save'); setBusy(null); }
+    localStorageSet('pagephoto-center', center ? '1' : '0');
+    try { await onUse(await toBlob(final.current)); } catch (e) { toast(e instanceof Error ? e.message : 'Could not save'); setBusy(null); }
   }
   async function skip() {
     if (!onSkip) return;
@@ -175,6 +179,12 @@ export function PagePhotoSheet({ file, onUse, onClose, onSkip, onLeaveOut, title
               {MODES.map(([m, label]) => <button key={m} type="button" className="mode" aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</button>)}
             </div>
             {mode !== 'none' && (
+              <label className="flex items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={center} onChange={(e) => setCenter(e.target.checked)} />
+                Center the drawing
+              </label>
+            )}
+            {mode !== 'none' && (
               <label className="flex items-center gap-3 text-sm font-semibold">
                 <span className="whitespace-nowrap">Whiter paper</span>
                 <input type="range" min={0} max={100} value={strength} onChange={(e) => setStrength(+e.target.value)} className="flex-1" aria-label="Line strength" />
@@ -207,7 +217,8 @@ export async function autoClean(file: Blob): Promise<Blob | null> {
   if (!f.sure) return null;
   const mode = (localStorageGet('pagephoto-mode') as CleanMode) || 'lines';
   const strength = +(localStorageGet('pagephoto-strength') ?? 50) || 50;
-  return toBlob(render(prepare(warp(c, f.quad)), mode, strength));
+  const img = render(prepare(warp(c, f.quad)), mode, strength);
+  return toBlob(mode !== 'none' && localStorageGet('pagephoto-center') !== '0' ? centerDrawing(img) : img);
 }
 
 /** A button that picks a photo (or opens the camera on phones), runs it through the cleanup, and hands back the clean image. */

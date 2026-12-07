@@ -1,6 +1,6 @@
 'use client';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, ExternalLink, FileText, MapPin, Printer, Tag, X } from 'lucide-react';
 import {
   BOOK_COLS, importPdfPages, MY_BOOK_COLS, myFormats, paperNotes, importPhotoPages, loadBookPages, openPdf, parseRange, renderPdfPage, setCoverFromCanvas,
@@ -14,7 +14,9 @@ import { autoClean, PagePhotoSheet } from '@/components/PagePhoto';
 import { Lightbox } from '@/components/Lightbox';
 import { TagsButton, TagsSheet } from '@/components/TagsSheet';
 import { HeartButton } from '@/components/HeartButton';
-import { ErrorNote, Loading, PageHead, PencilButton, useAsync, useToast } from '@/components/ui';
+import { ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
+import { TagInput } from '@/components/TagInput';
+import { setTags, tagSuggestions } from '@/lib/tags';
 
 async function load(id: string) {
   const sb = supabase();
@@ -260,26 +262,38 @@ function PdfImporter({ book, existing, onDone }: { book: Book; existing: BookPag
   );
 }
 
+type Shot = { file: File; url: string; tags: string[] };
+
 function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage: number; onDone: () => void }) {
   const toast = useToast();
-  const [files, setFiles] = useState<File[]>([]);
+  const [shots, setShots] = useState<Shot[]>([]);
+  const [allTags, setAllTags] = useState<string[]>([]);
+  const [tagging, setTagging] = useState<number | null>(null);
   const [start, setStart] = useState(String(nextPage));
   const [clean, setClean] = useState(true);
   const [review, setReview] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
-  // a photo that needs a look: the sheet resolves with the page, or null to stop
+  // a photo that needs a look: the sheet resolves with the page, null to stop, or 'skip'
   const [ask, setAsk] = useState<{ file: File; step: string; done: (b: Blob | null | 'skip') => void } | null>(null);
-  const thumbs = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
-  useEffect(() => () => thumbs.forEach((u) => URL.revokeObjectURL(u)), [thumbs]);
+  const sugg = useAsync(() => tagSuggestions());
   const stop = useRef(false);
+  const urls = useRef<string[]>([]);
+  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+
+  function pick(list: File[]) {
+    urls.current.forEach((u) => URL.revokeObjectURL(u));
+    const next = list.map((file) => ({ file, url: URL.createObjectURL(file), tags: [] }));
+    urls.current = next.map((x) => x.url);
+    setShots(next);
+  }
 
   async function run() {
     stop.current = false;
     const first = start ? +start : null;
     let saved = 0;
     try {
-      for (let i = 0; i < files.length && !stop.current; i++) {
-        const f = files[i], step = `${i + 1} of ${files.length}`;
+      for (let i = 0; i < shots.length && !stop.current; i++) {
+        const { file: f, tags } = shots[i], step = `${i + 1} of ${shots.length}`;
         setStatus(`${step}…`);
         let blob: Blob | null | 'skip' = f;
         if (clean) {
@@ -289,7 +303,9 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
           if (blob === 'skip') continue;
           if (!blob) break;
         }
-        await importPhotoPages(bookId, [blob as Blob], first != null ? first + saved : null, () => {}, clean);
+        const [id] = await importPhotoPages(bookId, [blob as Blob], first != null ? first + saved : null, () => {}, clean);
+        const t = [...allTags, ...tags];
+        if (t.length && id) await setTags('book_pages', id, t).catch(() => toast('Could not save tags'));
         saved++;
       }
       toast(`Added ${saved} page${saved === 1 ? '' : 's'}`);
@@ -304,19 +320,24 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
     <section className="card grid gap-3">
       <h2>Add pages from photos</h2>
       <label className="btn primary justify-self-start">
-        <Camera size={18} /> {files.length ? `${files.length} image${files.length > 1 ? 's' : ''} chosen` : 'Choose photos'}
-        <input type="file" accept="image/*" multiple hidden onChange={(e) => setFiles([...(e.target.files ?? [])])} />
+        <Camera size={18} /> {shots.length ? `${shots.length} image${shots.length > 1 ? 's' : ''} chosen` : 'Choose photos'}
+        <input type="file" accept="image/*" multiple hidden onChange={(e) => pick([...(e.target.files ?? [])])} />
       </label>
-      {files.length > 0 && status == null && (
+      {shots.length > 0 && status == null && (
         <div className="flex flex-wrap gap-2">
-          {files.map((f, i) => (
-            <div key={thumbs[i]} className="relative">
-              <img src={thumbs[i]} alt={`Photo ${i + 1}`} className="h-20 w-16 rounded-md object-cover" />
-              <span className="absolute bottom-0.5 left-1 text-xs font-bold text-white" style={{ textShadow: '0 1px 2px #000' }}>{i + 1}</span>
-              <button className="btn small icon absolute -top-1.5 -right-1.5" aria-label={`Remove photo ${i + 1}`} onClick={() => setFiles(files.filter((_, j) => j !== i))}><X size={12} /></button>
+          {shots.map((x, i) => (
+            <div key={x.url} className="relative">
+              <button type="button" className="block" aria-label={`Tag photo ${i + 1}`} onClick={() => setTagging(i)}>
+                <img src={x.url} alt={`Photo ${i + 1}`} className="h-20 w-16 rounded-md object-cover" />
+              </button>
+              <span className="pointer-events-none absolute bottom-0.5 left-1 text-xs font-bold text-white" style={{ textShadow: '0 1px 2px #000' }}>{i + 1}{x.tags.length ? ` · #${x.tags.length}` : ''}</span>
+              <button className="btn small icon absolute -top-1.5 -right-1.5" aria-label={`Remove photo ${i + 1}`} onClick={() => setShots(shots.filter((_, j) => j !== i))}><X size={12} /></button>
             </div>
           ))}
         </div>
+      )}
+      {shots.length > 0 && status == null && (
+        <div className="grid gap-1"><span className="text-sm font-semibold">Tags for all</span><TagInput value={allTags} onChange={setAllTags} suggestions={sugg.data ?? []} /></div>
       )}
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} />
@@ -332,10 +353,19 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
       {status != null ? (
         <div className="flex items-center gap-3"><p className="sub">{status}</p><button className="btn small" onClick={() => { stop.current = true; }}>Stop</button></div>
       ) : (
-        <button className="btn primary justify-self-start" disabled={!files.length} onClick={run}>{clean && files.length ? 'Clean up and add' : 'Add'} {files.length || ''} page{files.length === 1 ? '' : 's'}</button>
+        <button className="btn primary justify-self-start" disabled={!shots.length} onClick={run}>{clean && shots.length ? 'Clean up and add' : 'Add'} {shots.length || ''} page{shots.length === 1 ? '' : 's'}</button>
+      )}
+      {tagging != null && shots[tagging] && (
+        <Sheet title={`Photo ${tagging + 1}`} onClose={() => setTagging(null)}>
+          <div className="grid gap-3">
+            <img src={shots[tagging].url} alt="" className="max-h-[40dvh] justify-self-center rounded-md object-contain" />
+            <TagInput value={shots[tagging].tags} onChange={(t) => setShots(shots.map((x, j) => (j === tagging ? { ...x, tags: t } : x)))} suggestions={sugg.data ?? []} />
+            <button className="btn primary justify-self-start" onClick={() => setTagging(null)}>Done</button>
+          </div>
+        </Sheet>
       )}
       {ask && (
-        <PagePhotoSheet key={ask.step} file={ask.file} step={files.length > 1 ? ask.step : undefined}
+        <PagePhotoSheet key={ask.step} file={ask.file} step={shots.length > 1 ? ask.step : undefined}
           onUse={ask.done} onSkip={ask.done} onLeaveOut={() => ask.done('skip')} onClose={() => ask.done(null)} />
       )}
     </section>

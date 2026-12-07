@@ -134,7 +134,7 @@ function findWith(src: HTMLCanvasElement, colorWeight: number): Found {
   const [inP, outP] = quadCover(best, w, h, quadPx);
   const fit = inP / bestArea, extra = outP / Math.max(1, inP);
   const perim = 2 * (w + h) * Math.sqrt(qa);
-  let sure = fit > 0.85 && extra < 0.05 && hullArea > 0 && qa < 0.97 && edge < perim * 0.25 && corners90(quad, w, h);
+  let sure = fit > 0.85 && extra < 0.05 && hullArea > 0 && qa < 0.97 && edge < perim * 0.4 && corners90(quad, w, h);
 
   // an open book: keep the page with the drawing
   try {
@@ -551,6 +551,59 @@ export function render(p: Prepared, mode: CleanMode, strength: number, out?: Ima
     o[j + 3] = 255;
   }
   return img;
+}
+
+/**
+ * Center the drawing on the cleaned page: find the drawing (the dense block of ink), drop
+ * whatever sits apart from it (staples, the fold, a sliver of the facing page) and give it
+ * the same white margin on every side.
+ */
+export function centerDrawing(img: ImageData): ImageData {
+  const { width: W, height: H, data } = img;
+  const ink = new Uint8Array(W * H);
+  for (let p = 0, i = 0; p < ink.length; p++, i += 4) ink[p] = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114 < 128 ? 1 : 0;
+  const { lab, sizes } = labels(ink, W, H);
+  const n = sizes.length;
+  if (n < 2) return img;
+  // each blob's box, and whether it touches the edge
+  const bx0 = new Int32Array(n).fill(W), by0 = new Int32Array(n).fill(H), bx1 = new Int32Array(n).fill(-1), by1 = new Int32Array(n).fill(-1);
+  for (let y = 0, p = 0; y < H; y++) for (let x = 0; x < W; x++, p++) {
+    const l = lab[p];
+    if (!l) continue;
+    if (x < bx0[l]) bx0[l] = x;
+    if (x > bx1[l]) bx1[l] = x;
+    if (y < by0[l]) by0[l] = y;
+    if (y > by1[l]) by1[l] = y;
+  }
+  const edge = (l: number) => bx0[l] <= 1 || by0[l] <= 1 || bx1[l] >= W - 2 || by1[l] >= H - 2;
+  let main = 0;
+  for (let l = 1; l < n; l++) if (!edge(l) && sizes[l] > (main ? sizes[main] : 0)) main = l;
+  if (!main) return img;
+  // the drawing = the biggest blob, everything inside its box, and other big blobs; staples,
+  // the fold and slivers of the facing page are small or run into the edge
+  const pad = Math.round(Math.max(W, H) * 0.02);
+  let x0 = bx0[main], x1 = bx1[main], y0 = by0[main], y1 = by1[main];
+  const mx0 = x0 - pad, mx1 = x1 + pad, my0 = y0 - pad, my1 = y1 + pad;
+  for (let l = 1; l < n; l++) {
+    if (l === main || edge(l)) continue;
+    const inside = bx0[l] >= mx0 && bx1[l] <= mx1 && by0[l] >= my0 && by1[l] <= my1;
+    if (inside || sizes[l] > sizes[main] * 0.15) {
+      x0 = Math.min(x0, bx0[l]); x1 = Math.max(x1, bx1[l]); y0 = Math.min(y0, by0[l]); y1 = Math.max(y1, by1[l]);
+    }
+  }
+  const dw = x1 - x0 + 1, dh = y1 - y0 + 1;
+  if (dw < W * 0.3 || dh < H * 0.3) return img;
+  const m4 = [x0, W - 1 - x1, y0, H - 1 - y1].sort((a, b) => a - b);
+  const m = Math.max(Math.round(Math.max(dw, dh) * 0.03), Math.round((m4[1] + m4[2]) / 2));
+  const ow = dw + 2 * m, oh = dh + 2 * m;
+  const out = new ImageData(ow, oh);
+  const o = out.data;
+  o.fill(255);
+  for (let y = 0; y < dh; y++) {
+    const si = ((y0 + y) * W + x0) * 4, di = ((m + y) * ow + m) * 4;
+    o.set(data.subarray(si, si + dw * 4), di);
+  }
+  return out;
 }
 
 /** Encode a finished page for upload (gray PNG for line art, else WebP/JPEG; see pageimage.ts). */
