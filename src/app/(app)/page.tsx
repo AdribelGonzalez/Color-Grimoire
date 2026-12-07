@@ -98,10 +98,10 @@ export default function HomePage() {
       <PageHead
         eyebrow={`${hello.greet}${data?.name ? `, ${data.name}` : ''}`}
         title="Color Grimoire"
-        below={<div className="max-w-[560px]"><SearchBox value={q} onChange={setQ} onSubmit={() => q.trim() && router.push(`/tags?q=${encodeURIComponent(q.trim())}`)} /></div>}
-      >
-        <Link href="/planner?new=1" className="btn primary"><Plus size={18} /> New page</Link>
-      </PageHead>
+        corner={<Link href="/planner?new=1" className="btn small primary !whitespace-nowrap"><Plus size={16} /> New page</Link>}
+      />
+      {/* the search bar sits just above the menu, where a thumb reaches it */}
+      <div className="home-search"><SearchBox value={q} onChange={setQ} onSubmit={() => q.trim() && router.push(`/tags?q=${encodeURIComponent(q.trim())}`)} /></div>
       <main className="wrap">
         {loading && !data && <Loading />}
         {error && <ErrorNote error={error} />}
@@ -109,6 +109,7 @@ export default function HomePage() {
           <>
             {/* 1. pick up where I left off */}
             {data.hero ? (
+              <>
               <section className="card grid grid-cols-[110px_minmax(0,1fr)] gap-x-4 gap-y-3 sm:grid-cols-[220px_minmax(0,1fr)] [&>*]:min-w-0">
                 <Link href={`/planner/${data.hero.id}`} className="block" aria-label={`Open ${data.hero.title}`}>
                   <Thumb path={data.hero.finished_image_path ?? data.hero.image_path} ratio="aspect-[4/5]" />
@@ -129,25 +130,28 @@ export default function HomePage() {
                       {data.heroColors.slice(0, 10).map((h, i) => <Flower key={`${h}${i}`} hex={h} size={30} stroke={2} />)}
                     </div>
                   )}
-                  <div className="mt-1 flex flex-wrap gap-2">
-                    <Link href={`/planner/${data.hero.id}`} className="btn primary"><MapPin size={18} /> Keep coloring</Link>
-                    <Link href={`/sessions?page=${data.hero.id}`} className="btn"><Paintbrush size={18} /> Session</Link>
+                  <div className="mt-1 flex gap-2">
+                    <Link href={`/planner/${data.hero.id}`} className="btn primary min-w-0 !whitespace-nowrap"><MapPin size={18} /> Keep coloring</Link>
+                    <Link href={`/sessions?page=${data.hero.id}`} className="btn icon" aria-label="Coloring session" title="Coloring session"><Paintbrush size={18} /></Link>
                   </div>
                 </div>
-                {data.desk.length > 0 && (
-                  <div className="col-span-2">
-                    <p className="sub mb-1.5 text-sm">Also on your desk</p>
-                    <div className="scroll-x !gap-3">
+              </section>
+              {data.desk.length > 0 && (
+                <section className="grid gap-1.5" aria-label="Also on your desk">
+                  <p className="sub px-1 text-sm">Also on your desk</p>
+                  <div className="bookshelf">
+                    <div className="bookshelf-row !gap-4">
                       {data.desk.map((p) => (
-                        <Link key={p.id} href={`/planner/${p.id}`} className="grid w-[104px] shrink-0 gap-1 no-underline" style={{ color: 'var(--ink)' }}>
+                        <Link key={p.id} href={`/planner/${p.id}`} className="bookshelf-book w-[96px]" aria-label={p.title} title={p.title}>
                           <Thumb path={p.finished_image_path ?? p.image_path} ratio="aspect-[4/5]" />
-                          <span className="line-clamp-2 text-xs leading-tight font-semibold">{p.title}</span>
                         </Link>
                       ))}
                     </div>
+                    <div className="bookshelf-plank" />
                   </div>
-                )}
-              </section>
+                </section>
+              )}
+              </>
             ) : (
               <section className="card empty">
                 <Flower hex="#cdbcff" size={80} face tilt="desk" />
