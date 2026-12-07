@@ -7,6 +7,9 @@ import { currentUserId, signedUrl, supabase } from '@/lib/supabase';
 import { Flower } from './Flower';
 import { Sheet, useAsync, useToast } from './ui';
 import { Picker } from './Picker';
+import { TagInput } from './TagInput';
+import { tagSuggestions } from '@/lib/tags';
+import { cleanTag } from '@/lib/tagMatch';
 
 const ARTIST_COLORS = ['#ff97b4', '#ffe2aa', '#8ee3e0', '#b0c571', '#cdbcff', '#f7c9a4'];
 export const colorFor = (s: string | null) => ARTIST_COLORS[[...(s ?? '?')].reduce((a, c) => a + c.charCodeAt(0), 0) % ARTIST_COLORS.length];
@@ -108,6 +111,15 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
   const [notes, setNotes] = useState(mine?.notes ?? '');
   const [cover, setCover] = useState<Blob | null>(null);
   const [busy, setBusy] = useState(false);
+  // tags live on my shelf row (update 023)
+  const [tags, setTagList] = useState<string[]>([]);
+  const [tagsLoaded, setTagsLoaded] = useState(!mine);
+  useEffect(() => {
+    if (!mine) return;
+    supabase().from('my_books').select('tags').eq('id', mine.id).maybeSingle()
+      .then(({ data }) => { setTagList(((data as { tags?: string[] } | null)?.tags) ?? []); setTagsLoaded(true); });
+  }, [mine]);
+  const tagSugg = useAsync(() => tagSuggestions());
 
   async function save() {
     if (!title.trim()) return toast('Title is needed');
@@ -138,7 +150,8 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
       if (cover) await setCoverFromFile(id!, cover);
       if (!status && mine) await supabase().from('my_books').delete().eq('id', mine.id);
       else if (status) {
-        const personal = { status, format: formats[0] ?? 'physical', formats, drive_url: drive.trim() || null, notes: notes.trim() || null };
+        const personal = { status, format: formats[0] ?? 'physical', formats, drive_url: drive.trim() || null, notes: notes.trim() || null,
+          ...(tagsLoaded ? { tags: [...new Set(tags.map(cleanTag).filter(Boolean))] } : {}) };
         if (mine) await supabase().from('my_books').update(personal).eq('id', mine.id);
         else await supabase().from('my_books').insert({ user_id: await currentUserId(), book_id: id, ...personal });
       }
@@ -170,6 +183,7 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
           <label className="label"><span>ISBN</span><input className="input" value={isbn} onChange={(e) => setIsbn(e.target.value)} /></label>
         </div>
         <label className="label"><span>Description</span><textarea className="textarea" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+        {status && <div className="label"><span>Tags</span><TagInput value={tags} onChange={setTagList} suggestions={tagSugg.data ?? []} /></div>}
         <label className="label"><span>Editions</span><textarea className="textarea" style={{ minHeight: '3rem' }} value={editions} onChange={(e) => setEditions(e.target.value)} placeholder="Spiral-bound · Self-published paperback, 40 pages" /></label>
         <label className="label"><span>Link (shop or publisher page)</span><input className="input" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} /></label>
         <CoverPicker current={book?.cover_path ?? null} value={cover} onChange={setCover} isbn={isbn} page={sourceUrl} />
