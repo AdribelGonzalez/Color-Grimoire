@@ -2,7 +2,7 @@
 // Temperature (warm / cool / neutral) and undertone of a color. Blending, shadows and "darker" read
 // better from these than from hex math. Ohuhu Honolulu colors start from their chart group (the
 // brand family, e.g. "Dusty Purple Blues"); anything can be set by hand on the color page, shared
-// like the chart color (update 030).
+// like the chart color (update 031).
 import { supabase } from '@/lib/supabase';
 import type { StashEntry } from './data';
 
@@ -43,7 +43,7 @@ export function loadToneEdits(fresh = false): Promise<Map<string, Tone>> {
     const p = (async () => {
       const out = new Map<string, Tone>();
       const { data, error } = await supabase().from('catalog_colors').select('id, temperature, undertone').or('temperature.not.is.null,undertone.not.is.null');
-      if (error) return out; // before update 030
+      if (error) return out; // before update 031
       for (const r of (data ?? []) as { id: string; temperature: Temp | null; undertone: Undertone | null }[])
         out.set(r.id, { temp: r.temperature, under: r.undertone, set: true });
       return out;
@@ -69,6 +69,6 @@ export function toneCost(a: Tone, b: Tone): number {
 
 export async function saveTone(catalogColorId: string, t: { temp: Temp | null; under: Undertone | null }) {
   const { error } = await supabase().from('catalog_colors').update({ temperature: t.temp, undertone: t.under }).eq('id', catalogColorId);
-  if (error) throw new Error(/column|schema cache/i.test(error.message) ? 'Run update 030 first' : error.message);
+  if (error) throw new Error(/column|schema cache/i.test(error.message) ? 'Run update 031 first' : error.message);
   cache = null;
 }
