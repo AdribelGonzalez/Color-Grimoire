@@ -63,25 +63,38 @@ export async function suggestTags(pages: TagPage[], known: string[], examples: s
 
 /* ---------- free route: export sheets of pages for Claude in chat, paste its tags back ---------- */
 
-/** Short code per page (start of its id), long enough to be unique among these pages. */
-export function pageCodes(pages: TagPage[]): Map<string, string> {
-  for (let n = 5; n <= 36; n++) {
-    const codes = pages.map((p) => p.id.replace(/-/g, '').slice(0, n));
-    if (new Set(codes).size === codes.length) return new Map(pages.map((p, i) => [p.id, codes[i]]));
-  }
-  return new Map(pages.map((p) => [p.id, p.id]));
+// Each exported page gets a plain number (easy to read on a small picture). The number → page map
+// stays in this browser so the pasted answer finds the right pages.
+const NUMS = 'cg-autotag-nums';
+const loadNums = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(NUMS) ?? '{}') as Record<string, string>; } catch { return {}; } };
+
+const COLS = 4, ROWS = 4, CELL_W = 500, CELL_H = 660, LABEL = 60, PARALLEL = 8;
+
+async function pool<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (next < items.length) { const i = next++; out[i] = await fn(items[i]); }
+  }));
+  return out;
 }
 
-const COLS = 3, ROWS = 3, CELL_W = 560, CELL_H = 760, LABEL = 56;
-
-/** Contact sheets: 9 pages per picture, each with its code underneath. */
+/** Contact sheets: 16 pages per picture, each numbered underneath. */
 export async function exportSheets(pages: TagPage[], onProgress: (done: number) => void): Promise<File[]> {
-  const codes = pageCodes(pages);
+  const nums: Record<string, string> = {};
+  pages.forEach((p, i) => { nums[String(i + 1)] = p.id; });
+  try { localStorage.setItem(NUMS, JSON.stringify(nums)); } catch { /* full */ }
   const per = COLS * ROWS;
   const files: File[] = [];
   let done = 0;
   for (let s = 0; s < pages.length; s += per) {
     const chunk = pages.slice(s, s + per);
+    const bmps = await pool(chunk, PARALLEL, async (p) => {
+      try {
+        const b = await createImageBitmap(await downloadImage(p.image_path));
+        return b;
+      } catch { return null; } finally { onProgress(++done); }
+    });
     const rows = Math.ceil(chunk.length / COLS);
     const c = document.createElement('canvas');
     c.width = COLS * CELL_W;
@@ -89,28 +102,27 @@ export async function exportSheets(pages: TagPage[], onProgress: (done: number) 
     const ctx = c.getContext('2d')!;
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, c.width, c.height);
-    for (const [i, p] of chunk.entries()) {
+    ctx.imageSmoothingQuality = 'high';
+    for (const [i, bmp] of bmps.entries()) {
       const x = (i % COLS) * CELL_W, y = Math.floor(i / COLS) * CELL_H;
-      try {
-        const bmp = await createImageBitmap(await downloadImage(p.image_path));
-        const room = { w: CELL_W - 24, h: CELL_H - LABEL - 24 };
+      if (bmp) {
+        const room = { w: CELL_W - 16, h: CELL_H - LABEL - 16 };
         const k = Math.min(room.w / bmp.width, room.h / bmp.height);
         const w = bmp.width * k, h = bmp.height * k;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(bmp, x + (CELL_W - w) / 2, y + 12 + (room.h - h) / 2, w, h);
+        ctx.drawImage(bmp, x + (CELL_W - w) / 2, y + 8 + (room.h - h) / 2, w, h);
         bmp.close();
-      } catch { /* leave the cell blank */ }
-      ctx.strokeStyle = '#999';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x + 1, y + 1, CELL_W - 2, CELL_H - 2);
+      }
+      ctx.strokeStyle = '#888';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 1.5, y + 1.5, CELL_W - 3, CELL_H - 3);
       ctx.fillStyle = '#000';
-      ctx.font = 'bold 40px monospace';
+      ctx.font = 'bold 50px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(codes.get(p.id)!, x + CELL_W / 2, y + CELL_H - 16);
-      onProgress(++done);
+      ctx.fillText(`#${s + i + 1}`, x + CELL_W / 2, y + CELL_H - 12);
     }
     const blob = await new Promise<Blob>((r, j) => c.toBlob((b) => (b ? r(b) : j(new Error('Could not make the picture'))), 'image/jpeg', 0.85));
-    files.push(new File([blob], `pages-${String(files.length + 1).padStart(2, '0')}.jpg`, { type: 'image/jpeg' }));
+    const pad = (n: number) => String(n).padStart(4, '0');
+    files.push(new File([blob], `pages-${pad(s + 1)}-${pad(s + chunk.length)}.jpg`, { type: 'image/jpeg' }));
     c.width = c.height = 0;
   }
   return files;
@@ -132,18 +144,18 @@ export async function shareFiles(files: File[]) {
 }
 
 /**
- * Tags pasted back from Claude, one page per line: `code: tag, tag, tag ? question`.
- * Returns page id → {tags, ask} for the codes it recognizes.
+ * Tags pasted back from Claude, one page per line: `12: tag, tag, tag ? question` (12 = the number on the sheet).
+ * Returns page id → {tags, ask} for the numbers it recognizes.
  */
 export function parsePasted(text: string, pages: TagPage[], known: string[]): { found: Pending; missed: number } {
-  const byCode = new Map<string, TagPage>();
-  for (const [id, code] of pageCodes(pages)) byCode.set(code.toLowerCase(), pages.find((p) => p.id === id)!);
+  const nums = loadNums();
+  const byId = new Map(pages.map((p) => [p.id, p]));
   const found: Pending = {};
   let missed = 0;
   for (const line of text.split(/\r?\n/)) {
-    const m = line.match(/^\s*[-*•]?\s*`?([0-9a-f]{5,36})`?\s*[:=]\s*(.*)$/i);
+    const m = line.match(/^\s*[-*•]?\s*#?(\d{1,5})\s*[:=.)]\s*(.*)$/);
     if (!m) continue;
-    const page = byCode.get(m[1].toLowerCase()) ?? pages.find((p) => p.id.replace(/-/g, '').startsWith(m[1].toLowerCase()));
+    const page = byId.get(nums[String(Number(m[1]))] ?? '');
     if (!page) { missed++; continue; }
     const [tagPart, ...ask] = m[2].split('?');
     const tags = tagPart.split(/[,;]/).map((t) => t.trim()).filter(Boolean);
