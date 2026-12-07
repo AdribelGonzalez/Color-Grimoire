@@ -102,7 +102,7 @@ export function BackButton({ fallback, label = 'Back' }: { fallback: string; lab
   );
 }
 
-export function PageHead({ eyebrow, title, lede, children, back, below, corner }: { eyebrow?: string; title: string; lede?: ReactNode; children?: ReactNode; back?: { href: string; label?: string }; below?: ReactNode; corner?: ReactNode }) {
+export function PageHead({ eyebrow, title, lede, children, back, below, corner }: { eyebrow?: ReactNode; title: string; lede?: ReactNode; children?: ReactNode; back?: { href: string; label?: string }; below?: ReactNode; corner?: ReactNode }) {
   return (
     <header className="hero">
       <div className="mx-auto max-w-[1080px] px-4">

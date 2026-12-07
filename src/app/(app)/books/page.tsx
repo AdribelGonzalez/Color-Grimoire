@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, ExternalLink, ImageDown, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { BOOK_COLS, bookOpenedTimes, findMissingCovers, FORMATS, isPRH, MY_BOOK_COLS, myFormats, paperNotes, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { currentUserId, supabase } from '@/lib/supabase';
@@ -53,8 +53,17 @@ export default function BooksPage() {
   const [artist, setArtist] = useState<string | null>(null);
   const [format, setFormat] = useState<BookFormat | null>(null);
   const [q, setQ] = useState('');
-  const [view, setView] = useView('books', 'shelf');
+  const [savedView, saveView] = useView('books', 'shelf');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // /books?artist=… (tapped from a book): all their books, out of the shelves view without changing my saved view
+  const [linked, setLinked] = useState(false);
+  useEffect(() => {
+    const a = new URLSearchParams(window.location.search).get('artist');
+    if (!a) return;
+    setArtist(a); setShow('all'); setFiltersOpen(true); setLinked(true);
+  }, []);
+  const view = linked && savedView === 'shelf' ? 'grid' : savedView;
+  const setView = (v: typeof savedView) => { setLinked(false); saveView(v); };
   const [edit, setEdit] = useState<Book | 'new' | null>(null);
   const [editShelf, setEditShelf] = useState<BookShelfRow | 'new' | null>(null);
   const toast = useToast();

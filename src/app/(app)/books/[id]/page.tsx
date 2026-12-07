@@ -73,7 +73,7 @@ export default function BookPage() {
 
   return (
     <>
-      <PageHead back={{ href: '/books', label: 'Books' }} eyebrow={[book.artist, book.series].filter(Boolean).join(' · ') || 'Coloring book'} title={book.title}>
+      <PageHead back={{ href: '/books', label: 'Books' }} eyebrow={book.artist ? <><Link href={`/books?artist=${encodeURIComponent(book.artist)}`} className="no-underline" style={{ color: 'inherit' }}>{book.artist}</Link>{book.series ? ` · ${book.series}` : ''}</> : book.series || 'Coloring book'} title={book.title}>
         <PencilButton label="Edit book" onClick={() => setEditing(true)} />
       </PageHead>
       <main className="wrap">
