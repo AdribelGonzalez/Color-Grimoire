@@ -166,7 +166,7 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
   return (
     <section className="card grid gap-2 !p-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[1.4rem]">Color to drop</h3>
+        <h3 className="text-[1.4rem]">Colors</h3>
         <QuickAdd pal={pal || undefined} onBlend={(b) => { blendRows.setData((l) => [b, ...(l ?? []).filter((x) => x.id !== b.id)]); setNewBlend(b.id); }} onPattern={(id) => { patterns.reload(); pickPattern(id); }} />
       </div>
       <div className="grid gap-2">

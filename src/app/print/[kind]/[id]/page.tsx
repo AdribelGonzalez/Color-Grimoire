@@ -93,7 +93,7 @@ export default function PrintPage() {
             {fills.length > 0 && withFills && (
               <canvas ref={fillRef} className="pointer-events-none absolute inset-0" style={{ width: '100%', height: '100%', mixBlendMode: 'multiply', printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
             )}
-            {withPins && data.pins.map((p, i) => p.blend ? (
+            {withPins && data.pins.filter((p) => p.x >= 0).map((p, i) => p.blend ? (
               // a blend: its name, then each marker its area uses, in a gradient edge
               // near the left or right edge it hangs inward, so the long tag isn't cut off
               <span key={i} className="absolute inline-flex items-center gap-1 rounded-full px-1.5 text-[11px] leading-[16px] font-bold whitespace-nowrap"

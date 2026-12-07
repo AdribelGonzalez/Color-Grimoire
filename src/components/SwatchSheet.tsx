@@ -27,6 +27,7 @@ export function SwatchSheet({
   onSaved,
   onOpen,
   stepsFrom,
+  use,
 }: {
   entry: StashEntry;
   index: Indexed[];
@@ -36,6 +37,8 @@ export function SwatchSheet({
   onOpen: (e: StashEntry) => void;
   /** where the next lighter / darker colors come from (a session's chosen sets); default: all my supplies of this kind */
   stepsFrom?: { index: Indexed[]; label: string };
+  /** in the page planner: paint with this color, or keep its shadow / highlight next to it in the legend */
+  use?: { onPaint: () => void; onKeep: (e: StashEntry, as: 'shadow' | 'highlight') => void };
 }) {
   const toast = useToast();
   const [editing, setEditing] = useState<Editing>(null);
@@ -114,6 +117,20 @@ export function SwatchSheet({
         {entry.status !== 'owned' && <p className="sub text-sm">Status: {entry.status}</p>}
         {entry.notes && <p className="text-sm whitespace-pre-wrap"><span className="sub text-xs">My note: </span>{entry.notes}</p>}
       </div>
+
+      {use && theory && (
+        <div className="mb-4 flex flex-wrap justify-center gap-2">
+          <button className="btn small primary" onClick={use.onPaint}>Paint with it</button>
+          {(['shadow', 'highlight'] as const).map((k) => {
+            const st = theory.picks.find((p) => p.id === k)?.step;
+            return st ? (
+              <button key={k} className="btn small" onClick={() => use.onKeep(st.e, k)}>
+                <Flower hex={st.e.hex} size={20} stroke={2} />＋ {k === 'shadow' ? 'Shadow' : 'Highlight'} {st.e.code}
+              </button>
+            ) : null;
+          })}
+        </div>
+      )}
 
       {/* color theory (open) and the closest colors in my other sets (closed): each folds away */}
       {theory && (

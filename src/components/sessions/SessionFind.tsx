@@ -22,6 +22,8 @@ import { SwatchSheet } from '@/components/SwatchSheet';
 import { Lightbox } from '@/components/Lightbox';
 import { Thumb } from '@/components/Thumb';
 import { inSet, type MSet } from '@/lib/library/markers';
+import { photoUrl } from '@/lib/library/patterns';
+import { patternSwatch } from '@/lib/templates/draw';
 import { inkOn, type Preset } from '@/lib/paper';
 
 /** owned: "brand|CODE" of every marker I have (a code is the same marker in any set of its brand) */
@@ -40,7 +42,7 @@ async function getStash(): Promise<Stash> {
 
 /** A color from any brand's catalog (not in my stash). */
 interface Other { id: string; code: string; alt: string | null; name: string; hex: string; brand: string; line: string }
-interface LibHit { t: SKind; id: string; name: string; kind: string; dots: string[] }
+interface LibHit { t: SKind; id: string; name: string; kind: string; dots: string[]; /** a pattern's little picture (svg) */ thumb?: string }
 
 const normCode = (s: string | null | undefined) => (s ?? '').toUpperCase().replace(/[^A-Z0-9.]/g, '');
 const low = (s: string | null | undefined) => (s ?? '').toLowerCase();
@@ -174,7 +176,9 @@ export function SessionFind({ src, insp, using, paper, has, onAdd, onCard }: {
   // tutorials and inspiration photos
   const photos = useMemo(() => (!toks.length ? [] : insp.filter((i) => toks.every((t) => t.length >= 2 && [i.note, i.source, categoryLabel(i.category), i.books?.title, i.books?.artist, i.projects?.title, ...i.tags].some((w) => low(w).includes(t))))), [insp, toks]);
 
-  // palettes, blends and patterns, by name or by a code they use
+  // palettes, blends and patterns, by name or by a code they use (a pattern's picture redraws once it has loaded)
+  const [art, setArt] = useState(0);
+  const bumpArt = useCallback(() => setArt((v) => v + 1), []);
   const lib = useMemo(() => {
     if (!toks.length) return [] as LibHit[];
     const ok = (name: string, codes: string[], words: string[]) =>
@@ -185,9 +189,10 @@ export function SessionFind({ src, insp, using, paper, has, onAdd, onCard }: {
       const cs = b.colors.filter((c): c is NonNullable<typeof c> => !!c);
       if (ok(b.name, cs.map((c) => c.code), [b.card_label ?? ''])) out.push({ t: 'blend', id: b.id, name: b.name, kind: `Blend · ${cs.length} colors`, dots: cs.map((c) => c.hex) });
     }
-    for (const p of src.patterns.values()) if (ok(p.name, p.colors.map((c) => c.code), p.tags)) out.push({ t: 'pattern', id: p.id, name: p.name, kind: `Pattern${p.colors.length ? ` · ${p.colors.length} colors` : ''}`, dots: p.colors.map((c) => c.hex) });
+    for (const p of src.patterns.values()) if (ok(p.name, p.colors.map((c) => c.code), p.tags)) out.push({ t: 'pattern', id: p.id, name: p.name, kind: `Pattern${p.colors.length ? ` · ${p.colors.length} colors` : ''}`, dots: p.colors.map((c) => c.hex),
+      thumb: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">${patternSwatch(p.spec, photoUrl(p.image_path, bumpArt), 0.5, 0.5, 119, 119, 9, false)}</svg>` });
     return out.slice(0, 20);
-  }, [src, toks]);
+  }, [src, toks, art]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nothing = !hex && stash && !othersBusy && !inUse.length && !othersNow.length && !photos.length && !lib.length;
   const pickHex = hex ?? '#cdbcff';
@@ -287,6 +292,7 @@ export function SessionFind({ src, insp, using, paper, has, onAdd, onCard }: {
               <ul className="ss-flib">
                 {lib.map((h) => (
                   <li key={h.t + h.id}>
+                    {h.thumb && <span className="ss-libthumb" aria-hidden dangerouslySetInnerHTML={{ __html: h.thumb }} />}
                     <button type="button" className="ss-libopen" onClick={() => onCard(h.t, h.id)} aria-label={`Open ${h.name} big`}>
                       <b>{h.name}</b>
                       <small className="sub block">{h.kind}</small>
