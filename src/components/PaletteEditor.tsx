@@ -324,7 +324,7 @@ function SupplyPicker({ entries, selected, onToggle }: { entries: StashEntry[] |
         <button className="filter" aria-pressed={!fam} onClick={() => setFam(null)}>All colors</button>
         {FAMILIES.filter(([f]) => usable.some((e) => e.family === f)).map(([f, l]) => <button key={f} className="filter" aria-pressed={fam === f} onClick={() => setFam(fam === f ? null : f)}>{l}</button>)}
       </div>
-      <p className="sub text-xs">Tap to add, tap again to remove. {shown.length > 300 ? `Showing 300 of ${shown.length}; search or filter to narrow down.` : ''}</p>
+      {shown.length > 300 && <p className="sub text-xs">300 of {shown.length}</p>}
       <div className="swatch-grid max-h-[62dvh] overflow-auto pr-1">
         {shown.slice(0, 300).map((e) => {
           const on = selected.has(e.key);
