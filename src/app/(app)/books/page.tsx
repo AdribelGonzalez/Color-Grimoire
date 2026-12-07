@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Check, ExternalLink, ImageDown, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ExternalLink, ImageDown, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { BOOK_COLS, bookOpenedTimes, findMissingCovers, FORMATS, isPRH, MY_BOOK_COLS, myFormats, paperNotes, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { currentUserId, supabase } from '@/lib/supabase';
 import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
@@ -109,10 +109,22 @@ export default function BooksPage() {
     { key: 'mine', title: 'My shelf', books: shown.filter((b) => { const m = mineBy.get(b.id); return !!m && m.status !== 'wishlist'; }) },
     { key: 'wishlist', title: 'Wishlist', books: shown.filter((b) => mineBy.get(b.id)?.status === 'wishlist') },
   ] : [];
+  // my order for the shelves (built-in and my own), kept on this device
+  const [order, setOrder] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('cg-shelf-order') || '[]'); } catch { return []; } });
+  const [reorder, setReorder] = useState(false);
+  const rank = (k: string) => { const i = order.indexOf(k); return i < 0 ? 1000 + rows.findIndex((r) => r.key === k) : i; };
+  rows.sort((a, b) => rank(a.key) - rank(b.key));
+  const moveShelf = (k: string, d: -1 | 1) => {
+    const keys = rows.map((r) => r.key), i = keys.indexOf(k), j = i + d;
+    if (j < 0 || j >= keys.length) return;
+    [keys[i], keys[j]] = [keys[j], keys[i]];
+    setOrder(keys);
+    try { localStorage.setItem('cg-shelf-order', JSON.stringify(keys)); } catch {}
+  };
   return (
     <>
-      <PageHead eyebrow="Library" title="Coloring books">
-        <button className="btn primary" onClick={() => setEdit('new')}><Plus size={18} /> Add book</button>
+      <PageHead eyebrow="Library" title="Coloring books"
+        corner={<button className="btn small primary !whitespace-nowrap" onClick={() => setEdit('new')}><Plus size={16} /> Add book</button>}>
         {(missing.length > 0 || covers) && (
           <button className="btn" disabled={!!covers} onClick={fillCovers}>
             <ImageDown size={18} /> {covers ? `Finding covers ${covers.done} / ${covers.total}…` : `Find ${missing.length} missing cover${missing.length > 1 ? 's' : ''}`}
@@ -133,10 +145,11 @@ export default function BooksPage() {
             <div className="flex items-center gap-2">
               <label className="relative block min-w-0 max-w-[360px] flex-1">
                 <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
-                <input type="search" className="input" style={{ paddingLeft: 36, borderRadius: 999 }} placeholder="Find a title or artist" value={q} onChange={(e) => setQ(e.target.value)} />
+                <input type="search" className="input" style={{ paddingLeft: 36, paddingRight: q ? 38 : undefined, borderRadius: 999 }} placeholder="Find a title or artist" value={q} onChange={(e) => setQ(e.target.value)} />
+                {q && <button type="button" className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full opacity-70" aria-label="Clear" onClick={() => setQ('')}><X size={16} /></button>}
               </label>
               {(pubs.row || formats.row || artistChoice.row) && (
-                <button className="filter inline-flex items-center gap-1" aria-pressed={filtersOpen || active > 0} aria-label="Filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+                <button className="filter inline-flex !h-[34px] shrink-0 items-center gap-1 !px-3" aria-pressed={filtersOpen || active > 0} aria-label="Filters" onClick={() => setFiltersOpen(!filtersOpen)}>
                   <SlidersHorizontal size={15} />{active > 0 && <b>{active}</b>}
                 </button>
               )}
@@ -164,10 +177,18 @@ export default function BooksPage() {
             {shown.length === 0 && !shelves && <p className="empty">No books here yet.</p>}
             {shelves ? (
               <div className="grid gap-5">
-                {rows.filter((r) => r.books.length > 0 || (!filtering && (r.key === 'mine' || r.own))).map((r) => (
-                  <BookShelf key={r.key} title={r.title} books={r.books} tools={r.own && <PencilButton label="Edit shelf" onClick={() => setEditShelf(r.own!)} />} />
+                {rows.filter((r) => reorder || r.books.length > 0 || (!filtering && (r.key === 'mine' || r.own))).map((r, i, list) => (
+                  <BookShelf key={r.key} title={r.title} books={r.books} tools={reorder ? (
+                    <>
+                      <button type="button" className="btn small icon" aria-label={`Move ${r.title} up`} disabled={i === 0} onClick={() => moveShelf(r.key, -1)}><ArrowUp size={16} /></button>
+                      <button type="button" className="btn small icon" aria-label={`Move ${r.title} down`} disabled={i === list.length - 1} onClick={() => moveShelf(r.key, 1)}><ArrowDown size={16} /></button>
+                    </>
+                  ) : r.own && <PencilButton label="Edit shelf" onClick={() => setEditShelf(r.own!)} />} />
                 ))}
-                {data.shelves && <button className="btn justify-self-start" onClick={() => setEditShelf('new')}><Plus size={18} /> New shelf</button>}
+                <div className="flex flex-wrap gap-2">
+                  {data.shelves && !reorder && <button className="btn" onClick={() => setEditShelf('new')}><Plus size={18} /> New shelf</button>}
+                  <button className={reorder ? 'btn primary' : 'btn'} onClick={() => setReorder(!reorder)}>{reorder ? <><Check size={18} /> Done</> : <><ArrowUpDown size={18} /> Reorder</>}</button>
+                </div>
               </div>
             ) : view === 'grid' ? (
               <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4 lg:grid-cols-6">
