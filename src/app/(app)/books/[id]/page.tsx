@@ -86,7 +86,7 @@ export default function BookPage() {
               {mine?.status === 'finished' && <span className="filter" aria-pressed>Finished ✓</span>}
               <span className="sub text-sm">{pages.length} page{pages.length === 1 ? '' : 's'} added</span>
             </div>
-            {book.description && <p className="max-w-[62ch]">{book.description}</p>}
+            {book.description && <ReadMore text={book.description} />}
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-sm">
               {book.imprint && <><dt className="sub">Imprint</dt><dd>{book.imprint}</dd></>}
               {book.pub_date && <><dt className="sub">Released</dt><dd>{new Date(book.pub_date + 'T12:00').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</dd></>}
@@ -405,5 +405,17 @@ function BookFinished({ bookId }: { bookId: string }) {
           actions={(it) => { const f = items.find((x) => x.id === it.id); return f?.project_id ? <Link className="btn" href={`/planner/${f.project_id}`}><MapPin size={16} /> Open the plan</Link> : null; }} />
       )}
     </section>
+  );
+}
+
+/** A long description: four lines, then "Read more". */
+function ReadMore({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 220;
+  return (
+    <div className="max-w-[62ch]">
+      <p className={open || !long ? '' : 'line-clamp-4'}>{text}</p>
+      {long && <button type="button" className="link-btn !px-0" onClick={() => setOpen(!open)}>{open ? 'Read less' : 'Read more'}</button>}
+    </div>
   );
 }
