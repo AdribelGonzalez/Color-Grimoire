@@ -40,7 +40,8 @@ export const THEORY_HINTS: [string, string][] = [
   ['Triad', 'A third of the way round the wheel. Lively and balanced together.'],
 ];
 
-export function theoryPicks(pool: Indexed[], hex: string, exclude?: string): { neutral: boolean; picks: TheoryPick[] } {
+/** `cost` adds a penalty to shadow / highlight candidates (e.g. a different undertone). */
+export function theoryPicks(pool: Indexed[], hex: string, exclude?: string, cost?: (e: Indexed['e'], dir: -1 | 1) => number): { neutral: boolean; picks: TheoryPick[] } {
   const lab = hexToLab(hex), [L0, a0, b0] = lab, C0 = Math.hypot(a0, b0), h0 = wheelHue(hex);
   const neutral = C0 < GREY;
   const cands = pool
@@ -66,7 +67,7 @@ export function theoryPicks(pool: Indexed[], hex: string, exclude?: string): { n
     return (c: C) => {
       if ((c.L - L0) * dir < 4) return null; // a visible step lighter / darker (the same step as Lighter / Darker)
       const hueCost = neutral ? c.C * 0.8 : c.C < GREY ? 22 : gap(c.h, hue);
-      return hueCost + Math.abs(c.L - want) * 0.8 + Math.max(0, c.C - Math.max(C0, GREY)) * (dir < 0 ? 0.4 : 0.2);
+      return hueCost + Math.abs(c.L - want) * 0.8 + Math.max(0, c.C - Math.max(C0, GREY)) * (dir < 0 ? 0.4 : 0.2) + (cost?.(c.x.e, dir) ?? 0);
     };
   };
   // A turn round the wheel: a real color (no grays) within 35° of the spot, about as light as this one.
