@@ -1,7 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, Pipette, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { CodePad } from '@/components/CodePad';
+import { buildCodeIndex } from '@/lib/codes';
 import { FAMILIES, familyLabel, isHex, normalizeHex } from '@/lib/color';
 import { loadStash, MEDIA, sortEntries, type StashEntry } from '@/lib/data';
 import { indexEntries } from '@/lib/match';
@@ -13,6 +15,7 @@ import { MediumIcon } from '@/components/MediumIcon';
 import { setsOf } from '@/components/SetChooser';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
 
+const NONE = new Set<string>();
 type Facet = 'fam' | 'medium' | 'line' | 'tag' | 'needs';
 
 export default function StashPage() {
@@ -54,6 +57,8 @@ export default function StashPage() {
 
   const entries = useMemo(() => (data?.entries ?? []).slice().sort(sortEntries), [data]);
   const index = useMemo(() => indexEntries(entries), [entries]);
+  // owned sets first, so a code lands on my own marker
+  const codeIdx = useMemo(() => buildCodeIndex([...entries.filter((e) => e.status !== 'wishlist')]), [entries]);
   const allTags = useMemo(() => [...new Set(entries.flatMap((e) => e.tags))].sort(), [entries]);
 
   // Each filter row only offers what's in my stash and fits the other filters I've picked (pick Acrylic
@@ -113,10 +118,10 @@ export default function StashPage() {
 
   return (
     <>
-      <PageHead eyebrow="My stash" title="Color Grimoire">
-        <button className="btn primary" onClick={() => setAdding(true)}><Plus size={18} /> Add supply</button>
-        <Link href="/catalog" className="btn">My sets</Link>
-      </PageHead>
+      <PageHead eyebrow="Supplies" title="My stash" corner={<>
+        <button className="btn small" onClick={() => setAdding(true)}><Plus size={15} /> Add</button>
+        <Link href="/catalog" className="btn small">Sets</Link>
+      </>} />
       <main className="wrap">
         {loading && !data && <Loading />}
         {error && <ErrorNote error={error} />}
@@ -130,22 +135,26 @@ export default function StashPage() {
         )}
 
         {entries.length > 0 && (
-          <section className="card">
-            <h2>Find a color</h2>
-            <div className="flex flex-wrap items-center gap-2">
-              <input className="input max-w-[220px]" placeholder="#c8a48f" value={target} onChange={(e) => setTarget(e.target.value)} spellCheck={false} autoCapitalize="off" style={{ fontFamily: 'var(--font-display)', fontSize: '1.3rem' }} />
-              <label className="btn small">
-                <input type="color" value={targetHex ?? '#cdbcff'} onChange={(e) => setTarget(e.target.value)} style={{ width: 28, height: 24, border: 0, padding: 0, background: 'none' }} /> Pick
-              </label>
-              {target && <button className="btn small ghost" onClick={() => setTarget('')}>Clear</button>}
-            </div>
-            {targetHex && (
-              <div className="mt-4 grid gap-3">
-                <div className="flex items-center gap-3"><Flower hex={targetHex} size={70} face /><span className="chip"><b>LOOKING FOR</b>{targetHex}</span></div>
-                <MatchesByMedium index={index} hex={targetHex} onOpen={setOpen} />
-                <Legend />
+          <section className="card grid gap-3">
+            <h2>Look up a code</h2>
+            <CodePad idx={codeIdx} lean addLabel="Open" addedKeys={NONE} onAdd={(h) => setOpen(h.entry)} />
+            <details className="sw-fold" open={!!target || undefined}>
+              <summary className="filter inline-flex cursor-pointer list-none items-center gap-1"><Pipette size={14} /> Match a color <ChevronDown size={14} className="sw-fold-arrow" /></summary>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <input className="input max-w-[200px]" placeholder="#c8a48f" value={target} onChange={(e) => setTarget(e.target.value)} spellCheck={false} autoCapitalize="off" style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem' }} />
+                <label className="btn small">
+                  <input type="color" value={targetHex ?? '#cdbcff'} onChange={(e) => setTarget(e.target.value)} style={{ width: 28, height: 24, border: 0, padding: 0, background: 'none' }} /> Pick
+                </label>
+                {target && <button className="btn small ghost" onClick={() => setTarget('')}>Clear</button>}
               </div>
-            )}
+              {targetHex && (
+                <div className="mt-4 grid gap-3">
+                  <div className="flex items-center gap-3"><Flower hex={targetHex} size={56} face /><span className="chip"><b>LOOKING FOR</b>{targetHex}</span></div>
+                  <MatchesByMedium index={index} hex={targetHex} onOpen={setOpen} />
+                  <Legend />
+                </div>
+              )}
+            </details>
           </section>
         )}
 

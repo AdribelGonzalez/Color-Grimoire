@@ -102,17 +102,20 @@ export function BackButton({ fallback, label = 'Back' }: { fallback: string; lab
   );
 }
 
-export function PageHead({ eyebrow, title, lede, children, back }: { eyebrow?: string; title: string; lede?: ReactNode; children?: ReactNode; back?: { href: string; label?: string } }) {
+export function PageHead({ eyebrow, title, lede, children, back, below, corner }: { eyebrow?: string; title: string; lede?: ReactNode; children?: ReactNode; back?: { href: string; label?: string }; below?: ReactNode; corner?: ReactNode }) {
   return (
     <header className="hero">
       <div className="mx-auto max-w-[1080px] px-4">
         {back && <div className="mb-2"><BackButton fallback={back.href} label={back.label} /></div>}
-        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+        {corner ? (
+          <div className="flex items-center justify-between gap-2"><p className="eyebrow">{eyebrow}</p><div className="flex gap-1.5">{corner}</div></div>
+        ) : eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="text-[clamp(2.3rem,7vw,3.6rem)] uppercase tracking-wide">{title}</h1>
           {children && <div className="flex flex-wrap gap-2">{children}</div>}
         </div>
         {lede && <p className="mt-2.5 max-w-[38rem]">{lede}</p>}
+        {below && <div className="mt-3">{below}</div>}
       </div>
     </header>
   );

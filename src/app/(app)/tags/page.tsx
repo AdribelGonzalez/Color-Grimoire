@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { Blend, BookOpen, MapPin, Palette as PaletteIcon, Search, Shapes, Sparkles, Tag, Trophy, X } from 'lucide-react';
-import { CATEGORIES, categoryLabel, loadTagIndex, mergeTags, withTags, type TagIndex } from '@/lib/tags';
+import { CATEGORIES, categoryLabel, loadTagIndex, mergeTags, searchAll, withTags, type TagIndex } from '@/lib/tags';
 import { gradCss } from '@/lib/library/markers';
 import { photoUrl } from '@/lib/library/patterns';
 import { patternSwatch } from '@/lib/templates/draw';
@@ -17,6 +17,7 @@ import { Flower } from '@/components/Flower';
 import { Thumb } from '@/components/Thumb';
 import { Lightbox, type LightboxItem } from '@/components/Lightbox';
 import { SwatchSheet } from '@/components/SwatchSheet';
+import { SearchBox } from '@/components/SearchBox';
 import { ErrorNote, Loading, PageHead, useAsync, useToast } from '@/components/ui';
 import type { StashEntry } from '@/lib/data';
 
@@ -36,7 +37,14 @@ export default function TagsPage() {
     const t = q.getAll('t').flatMap((x) => x.split(',')).map((x) => x.trim().toLowerCase()).filter(Boolean);
     if (t.length) setSel([...new Set(t)]);
     if (q.get('m') === 'all') setMode('all');
+    if (q.get('q')) setQ(q.get('q')!);
   }, []);
+  const typeQ = (v: string) => {
+    setQ(v);
+    const u = new URL(window.location.href);
+    if (v.trim()) u.searchParams.set('q', v); else u.searchParams.delete('q');
+    window.history.replaceState(null, '', u);
+  };
   const save = (next: string[], m = mode) => {
     setSel(next);
     setMode(m);
@@ -52,9 +60,22 @@ export default function TagsPage() {
 
   const index = useMemo(() => indexEntries(data?.stash ?? []), [data]);
   const allTags = useMemo(() => (data?.counts ?? []).map((c) => c[0]), [data]);
-  const hit = useMemo(() => (data && sel.length ? withTags(data, sel, mode) : null), [data, sel, mode]);
+  const query = q.trim();
+  const hit = useMemo(() => {
+    if (!data) return null;
+    if (query) {
+      const r = searchAll(data, query);
+      if (!sel.length) return r;
+      const t = withTags(data, sel, mode);
+      const ids = (a: { id?: string; key?: string }[]) => new Set(a.map((x) => x.id ?? x.key));
+      const both = <T extends { id?: string; key?: string }>(a: T[], b: { id?: string; key?: string }[]) => { const s = ids(b); return a.filter((x) => s.has(x.id ?? x.key)); };
+      return { colors: both(r.colors, t.colors), palettes: both(r.palettes, t.palettes), inspiration: both(r.inspiration, t.inspiration), projects: both(r.projects, t.projects),
+        pages: both(r.pages, t.pages), books: both(r.books, t.books), patterns: both(r.patterns, t.patterns), blends: both(r.blends, t.blends), finished: both(r.finished, t.finished) };
+    }
+    return sel.length ? withTags(data, sel, mode) : null;
+  }, [data, sel, mode, query]);
   const total = hit ? Object.values(hit).reduce((n, l) => n + l.length, 0) : 0;
-  const cloud = (data?.counts ?? []).filter(([t]) => !q.trim() || t.includes(q.trim().toLowerCase()));
+  const cloud = (data?.counts ?? []).filter(([t]) => !query || sel.includes(t) || t.includes(query.toLowerCase().replace(/^#/, '')));
   const max = Math.max(1, ...(data?.counts ?? []).map((c) => c[1]));
 
   async function planPage(id: string) {
@@ -68,10 +89,9 @@ export default function TagsPage() {
 
   return (
     <>
-      <PageHead back={{ href: '/more', label: 'More' }} eyebrow="Moods" title={sel.length ? sel.map((t) => `#${t}`).join(' ') : 'What are you in the mood for?'}
-        lede={hit ? `${total} thing${total === 1 ? '' : 's'}` : undefined}>
-        {tag ? <button className="btn" onClick={() => save([])}><X size={18} /> Clear</button>
-          : <Link className="btn" href="/tags/auto"><Sparkles size={18} /> Auto-tag pages</Link>}
+      <PageHead eyebrow={hit ? `${total} result${total === 1 ? '' : 's'}` : 'Search'} title={query ? query : sel.length ? sel.map((t) => `#${t}`).join(' ') : 'Find anything'}>
+        {(tag || query) ? <button className="btn" onClick={() => { save([]); typeQ(''); }}><X size={18} /> Clear</button>
+          : <Link className="btn small" href="/tags/auto"><Sparkles size={16} /> Auto-tag</Link>}
       </PageHead>
       <main className="wrap">
         {loading && !data && <Loading what="your tags" />}
@@ -79,19 +99,14 @@ export default function TagsPage() {
 
         {data && (
           <section className="card grid grid-cols-1 gap-3 [&>*]:min-w-0">
-            {data.counts.length > 8 && (
-              <label className="relative block max-w-[320px]">
-                <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
-                <input type="search" className="input" style={{ paddingLeft: 36, borderRadius: 999 }} placeholder="Find a tag" value={q} onChange={(e) => setQ(e.target.value)} />
-              </label>
-            )}
+            <SearchBox value={q} onChange={typeQ} autoFocus={!sel.length} />
             {data.counts.length === 0 ? (
               <p className="sub">No tags yet.</p>
             ) : (
-              <div className={tag ? 'scroll-x' : 'flex flex-wrap gap-2'}>
+              <div className={tag || query ? 'scroll-x' : 'flex flex-wrap gap-2'}>
                 {[...cloud.filter(([t]) => sel.includes(t)), ...cloud.filter(([t]) => !sel.includes(t))].map(([t, n]) => (
                   <button key={t} className="filter" aria-pressed={sel.includes(t)} onClick={() => toggle(t)}
-                    style={tag ? undefined : { fontSize: `${0.9 + 0.5 * (n / max)}rem` }}>
+                    style={tag || query ? undefined : { fontSize: `${0.9 + 0.5 * (n / max)}rem` }}>
                     #{t} <span className="opacity-60">{n}</span>
                   </button>
                 ))}
@@ -106,7 +121,7 @@ export default function TagsPage() {
           </section>
         )}
 
-        {data && !tag && <Duplicates data={data} onMerged={reload} />}
+        {data && !tag && !query && <Duplicates data={data} onMerged={reload} />}
 
         {hit && (
           <>
@@ -242,7 +257,7 @@ export default function TagsPage() {
               </Section>
             )}
 
-            {total === 0 && <section className="card empty"><p>Nothing tagged {sel.map((t) => `#${t}`).join(mode === 'all' ? ' + ' : ' or ')} yet.</p></section>}
+            {total === 0 && <section className="card empty"><p>Nothing found</p></section>}
           </>
         )}
       </main>
@@ -327,3 +342,4 @@ function Duplicates({ data, onMerged }: { data: TagIndex; onMerged: () => void }
     </section>
   );
 }
+

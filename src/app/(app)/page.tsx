@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Dices, Heart, MapPin, Paintbrush, Palette as PaletteIcon, Plus, Search, Sparkles, Tag } from 'lucide-react';
+import { ArrowRight, Dices, Heart, MapPin, Paintbrush, Palette as PaletteIcon, Plus, Sparkles, Tag } from 'lucide-react';
 import { loadFavoritePages, type FavoritePage } from '@/lib/books';
 import { loadInspirations, type Inspiration } from '@/lib/inspiration';
 import { loadPalettes, type Palette } from '@/lib/palettes';
@@ -12,6 +12,7 @@ import { loadTagIndex } from '@/lib/tags';
 import { currentUserId, signedUrl, supabase } from '@/lib/supabase';
 import { Thumb } from '@/components/Thumb';
 import { Flower } from '@/components/Flower';
+import { SearchBox } from '@/components/SearchBox';
 import { ErrorNote, Loading, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
 
 type DeskProject = Project & { updated_at?: string; opened_at?: string | null };
@@ -57,15 +58,6 @@ async function loadHome() {
   };
 }
 
-const LINES = [
-  'Your markers are uncapped and ready.',
-  'A little color goes a long way tonight.',
-  'Cozy page, cozy you.',
-  'Every page starts with one small flower.',
-  'The grimoire remembers where you stopped.',
-  'Brew a palette, pick a page, breathe.',
-];
-
 function greeting(d: Date) {
   const h = d.getHours();
   if (h < 5) return 'Witching hour';
@@ -79,11 +71,12 @@ export default function HomePage() {
   const { data, error, loading } = useAsync(loadHome);
   const router = useRouter();
   const toast = useToast();
-  const [hello, setHello] = useState({ greet: 'Welcome back', line: LINES[0] });
+  const [hello, setHello] = useState({ greet: 'Welcome back' });
+  const [q, setQ] = useState('');
   const [surprise, setSurprise] = useState<FavoritePage | null>(null);
   useEffect(() => {
     const d = new Date();
-    setHello({ greet: greeting(d), line: LINES[(d.getDate() + d.getMonth()) % LINES.length] });
+    setHello({ greet: greeting(d) });
   }, []);
 
   async function colorThis(p: FavoritePage) {
@@ -105,10 +98,9 @@ export default function HomePage() {
       <PageHead
         eyebrow={`${hello.greet}${data?.name ? `, ${data.name}` : ''}`}
         title="Color Grimoire"
-        lede={hello.line}
+        below={<div className="max-w-[560px]"><SearchBox value={q} onChange={setQ} onSubmit={() => q.trim() && router.push(`/tags?q=${encodeURIComponent(q.trim())}`)} /></div>}
       >
-        <Link href="/planner?new=1" className="btn primary"><Plus size={18} /> Start a new page</Link>
-        <Link href="/stash" className="btn"><Search size={18} /> Find a color</Link>
+        <Link href="/planner?new=1" className="btn primary"><Plus size={18} /> New page</Link>
       </PageHead>
       <main className="wrap">
         {loading && !data && <Loading />}
@@ -122,7 +114,7 @@ export default function HomePage() {
                   <Thumb path={data.hero.finished_image_path ?? data.hero.image_path} ratio="aspect-[4/5]" />
                 </Link>
                 <div className="grid content-start gap-2">
-                  <p className="eyebrow !m-0 break-words">Pick up where you left off</p>
+                  <p className="eyebrow !-mb-1.5 break-words">Continue</p>
                   <h2 className="text-[clamp(1.5rem,5vw,2rem)] leading-none">{data.hero.title}</h2>
                   <p className="sub text-sm">
                     {data.hero.books ? `${data.hero.books.artist ? `${data.hero.books.artist} · ` : ''}${data.hero.books.title}` : data.hero.book_name ?? ''}

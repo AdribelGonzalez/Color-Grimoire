@@ -1,12 +1,13 @@
 'use client';
 // Keyboard-free marker code entry: tap a prefix (Y, YR, E…), tap digits, pick the flower.
 // Plus name search and a paste box. Everything resolves against the stash (chosen sets first).
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ClipboardPaste, Delete, Search, X } from 'lucide-react';
 import { parseCodes, resolveCode, resolveName, suggest, type CodeHit, type CodeIndex, type CodeMode } from '@/lib/codes';
 import { Flower } from './Flower';
 
-export function CodePad({ idx, onAdd, addedKeys }: { idx: CodeIndex; onAdd: (h: CodeHit) => void; addedKeys: Set<string> }) {
+/** lean: just the code keys (no name search, paste or old/new switch); addLabel: the button's word ("Add", "Open") */
+export function CodePad({ idx, onAdd, addedKeys, lean = false, addLabel = 'Add' }: { idx: CodeIndex; onAdd: (h: CodeHit) => void; addedKeys: Set<string>; lean?: boolean; addLabel?: string }) {
   const [mode, setMode] = useState<CodeMode>('auto');
   const [typed, setTyped] = useState('');
   const [showAllPrefixes, setShowAllPrefixes] = useState(false);
@@ -38,9 +39,22 @@ export function CodePad({ idx, onAdd, addedKeys }: { idx: CodeIndex; onAdd: (h: 
 
   const add = (h: CodeHit) => {
     onAdd(h);
-    setFlash(`${h.entry.code}${h.entry.altCode ? ` (old ${h.entry.altCode})` : ''} ${h.entry.name}`.trim());
-    setTimeout(() => setFlash(null), 1200);
+    if (!lean) {
+      setFlash(`${h.entry.code}${h.entry.altCode ? ` (old ${h.entry.altCode})` : ''} ${h.entry.name}`.trim());
+      setTimeout(() => setFlash(null), 1200);
+    }
     setTyped('');
+  };
+  // a keyboard types straight into the display (inputMode none keeps the phone's own keyboard away)
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) box.current?.focus({ preventScroll: true }); }, []);
+  const typeTo = (raw: string) => {
+    const next = raw.toUpperCase().replace(/[^A-Z0-9.]/g, '');
+    setTyped(next);
+    if (!/\d/.test(next)) return;
+    const s = suggest(idx, next, mode, 3);
+    const hit = resolveCode(idx, next, mode);
+    if (hit && s.length === 1 && s[0].code === next) add(hit);
   };
   const press = (k: string) => {
     const next = (typed + k).toUpperCase();
@@ -56,26 +70,30 @@ export function CodePad({ idx, onAdd, addedKeys }: { idx: CodeIndex; onAdd: (h: 
 
   return (
     <div className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-1.5">
+      {!lean && <div className="flex flex-wrap items-center gap-1.5">
         <span className="sub text-xs font-semibold">Codes are:</span>
         {(['auto', 'new', 'old'] as const).map((m) => (
           <button key={m} type="button" className="filter" aria-pressed={mode === m} onClick={() => setMode(m)}>
             {m === 'auto' ? 'Auto' : m === 'new' ? 'New (Y06)' : 'Old (Y040)'}
           </button>
         ))}
-      </div>
+      </div>}
 
       {/* display */}
       <div className="flex h-[60px] items-center gap-2 overflow-hidden rounded-2xl px-3" style={{ border: '3px solid var(--ink)', background: 'var(--field)' }}>
-        <span className="min-w-0 flex-1 truncate font-[family-name:var(--font-display)] text-[2rem] leading-none font-bold tracking-wider">
-          {typed || (flash
-            ? <span className="text-[1rem] font-semibold tracking-normal" style={{ color: 'var(--lav-deep)' }}>✓ Added {flash}</span>
-            : <span className="sub text-[1rem] font-normal tracking-normal">Tap a prefix, then numbers</span>)}
-        </span>
+        {flash && !typed ? (
+          <span className="min-w-0 flex-1 truncate text-[1rem] font-semibold" style={{ color: 'var(--lav-deep)' }}>✓ Added {flash}</span>
+        ) : (
+          <input ref={box} inputMode="none" autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-label="Code"
+            className="min-w-0 flex-1 bg-transparent font-[family-name:var(--font-display)] text-[2rem] leading-none font-bold tracking-wider outline-none placeholder:text-[1rem] placeholder:font-normal placeholder:tracking-normal placeholder:text-[var(--ink-soft)]"
+            placeholder={lean ? 'Code' : 'Tap a prefix, then numbers'} value={typed}
+            onChange={(e) => typeTo(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && exact) { e.preventDefault(); add(exact); } else if (e.key === 'Escape') setTyped(''); }} />
+        )}
         {exact && (
           <button type="button" className="btn small primary shrink-0" onClick={() => add(exact)} title={exact.via === 'old' ? `${typed} is an old code for ${exact.entry.code}` : undefined}>
             <Flower hex={exact.entry.hex} size={22} stroke={2} />
-            {exact.via === 'old' ? <>Add → {exact.entry.code} <span className="text-[10px] font-normal">old</span></> : <>Add</>}
+            {exact.via === 'old' ? <>{addLabel} → {exact.entry.code} <span className="text-[10px] font-normal">old</span></> : <>{addLabel}</>}
           </button>
         )}
         {typed && <button type="button" className="btn small icon" aria-label="Clear" onClick={() => setTyped('')}><X size={16} /></button>}
@@ -93,7 +111,7 @@ export function CodePad({ idx, onAdd, addedKeys }: { idx: CodeIndex; onAdd: (h: 
       </div>
 
       {/* digits */}
-      <div className="grid max-w-[340px] grid-cols-4 gap-1.5">
+      <div className="grid max-w-[300px] grid-cols-3 gap-1.5">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0'].map((d) => (
           <button key={d} type="button" className={key} style={keyStyle} onClick={() => press(d)}>{d}</button>
         ))}
@@ -121,6 +139,7 @@ export function CodePad({ idx, onAdd, addedKeys }: { idx: CodeIndex; onAdd: (h: 
         }) : <span className="sub text-sm">No code starts with “{typed}” in the chosen sets.</span>}
       </div>
 
+      {!lean && <>
       {/* name search */}
       <label className="relative block">
         <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
@@ -162,6 +181,7 @@ export function CodePad({ idx, onAdd, addedKeys }: { idx: CodeIndex; onAdd: (h: 
           )}
         </div>
       )}
+      </>}
     </div>
   );
 }

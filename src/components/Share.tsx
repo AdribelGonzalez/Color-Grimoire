@@ -13,7 +13,7 @@ export function ShareSwitch({ table, id, shared, onChange, what = 'this', classN
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   return (
-    <button type="button" className={className ?? (compact ? 'filter' : 'share-txt')} aria-pressed={shared} aria-label={shared ? 'Shared with friends' : 'Only me'} title={shared ? 'Tap to keep this just for you' : 'Tap to share with your friend'} disabled={busy}
+    <button type="button" className={className ?? (compact ? 'filter' : 'share-txt')} aria-pressed={compact ? shared : undefined} role={compact ? undefined : 'switch'} aria-checked={compact ? undefined : shared} aria-label={shared ? 'Shared with friends' : 'Only me'} title={shared ? 'Tap to keep this just for you' : 'Tap to share with your friend'} disabled={busy}
       onClick={async (e) => {
         e.stopPropagation();
         setBusy(true);
@@ -25,7 +25,16 @@ export function ShareSwitch({ table, id, shared, onChange, what = 'this', classN
         finally { setBusy(false); }
       }}>
       {compact ? (shared ? <Users size={13} /> : <Lock size={13} />)
-        : shared ? <><Users size={13} className="mr-1 inline" />Shared with friends</> : <><Lock size={13} className="mr-1 inline" />Only me · tap to share</>}
+        : <><i className="mini-switch" aria-hidden data-on={shared} />Shared</>}
+    </button>
+  );
+}
+
+/** A small on/off switch with gray words (sharing and other quiet settings). */
+export function MiniSwitch({ on, onClick, label, disabled }: { on: boolean; onClick: () => void; label: string; disabled?: boolean }) {
+  return (
+    <button type="button" className="share-txt" role="switch" aria-checked={on} disabled={disabled} onClick={(e) => { e.stopPropagation(); onClick(); }}>
+      <i className="mini-switch" aria-hidden data-on={on} />{label}
     </button>
   );
 }

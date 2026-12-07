@@ -21,6 +21,7 @@ import { ColorSections } from '@/components/ColorSections';
 import { copySections, loadSections, type SectionColor } from '@/lib/sections';
 import { BackButton, ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
 import { TagInput } from '@/components/TagInput';
+import { MiniSwitch } from '@/components/Share';
 import { tagSuggestions } from '@/lib/tags';
 import { PagePhotoButton, PagePhotoSheet } from '@/components/PagePhoto';
 
@@ -367,17 +368,13 @@ export default function PlannerPage() {
               }}>{l}</button>
             ))}
             <span className="mx-1" />
-            <button
-              className="filter"
-              aria-pressed={project.shared}
-              onClick={async () => {
-                await supabase().from('projects').update({ shared: !project.shared }).eq('id', project.id);
-                toast(project.shared ? 'No longer shared' : 'Shared: your friend can now see this page');
-                reload();
-              }}
-            ><Users size={13} className="mr-1 inline" />{project.shared ? 'Shared with friends' : 'Share with friends'}</button>
+            <MiniSwitch on={!!project.shared} label="Shared" onClick={async () => {
+              await supabase().from('projects').update({ shared: !project.shared }).eq('id', project.id);
+              toast(project.shared ? 'Only you can see this page now' : 'Shared with your friend');
+              reload();
+            }} />
             {project.shared && (
-              <button className="filter" onClick={() => shareLink(project.title, toast)}><Send size={13} className="mr-1 inline" />Send link</button>
+              <button className="share-txt" onClick={() => shareLink(project.title, toast)} aria-label="Send link"><Send size={13} /></button>
             )}
             {project.status === 'finished' && (
               <>

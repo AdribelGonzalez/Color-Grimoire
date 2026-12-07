@@ -304,3 +304,14 @@ input[type="range"] { -webkit-user-select: none; user-select: none; -webkit-touc
   background: linear-gradient(var(--wood-top) 0 35%, var(--wood) 35%);
   box-shadow: 0 -14px 22px -10px var(--wood-glow), 0 9px 10px -5px var(--shadow);
 }
+
+/* the search box (Home, Search) */
+.search-input { padding: 10px 14px 10px 42px; border-radius: 999px; font-size: 1.05rem; min-height: 48px; }
+.search-input::-webkit-search-cancel-button { filter: grayscale(1); }
+/* a small on/off switch next to gray words */
+.share-txt { gap: 6px; }
+.mini-switch { position: relative; display: inline-block; width: 26px; height: 15px; border-radius: 999px; background: var(--lav-soft); border: 1.5px solid var(--ink-soft); flex: none; transition: background .15s; }
+.mini-switch::after { content: ""; position: absolute; top: 1.5px; left: 1.5px; width: 9px; height: 9px; border-radius: 50%; background: var(--ink-soft); transition: transform .15s; }
+.mini-switch[data-on="true"] { background: var(--leaf); border-color: var(--ink-soft); }
+.mini-switch[data-on="true"]::after { transform: translateX(11px); background: var(--card); }
+summary::-webkit-details-marker { display: none; }
