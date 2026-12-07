@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
-import { ExternalLink, ImageDown, Plus, Search } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { ExternalLink, ImageDown, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { BOOK_COLS, bookOpenedTimes, findMissingCovers, FORMATS, isPRH, MY_BOOK_COLS, myFormats, paperNotes, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { currentUserId, supabase } from '@/lib/supabase';
 import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
@@ -48,7 +48,8 @@ export default function BooksPage() {
   const [artist, setArtist] = useState<string | null>(null);
   const [format, setFormat] = useState<BookFormat | null>(null);
   const [q, setQ] = useState('');
-  const [view, setView] = useView('books');
+  const [view, setView] = useView('books', 'shelf');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [edit, setEdit] = useState<Book | 'new' | null>(null);
   const toast = useToast();
   const [covers, setCovers] = useState<{ done: number; total: number } | null>(null);
@@ -69,8 +70,10 @@ export default function BooksPage() {
     const m = data?.lastUsed ?? new Map<string, number>();
     return new Map([...m].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([id], i) => [id, i]));
   }, [data]);
+  const shelves = view === 'shelf';
   const shelf = (data?.books ?? []).filter((b) => {
     const m = mineBy.get(b.id);
+    if (shelves) return !!m || recent.has(b.id);
     if (show === 'recent') return recent.has(b.id);
     return show === 'all' || (show === 'mine' ? !!m && m.status !== 'wishlist' : m?.status === 'wishlist');
   });
@@ -90,6 +93,14 @@ export default function BooksPage() {
   const formats = choices(formatsOf, 'format', format);
   const artistChoice = choices((b) => [artistOf(b)], 'artist', artist);
   const artists = [...artistChoice.here].sort((a, b) => a.localeCompare(b));
+  const active = [pub, format, artist].filter((v) => v != null).length;
+  const filtering = active > 0 || !!s;
+  const byRecent = (list: Book[]) => [...list].sort((a, b) => recent.get(a.id)! - recent.get(b.id)!);
+  const rows: { key: string; title: string; books: Book[] }[] = shelves ? [
+    { key: 'recent', title: 'Recent', books: byRecent(shown.filter((b) => recent.has(b.id))) },
+    { key: 'mine', title: 'My shelf', books: shown.filter((b) => { const m = mineBy.get(b.id); return !!m && m.status !== 'wishlist'; }) },
+    { key: 'wishlist', title: 'Wishlist', books: shown.filter((b) => mineBy.get(b.id)?.status === 'wishlist') },
+  ] : [];
   return (
     <>
       <PageHead eyebrow="Library" title="Coloring books">
@@ -101,12 +112,12 @@ export default function BooksPage() {
         )}
       </PageHead>
       <main className="wrap">
-        <div className="flex flex-wrap gap-2">
+        {!shelves && <div className="flex flex-wrap gap-2">
           <button className="mode" aria-pressed={show === 'recent'} onClick={() => setShow('recent')}>Recent</button>
           <button className="mode" aria-pressed={show === 'mine'} onClick={() => setShow('mine')}>My shelf</button>
           <button className="mode" aria-pressed={show === 'wishlist'} onClick={() => setShow('wishlist')}>Wishlist{data ? ` (${data.mine.filter((m) => m.status === 'wishlist').length})` : ''}</button>
           <button className="mode" aria-pressed={show === 'all'} onClick={() => setShow('all')}>All books</button>
-        </div>
+        </div>}
         {loading && !data && <Loading what="your library" />}
         {error && <ErrorNote error={error} />}
         {data && (
@@ -116,29 +127,40 @@ export default function BooksPage() {
                 <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
                 <input type="search" className="input" style={{ paddingLeft: 36, borderRadius: 999 }} placeholder="Find a title or artist" value={q} onChange={(e) => setQ(e.target.value)} />
               </label>
-              <span className="ml-auto"><ViewToggle value={view} onChange={setView} /></span>
+              {(pubs.row || formats.row || artistChoice.row) && (
+                <button className="filter inline-flex items-center gap-1" aria-pressed={filtersOpen || active > 0} aria-label="Filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+                  <SlidersHorizontal size={15} />{active > 0 && <b>{active}</b>}
+                </button>
+              )}
+              <span className="ml-auto"><ViewToggle value={view} onChange={setView} shelf /></span>
             </div>
-            {pubs.row && (
+            {filtersOpen && pubs.row && (
               <div className="scroll-x">
                 <button className="filter" aria-pressed={!pub} onClick={() => setPub(null)}>All publishers</button>
                 {pubs.here.has('prh') && <button className="filter" aria-pressed={pub === 'prh'} onClick={() => setPub(pub === 'prh' ? null : 'prh')}>Penguin Random House</button>}
                 {pubs.here.has('self') && <button className="filter" aria-pressed={pub === 'self'} onClick={() => setPub(pub === 'self' ? null : 'self')}>Self-published & others</button>}
               </div>
             )}
-            {formats.row && (
+            {filtersOpen && formats.row && (
               <div className="scroll-x">
                 <button className="filter" aria-pressed={!format} onClick={() => setFormat(null)}>All formats</button>
                 {FORMATS.filter(([f]) => formats.here.has(f)).map(([f]) => <button key={f} className="filter" aria-pressed={format === f} onClick={() => setFormat(format === f ? null : f)}><FormatBadge format={f} /></button>)}
               </div>
             )}
-            {artistChoice.row && (
+            {filtersOpen && artistChoice.row && (
               <div className="scroll-x">
                 <button className="filter" aria-pressed={!artist} onClick={() => setArtist(null)}>All artists</button>
                 {artists.map((a) => <button key={a} className="filter" aria-pressed={artist === a} onClick={() => setArtist(artist === a ? null : a)}>{a}</button>)}
               </div>
             )}
-            {shown.length === 0 && <p className="empty">No books here yet.</p>}
-            {view === 'grid' ? (
+            {shown.length === 0 && !shelves && <p className="empty">No books here yet.</p>}
+            {shelves ? (
+              <div className="grid gap-5">
+                {rows.filter((r) => r.books.length > 0 || (!filtering && r.key === 'mine')).map((r) => (
+                  <BookShelf key={r.key} title={r.title} books={r.books} />
+                ))}
+              </div>
+            ) : view === 'grid' ? (
               <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4 lg:grid-cols-6">
                 {shown.map((b) => (
                   <li key={b.id} className="min-w-0">
@@ -185,5 +207,26 @@ export default function BooksPage() {
       </main>
       {edit && <BookSheet book={edit === 'new' ? null : edit} mine={edit !== 'new' ? mineBy.get(edit.id) ?? null : null} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} />}
     </>
+  );
+}
+
+function BookShelf({ title, books, tools }: { title: string; books: Book[]; tools?: ReactNode }) {
+  return (
+    <section className="bookshelf">
+      <div className="flex items-center gap-2 px-1">
+        <h2 className="font-[family-name:var(--font-display)] text-[1.5rem] leading-none">{title}</h2>
+        <span className="sub text-sm">{books.length}</span>
+        {tools && <span className="ml-auto flex gap-1.5">{tools}</span>}
+      </div>
+      <div className="bookshelf-row">
+        {books.length === 0 && <span className="sub py-6 text-sm">Empty</span>}
+        {books.map((b) => (
+          <Link key={b.id} href={`/books/${b.id}`} title={b.title} aria-label={b.title} className="bookshelf-book">
+            <Cover book={b} width={84} />
+          </Link>
+        ))}
+      </div>
+      <div className="bookshelf-plank" />
+    </section>
   );
 }
