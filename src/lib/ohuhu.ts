@@ -31,7 +31,8 @@ export interface CodeSteps {
   mates: StashEntry[];
 }
 
-export function codeSteps(pool: Indexed[], self: StashEntry, blends: BlendLine[]): CodeSteps | null {
+/** `cost` adds a penalty per candidate (e.g. a different undertone or temperature). */
+export function codeSteps(pool: Indexed[], self: StashEntry, blends: BlendLine[], cost?: (e: StashEntry) => number): CodeSteps | null {
   if (!isOhuhuMarker(self)) return null;
   const me = parseOhuhu(self.code);
   const mine = pool.filter((x) => isOhuhuMarker(x.e) && x.e.key !== self.key);
@@ -77,7 +78,8 @@ export function codeSteps(pool: Indexed[], self: StashEntry, blends: BlendLine[]
       if (!way) continue;
       const score = de00(selfLab, x.lab)
         - (sameSeries ? SERIES : me && c && c.fam === me.fam ? FAMILY : 0)
-        - BLEND * Math.min(3, next.get(x.e.key) ?? 0);
+        - BLEND * Math.min(3, next.get(x.e.key) ?? 0)
+        + (cost?.(x.e) ?? 0);
       if (score < low) { low = score; best = x; }
     }
     return step(best);
