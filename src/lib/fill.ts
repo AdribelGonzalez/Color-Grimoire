@@ -197,3 +197,28 @@ export function renderFills(art: LineArt, fills: FillSpec[], canvas?: HTMLCanvas
   ctx.putImageData(out, 0, 0);
   return c;
 }
+
+// ------------------------------------------------------------------ turning a blend by angle
+// deg: which way the blend runs, light to dark, clockwise on screen; 0 = light at the top, dark at the bottom.
+const dirOf = (deg: number) => { const r = (deg * Math.PI) / 180; return [-Math.sin(r), Math.cos(r)]; };
+
+/** An aim across the whole area at x/y (in % of the image), turned deg; null = the area isn't found. */
+export function aimAcross(art: LineArt, x: number, y: number, deg: number): Aim | null {
+  const a = areaAt(art, x, y);
+  if (a < 0) return null;
+  const { w, h } = art, b = areasOf(art).box;
+  const l = b[a * 4], t = b[a * 4 + 1], r = b[a * 4 + 2], btm = b[a * 4 + 3];
+  const cx = (l + r) / 2, cy = (t + btm) / 2, [dx, dy] = dirOf(deg);
+  const half = Math.max(1, ((r - l) / 2) * Math.abs(dx) + ((btm - t) / 2) * Math.abs(dy));
+  const px = (v: number) => (v / w) * 100, py = (v: number) => (v / h) * 100;
+  const k = (n: number) => +n.toFixed(3);
+  return [k(px(cx - dx * half) - x), k(py(cy - dy * half) - y), k(px(cx + dx * half) - x), k(py(cy + dy * half) - y)];
+}
+/** Which way an aim runs (see aimAcross), rounded to whole degrees, 0 to 359. */
+export function aimAngle(art: LineArt, aim: Aim | null | undefined): number {
+  if (!aim) return 0;
+  const dx = ((aim[2] - aim[0]) / 100) * art.w, dy = ((aim[3] - aim[1]) / 100) * art.h;
+  return ((Math.round((Math.atan2(-dx, dy) * 180) / Math.PI) % 360) + 360) % 360;
+}
+/** The same aim, light and dark swapped. */
+export const flipAim = (aim: Aim): Aim => [aim[2], aim[3], aim[0], aim[1]];

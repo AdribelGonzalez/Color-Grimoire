@@ -2,14 +2,14 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Copy, Eye, EyeOff, GripVertical, ImagePlus, MapPin, PaintBucket, Paintbrush, Printer, Send, Trash2, Trophy, Undo2, Users, Wand2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDown, ArrowUpDown, ChevronDown, Copy, Eye, EyeOff, GripVertical, ImagePlus, MapPin, PaintBucket, Paintbrush, Printer, Send, Trash2, Trophy, Undo2, Users, Wand2, ZoomIn, ZoomOut } from 'lucide-react';
 import { PlanSearch } from '@/components/PlanSearch';
 import { SwatchSheet } from '@/components/SwatchSheet';
 import { setInspirationProject } from '@/lib/inspiration';
 import type { StashEntry } from '@/lib/data';
 import { isDark, isHex } from '@/lib/color';
 import { loadStash, sortEntries } from '@/lib/data';
-import { areaAt, loadLineArt, renderFills, type Aim, type LineArt } from '@/lib/fill';
+import { aimAcross, aimAngle, areaAt, flipAim, loadLineArt, renderFills, type Aim, type LineArt } from '@/lib/fill';
 import { withTextures } from '@/lib/patternFill';
 import { BLEND_UPDATE_MSG, blendCss, blendHex, cleanBlend, fillSpec, isUsed, legendColors, legendOf, needsBlendUpdate, toggleUse, usedColors, PATTERN_SCALES, type PinBlend } from '@/lib/pinBlend';
 import { loadPalette } from '@/lib/palettes';
@@ -364,6 +364,27 @@ export default function PlannerPage() {
     else setBrush({ hex: p.hex, label: p.label });
   }
   const sel = pins.find((p) => p.id === selected) ?? null;
+  // the angle slider of the selected blend area, while it's being moved (shown live, saved on release)
+  const [turn, setTurn] = useState<{ pin: string; deg: number } | null>(null);
+  function previewTurn(p: Pin, deg: number) {
+    setTurn({ pin: p.id, deg });
+    const a = art && aimAcross(art, p.x, p.y, deg);
+    setAiming(a ? { pin: p.id, x1: p.x + a[0], y1: p.y + a[1], x2: p.x + a[2], y2: p.y + a[3] } : null);
+  }
+  function commitTurn() {
+    const t = turn, p = t && pins.find((q) => q.id === t.pin);
+    setTurn(null); setAiming(null);
+    if (!t || !p?.blend || !art) return;
+    const aim = t.deg % 360 === 0 ? null : aimAcross(art, p.x, p.y, t.deg);
+    if (t.deg % 360 !== 0 && !aim) return;
+    if (aimAngle(art, p.blend.aim) === aimAngle(art, aim) && !!p.blend.aim === !!aim) return;
+    changeBlend(p.id, { ...p.blend, aim }, 'aimed');
+  }
+  function flipBlend(p: Pin) {
+    if (!p.blend || !art) return;
+    const aim = p.blend.aim ? flipAim(p.blend.aim) : aimAcross(art, p.x, p.y, 180);
+    if (aim) changeBlend(p.id, { ...p.blend, aim }, 'aimed');
+  }
   // colors kept in the legend without a spot on the page: a shadow or highlight next to its color
   const kept = pins.filter((p) => p.x < 0 && p.note?.includes(':')).map((p) => { const [as, ...b] = p.note!.split(':'); return { pin: p, as, base: b.join(':') }; });
   const shownLegend = legendOf(pins.filter((p) => p.x >= 0));
@@ -654,9 +675,21 @@ export default function PlannerPage() {
                             {c.code || c.name}
                           </button>
                         ))}
-                        {sel.fill && sel.blend.aim && <button className="filter !px-2 !py-0.5" onClick={() => changeBlend(sel.id, { ...sel.blend!, aim: null }, 'aimed')}>↓ Top to bottom</button>}
                       </div>
                     )}
+                    {sel.fill && sel.blend && !sel.blend.pattern && art && (() => {
+                      const deg = turn?.pin === sel.id ? turn.deg : aimAngle(art, sel.blend.aim);
+                      return (
+                        <div className="order-last flex w-full items-center gap-2 pb-0.5">
+                          <button className="filter !px-2 !py-0.5" title="Flip" aria-label="Flip" onClick={() => flipBlend(sel)}><ArrowUpDown size={14} /></button>
+                          <ArrowDown size={16} className="shrink-0" style={{ rotate: `${deg}deg` }} />
+                          <input type="range" min={0} max={359} step={1} value={deg} aria-label="Angle" className="min-w-0 flex-1"
+                            onChange={(e) => previewTurn(sel, +e.target.value)}
+                            onPointerUp={commitTurn} onKeyUp={commitTurn} onBlur={() => turn && commitTurn()} />
+                          <span className="sub w-9 text-right text-xs tabular-nums">{deg}°</span>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
               </>
