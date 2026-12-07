@@ -1,23 +1,25 @@
 'use client';
 import Link from 'next/link';
 import { useMemo, useState, type ReactNode } from 'react';
-import { ExternalLink, ImageDown, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { Check, ExternalLink, ImageDown, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { BOOK_COLS, bookOpenedTimes, findMissingCovers, FORMATS, isPRH, MY_BOOK_COLS, myFormats, paperNotes, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { currentUserId, supabase } from '@/lib/supabase';
 import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
-import { ErrorNote, Loading, PageHead, PencilButton, useAsync, useToast } from '@/components/ui';
+import { ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
+import { deleteShelf, loadShelves, saveShelf, type BookShelfRow } from '@/lib/shelves';
 import { ViewToggle, useView } from '@/components/ViewToggle';
 
 async function load() {
   const sb = supabase();
   const me = await currentUserId();
-  const [books, mine, pages, projects, finished, sessions] = await Promise.all([
+  const [books, mine, pages, projects, finished, sessions, shelves] = await Promise.all([
     sb.from('books').select(BOOK_COLS).order('artist').order('title'),
     sb.from('my_books').select(MY_BOOK_COLS),
     sb.from('book_pages').select('book_id, created_at').eq('user_id', me),
     sb.from('projects').select('id, book_id, updated_at, opened_at').eq('user_id', me),
     sb.from('finished_pieces').select('book_id, project_id, created_at').eq('user_id', me),
     sb.from('coloring_sessions').select('project_id, updated_at, opened_at').eq('user_id', me),
+    loadShelves(),
   ]);
   if (books.error) throw new Error(books.error.message);
   const pageCount = new Map<string, number>();
@@ -38,7 +40,7 @@ async function load() {
   }
   for (const f of (finished.data ?? []) as { book_id: string | null; project_id: string | null; created_at: string }[]) bump(f.book_id ?? projBook.get(f.project_id ?? ''), f.created_at);
   for (const c of (sessions.data ?? []) as { project_id: string | null; updated_at: string; opened_at: string | null }[]) bump(projBook.get(c.project_id ?? ''), c.updated_at, c.opened_at);
-  return { books: (books.data ?? []) as Book[], mine: (mine.data ?? []) as MyBook[], pageCount, lastUsed };
+  return { books: (books.data ?? []) as Book[], mine: (mine.data ?? []) as MyBook[], pageCount, lastUsed, shelves };
 }
 
 export default function BooksPage() {
@@ -51,6 +53,7 @@ export default function BooksPage() {
   const [view, setView] = useView('books', 'shelf');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [edit, setEdit] = useState<Book | 'new' | null>(null);
+  const [editShelf, setEditShelf] = useState<BookShelfRow | 'new' | null>(null);
   const toast = useToast();
   const [covers, setCovers] = useState<{ done: number; total: number } | null>(null);
   const missing = (data?.books ?? []).filter((b) => !b.cover_path && (b.isbn || b.source_url));
@@ -96,8 +99,10 @@ export default function BooksPage() {
   const active = [pub, format, artist].filter((v) => v != null).length;
   const filtering = active > 0 || !!s;
   const byRecent = (list: Book[]) => [...list].sort((a, b) => recent.get(a.id)! - recent.get(b.id)!);
-  const rows: { key: string; title: string; books: Book[] }[] = shelves ? [
+  const shownBy = new Map(shown.map((b) => [b.id, b]));
+  const rows: { key: string; title: string; books: Book[]; own?: BookShelfRow }[] = shelves ? [
     { key: 'recent', title: 'Recent', books: byRecent(shown.filter((b) => recent.has(b.id))) },
+    ...(data?.shelves ?? []).map((c) => ({ key: c.id, title: c.name, own: c, books: c.book_ids.map((id) => shownBy.get(id)).filter((b): b is Book => !!b) })),
     { key: 'mine', title: 'My shelf', books: shown.filter((b) => { const m = mineBy.get(b.id); return !!m && m.status !== 'wishlist'; }) },
     { key: 'wishlist', title: 'Wishlist', books: shown.filter((b) => mineBy.get(b.id)?.status === 'wishlist') },
   ] : [];
@@ -156,9 +161,10 @@ export default function BooksPage() {
             {shown.length === 0 && !shelves && <p className="empty">No books here yet.</p>}
             {shelves ? (
               <div className="grid gap-5">
-                {rows.filter((r) => r.books.length > 0 || (!filtering && r.key === 'mine')).map((r) => (
-                  <BookShelf key={r.key} title={r.title} books={r.books} />
+                {rows.filter((r) => r.books.length > 0 || (!filtering && (r.key === 'mine' || r.own))).map((r) => (
+                  <BookShelf key={r.key} title={r.title} books={r.books} tools={r.own && <PencilButton label="Edit shelf" onClick={() => setEditShelf(r.own!)} />} />
                 ))}
+                {data.shelves && <button className="btn justify-self-start" onClick={() => setEditShelf('new')}><Plus size={18} /> New shelf</button>}
               </div>
             ) : view === 'grid' ? (
               <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4 lg:grid-cols-6">
@@ -205,6 +211,10 @@ export default function BooksPage() {
           </section>
         )}
       </main>
+      {editShelf && data && (
+        <ShelfSheet shelf={editShelf === 'new' ? null : editShelf} books={data.books.filter((b) => mineBy.has(b.id))} count={data.shelves?.length ?? 0}
+          onClose={() => setEditShelf(null)} onSaved={() => { setEditShelf(null); reload(); }} />
+      )}
       {edit && <BookSheet book={edit === 'new' ? null : edit} mine={edit !== 'new' ? mineBy.get(edit.id) ?? null : null} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} />}
     </>
   );
@@ -228,5 +238,51 @@ function BookShelf({ title, books, tools }: { title: string; books: Book[]; tool
       </div>
       <div className="bookshelf-plank" />
     </section>
+  );
+}
+
+function ShelfSheet({ shelf, books, count, onClose, onSaved }: { shelf: BookShelfRow | null; books: Book[]; count: number; onClose: () => void; onSaved: () => void }) {
+  const toast = useToast();
+  const [name, setName] = useState(shelf?.name ?? '');
+  const [picked, setPicked] = useState<string[]>(shelf?.book_ids ?? []);
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
+  const s = q.trim().toLowerCase();
+  const list = books.filter((b) => !s || [b.title, b.artist, b.series].some((v) => v?.toLowerCase().includes(s)));
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  async function run(f: () => Promise<void>) {
+    setBusy(true);
+    try { await f(); onSaved(); } catch (e) { toast(e instanceof Error ? e.message : String(e)); setBusy(false); }
+  }
+  return (
+    <Sheet title={shelf ? 'Edit shelf' : 'New shelf'} onClose={onClose}>
+      <div className="grid gap-3">
+        <input className="input" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} autoFocus={!shelf} />
+        <label className="relative block">
+          <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
+          <input type="search" className="input" style={{ paddingLeft: 36, borderRadius: 999 }} placeholder="Find a book" value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+        <ul className="m-0 grid max-h-[50vh] list-none grid-cols-3 gap-2 overflow-y-auto p-0 sm:grid-cols-4">
+          {list.map((b) => {
+            const on = picked.includes(b.id);
+            return (
+              <li key={b.id}>
+                <button type="button" aria-pressed={on} onClick={() => toggle(b.id)} className="relative grid w-full justify-items-center gap-1 rounded-xl p-1 text-center" style={{ background: on ? 'var(--lav-soft)' : 'transparent', color: 'var(--ink)', opacity: on ? 1 : 0.7 }}>
+                  <Cover book={b} width={72} />
+                  {on && <span className="absolute top-0 right-0 grid size-6 place-items-center rounded-full" style={{ background: 'var(--accent)', color: 'var(--on-ink)', border: '2px solid var(--ink)' }}><Check size={14} /></span>}
+                  <span className="line-clamp-2 text-xs leading-tight">{b.title}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn primary" disabled={busy || !name.trim()} onClick={() => run(() => saveShelf({ id: shelf?.id, name, book_ids: picked, sort_order: shelf ? undefined : count }))}>
+            Save{picked.length ? ` (${picked.length})` : ''}
+          </button>
+          {shelf && <button className="btn ml-auto" disabled={busy} onClick={() => run(() => deleteShelf(shelf.id))}><Trash2 size={16} /> Delete</button>}
+        </div>
+      </div>
+    </Sheet>
   );
 }
