@@ -102,3 +102,8 @@ export async function POST(req: Request) {
     throw e;
   }
 }
+
+/** Is Claude set up on the server? (decides whether the app shows "Suggest tags") */
+export async function GET() {
+  return NextResponse.json({ ready: !!process.env.ANTHROPIC_API_KEY });
+}

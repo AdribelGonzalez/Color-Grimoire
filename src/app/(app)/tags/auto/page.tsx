@@ -1,12 +1,12 @@
 'use client';
 // Auto-tag book pages: Claude suggests tags per page, I check them, then save.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Sparkles, Square, X } from 'lucide-react';
-import { loadPending, loadTagPages, pageLabel, savePending, snapTags, suggestTags, type Pending, type TagPage } from '@/lib/autotag';
+import { Check, ClipboardPaste, Download, Sparkles, Square, X } from 'lucide-react';
+import { exportSheets, loadPending, loadTagPages, pageLabel, parsePasted, savePending, shareFiles, snapTags, suggestTags, type Pending, type TagPage } from '@/lib/autotag';
 import { knownTags, setTags } from '@/lib/tags';
 import { Thumb } from '@/components/Thumb';
 import { TagInput } from '@/components/TagInput';
-import { ErrorNote, Loading, PageHead, Toggle, useAsync, useToast } from '@/components/ui';
+import { ErrorNote, Loading, PageHead, Sheet, Toggle, useAsync, useToast } from '@/components/ui';
 
 const BATCH = 5;
 const PARALLEL = 2;
@@ -20,8 +20,36 @@ export default function AutoTagPage() {
   const [run, setRun] = useState<{ done: number; total: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const stop = useRef(false);
+  const [ready, setReady] = useState(false);
+  const [exp, setExp] = useState<{ done: number; total: number } | null>(null);
+  const [paste, setPaste] = useState<string | null>(null);
 
-  useEffect(() => { setPending(loadPending()); }, []);
+  useEffect(() => {
+    setPending(loadPending());
+    fetch('/api/tag-pages').then((r) => r.json()).then((j: { ready?: boolean }) => setReady(!!j.ready)).catch(() => {});
+  }, []);
+
+  async function exportPages() {
+    const list = [...pool];
+    setExp({ done: 0, total: list.length });
+    try {
+      const files = await exportSheets(list, (done) => setExp({ done, total: list.length }));
+      setExp(null);
+      await shareFiles(files);
+    } catch (e) {
+      setExp(null);
+      toast(e instanceof Error ? e.message : 'Could not export');
+    }
+  }
+
+  async function loadPaste() {
+    const known = (await knownTags()).map(([t]) => t);
+    const { found, missed } = parsePasted(paste ?? '', pages ?? [], known);
+    const n = Object.keys(found).length;
+    if (n) update((p) => ({ ...p, ...found }));
+    toast(n ? `${n} page${n === 1 ? '' : 's'} to review${missed ? `, ${missed} not found` : ''}` : 'No pages found');
+    if (n) setPaste(null);
+  }
   const update = (fn: (p: Pending) => Pending) => setPending((p) => { const n = fn(p); savePending(n); return n; });
 
   const byId = useMemo(() => new Map((pages ?? []).map((p) => [p.id, p])), [pages]);
@@ -107,9 +135,17 @@ export default function AutoTagPage() {
                 <button className="btn small" onClick={() => { stop.current = true; }}>Stop</button>
               </div>
             ) : (
-              <button className="btn primary justify-self-start" disabled={!pool.length} onClick={start}>
-                <Sparkles size={18} /> Suggest tags{pool.length ? ` (${pool.length})` : ''}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button className="btn" disabled={!pool.length || !!exp} onClick={exportPages}>
+                  <Download size={18} /> {exp ? `${exp.done} / ${exp.total}` : `Export${pool.length ? ` (${pool.length})` : ''}`}
+                </button>
+                <button className="btn" onClick={() => setPaste('')}><ClipboardPaste size={18} /> Paste tags</button>
+                {ready && (
+                  <button className="btn primary" disabled={!pool.length} onClick={start}>
+                    <Sparkles size={18} /> Suggest tags
+                  </button>
+                )}
+              </div>
             )}
           </section>
         )}
@@ -154,6 +190,14 @@ export default function AutoTagPage() {
           </>
         )}
       </main>
+      {paste != null && (
+        <Sheet title="Paste tags" onClose={() => setPaste(null)}>
+          <div className="grid gap-3">
+            <textarea className="textarea font-mono text-sm" rows={10} value={paste} onChange={(e) => setPaste(e.target.value)} autoFocus />
+            <button className="btn primary justify-self-start" disabled={!paste.trim()} onClick={loadPaste}><Check size={18} /> Review</button>
+          </div>
+        </Sheet>
+      )}
     </>
   );
 }
