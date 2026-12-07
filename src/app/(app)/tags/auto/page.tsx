@@ -29,12 +29,17 @@ export default function AutoTagPage() {
   const pool = (which === 'untagged' ? untagged : pages ?? []).filter((p) => !pending[p.id]);
   const review = Object.keys(pending).map((id) => byId.get(id)).filter((p): p is TagPage => !!p);
   const chosen = review.filter((p) => !off.has(p.id));
+  const asks = review.filter((p) => pending[p.id].ask).length;
+  const [onlyAsks, setOnlyAsks] = useState(false);
+  const shown = onlyAsks && asks ? review.filter((p) => pending[p.id].ask) : review;
 
   async function start() {
     const queue = [...pool];
     if (!queue.length) return;
     stop.current = false;
     const known = (await knownTags()).map(([t]) => t);
+    // pages I tagged myself teach Claude my style
+    const examples = (pages ?? []).filter((p) => p.tags.length >= 2 && !pending[p.id]).slice(-40).map((p) => p.tags);
     const total = queue.length;
     let done = 0;
     let failed: string | null = null;
@@ -43,10 +48,10 @@ export default function AutoTagPage() {
       while (queue.length && !stop.current) {
         const batch = queue.splice(0, BATCH);
         try {
-          const tags = await suggestTags(batch, known);
+          const got = await suggestTags(batch, known, examples);
           update((p) => {
             const n = { ...p };
-            batch.forEach((pg, i) => { if (tags[i]?.length) n[pg.id] = snapTags([...pg.tags, ...tags[i]], known); });
+            batch.forEach((pg, i) => { if (got[i]?.tags.length) n[pg.id] = { tags: snapTags([...pg.tags, ...got[i].tags], known), ask: got[i].unsure }; });
             return n;
           });
         } catch (e) {
@@ -72,7 +77,7 @@ export default function AutoTagPage() {
     const saved: string[] = [];
     try {
       for (const p of chosen) {
-        await setTags('book_pages', p.id, pending[p.id]);
+        await setTags('book_pages', p.id, pending[p.id].tags);
         saved.push(p.id);
       }
       toast(`Saved ${saved.length} page${saved.length === 1 ? '' : 's'}`);
@@ -113,6 +118,7 @@ export default function AutoTagPage() {
           <>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="mr-auto">To review ({review.length})</h2>
+              {asks > 0 && <button className="filter" aria-pressed={onlyAsks} onClick={() => setOnlyAsks(!onlyAsks)}>? {asks}</button>}
               <button className="btn small" onClick={() => setOff(off.size ? new Set() : new Set(review.map((p) => p.id)))}>
                 {off.size ? 'All' : 'None'}
               </button>
@@ -122,7 +128,7 @@ export default function AutoTagPage() {
               </button>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              {review.map((p) => {
+              {shown.map((p) => {
                 const on = !off.has(p.id);
                 return (
                   <div key={p.id} className="card grid grid-cols-[6rem_1fr] gap-3 !p-3" style={{ opacity: on ? 1 : 0.5 }}>
@@ -138,7 +144,8 @@ export default function AutoTagPage() {
                     </div>
                     <div className="grid min-w-0 content-start gap-2">
                       <b className="truncate text-sm">{pageLabel(p) || 'Page'}</b>
-                      <TagInput value={pending[p.id]} onChange={(v) => update((x) => ({ ...x, [p.id]: v }))} />
+                      {pending[p.id].ask && <span className="text-sm" style={{ color: 'var(--ink-soft)' }}>? {pending[p.id].ask}</span>}
+                      <TagInput value={pending[p.id].tags} onChange={(v) => update((x) => ({ ...x, [p.id]: { ...x[p.id], tags: v } }))} />
                     </div>
                   </div>
                 );

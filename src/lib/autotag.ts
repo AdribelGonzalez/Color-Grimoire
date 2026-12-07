@@ -24,8 +24,14 @@ export const pageLabel = (p: TagPage) =>
   [p.books?.title, p.page_number != null ? `p. ${p.page_number}` : null, p.title].filter(Boolean).join(' · ');
 
 const KEY = 'cg-autotag';
-export type Pending = Record<string, string[]>;
-export const loadPending = (): Pending => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Pending; } catch { return {}; } };
+/** page id → the tags I'll save (old + suggested), and Claude's question when it wasn't sure */
+export type Pending = Record<string, { tags: string[]; ask?: string | null }>;
+export const loadPending = (): Pending => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, Pending[string] | string[]>;
+    return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? { tags: v } : v]));
+  } catch { return {}; }
+};
 export const savePending = (p: Pending) => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* full */ } };
 
 /** Use the spelling I already have ("cosy" → "cozy"), drop repeats. */
@@ -46,11 +52,11 @@ export function snapTags(tags: string[], known: string[]): string[] {
 const toDataUrl = (blob: Blob) =>
   new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.onerror = rej; r.readAsDataURL(blob); });
 
-/** Ask Claude for tags on up to 6 pages. Returns one list per page, in order. */
-export async function suggestTags(pages: TagPage[], known: string[]): Promise<string[][]> {
+/** Ask Claude for tags on up to 6 pages. Returns one answer per page, in order. */
+export async function suggestTags(pages: TagPage[], known: string[], examples: string[][]): Promise<{ tags: string[]; unsure: string | null }[]> {
   const imgs = await Promise.all(pages.map(async (p) => ({ image: await toDataUrl(await fitImage(await downloadImage(p.image_path), 800, 0.8)), label: p.books?.title ?? undefined })));
-  const resp = await fetch('/api/tag-pages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pages: imgs, known }) });
-  const json = (await resp.json().catch(() => ({}))) as { tags?: string[][]; error?: string };
-  if (!resp.ok || !json.tags) throw new Error(json.error === 'not_configured' ? 'Claude isn’t set up' : json.error ?? `Error ${resp.status}`);
-  return json.tags.map((t) => snapTags(t, known));
+  const resp = await fetch('/api/tag-pages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pages: imgs, known, examples }) });
+  const json = (await resp.json().catch(() => ({}))) as { pages?: { tags: string[]; unsure: string | null }[]; error?: string };
+  if (!resp.ok || !json.pages) throw new Error(json.error === 'not_configured' ? 'Claude isn’t set up' : json.error ?? `Error ${resp.status}`);
+  return json.pages.map((p) => ({ tags: snapTags(p.tags, known), unsure: p.unsure }));
 }

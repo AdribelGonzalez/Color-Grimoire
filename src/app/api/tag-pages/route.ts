@@ -20,29 +20,35 @@ const SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['page', 'tags'],
+        required: ['page', 'tags', 'unsure'],
         properties: {
           page: { type: 'integer', description: 'The page number as labeled before its image (1, 2, 3...).' },
-          tags: { type: 'array', items: { type: 'string' }, description: '3 to 8 short lowercase tags.' },
+          tags: { type: 'array', items: { type: 'string' }, description: '4 to 10 short lowercase tags.' },
+          unsure: { type: ['string', 'null'], description: 'A short question when something on the page is unclear (e.g. "valentine or just hearts?"), else null.' },
         },
       },
     },
   },
 } as const;
 
-const prompt = (known: string[]) => `These are pages from adult coloring books (black line art, sometimes partly colored). Suggest tags for each page so the person can later find pages by mood or subject.
+const prompt = (known: string[], examples: string[][]) => `These are pages from adult coloring books (black line art, sometimes partly colored). Suggest tags for each page. The tags help the person decide quickly which page to color next, by mood, season and what is in it.
 
-For each page give 3 to 8 tags covering:
-- the main subjects (e.g. "cat", "mushrooms", "cottage", "girl", "food")
-- setting or theme (e.g. "kitchen", "forest", "christmas", "halloween", "witchy", "ocean")
-- season when clear ("winter", "autumn")
-- mood or feel (e.g. "cozy", "spooky", "whimsical", "cute")
+Tag each page for:
+- inside or outside: always one of "indoors" or "outdoors" (whichever the scene mostly is)
+- water, sky, window: tag each one that shows ("water" for sea, lake, river, bath, rain puddles; "sky" when sky is visible; "window" when a window shows)
+- characters: who is in it ("girl", "woman", "boy", "cat", "dog", "bear", "bunny", "fox", "witch", "santa"...); "no characters" is not a tag, just skip it
+- season when clear: "spring", "summer", "autumn", "winter"
+- holidays from the decor: "christmas" when there is Christmas decor (tree, stockings, wreaths, ornaments, presents, santa), also "halloween", "easter", "valentines", "thanksgiving"
+- "hearts" when hearts show, and "love" when the scene is romantic or about love
+- main subjects and setting ("cottage", "kitchen", "bedroom", "garden", "forest", "food", "flowers", "mushrooms", "books", "tea"...)
+- mood or feel ("cozy", "spooky", "whimsical", "cute", "magical")
 
 Rules:
-- Lowercase, 1 or 2 words each, singular nouns where natural.
+- Lowercase, 1 or 2 words each, singular nouns where natural ("cat", not "cats").
 - The person already uses these tags. When one fits, use it with this exact spelling instead of a synonym or new spelling:
 ${known.length ? known.slice(0, 300).join(', ') : '(none yet)'}
-- Only tag what is clearly in the picture. No tags about coloring itself ("line art", "coloring page", "black and white").
+${examples.length ? `- Pages the person tagged by hand, to show how they tag (follow their style):\n${examples.slice(0, 40).map((t) => `  ${t.join(', ')}`).join('\n')}\n` : ''}- Only tag what is clearly in the picture. No tags about coloring itself ("line art", "coloring page", "black and white").
+- If you are not sure about something that matters (season, holiday, inside or outside, what a character is), leave that tag out and ask about it in "unsure" in a few words. Otherwise "unsure" is null.
 - Answer for every page, using the page numbers given.`;
 
 export async function POST(req: Request) {
@@ -54,9 +60,10 @@ export async function POST(req: Request) {
   if (!auth.user) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 });
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: 'not_configured' }, { status: 501 });
 
-  const body = (await req.json().catch(() => null)) as { pages?: { image: string; label?: string }[]; known?: string[] } | null;
+  const body = (await req.json().catch(() => null)) as { pages?: { image: string; label?: string }[]; known?: string[]; examples?: string[][] } | null;
   const pages = (body?.pages ?? []).slice(0, MAX_PAGES);
   const known = (body?.known ?? []).filter((t) => typeof t === 'string').map((t) => t.slice(0, 40));
+  const examples = (body?.examples ?? []).filter(Array.isArray).map((t) => t.filter((x) => typeof x === 'string').map((x) => x.slice(0, 40)).slice(0, 15));
   if (!pages.length) return NextResponse.json({ error: 'No pages.' }, { status: 400 });
 
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
@@ -69,7 +76,7 @@ export async function POST(req: Request) {
     content.push({ type: 'image', source: { type: 'base64', media_type: m[1] as 'image/jpeg' | 'image/png' | 'image/webp', data: m[2] } });
   }
   if (size > 7_000_000) return NextResponse.json({ error: 'Images are too large.' }, { status: 413 });
-  content.push({ type: 'text', text: prompt(known) });
+  content.push({ type: 'text', text: prompt(known, examples) });
 
   const client = new Anthropic();
   try {
@@ -84,9 +91,9 @@ export async function POST(req: Request) {
     if (response.stop_reason === 'refusal') return NextResponse.json({ error: 'Claude could not read these pages.' }, { status: 422 });
     const text = response.content.find((b) => b.type === 'text');
     if (!text || text.type !== 'text') return NextResponse.json({ error: 'No answer from Claude.' }, { status: 502 });
-    const parsed = JSON.parse(text.text) as { pages: { page: number; tags: string[] }[] };
-    const tags: string[][] = pages.map((_, i) => parsed.pages.find((p) => p.page === i + 1)?.tags ?? []);
-    return NextResponse.json({ tags });
+    const parsed = JSON.parse(text.text) as { pages: { page: number; tags: string[]; unsure: string | null }[] };
+    const out = pages.map((_, i) => { const p = parsed.pages.find((x) => x.page === i + 1); return { tags: p?.tags ?? [], unsure: p?.unsure || null }; });
+    return NextResponse.json({ pages: out });
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) return NextResponse.json({ error: 'The Anthropic API key is not valid.' }, { status: 502 });
     if (e instanceof Anthropic.RateLimitError) return NextResponse.json({ error: 'Too many requests, try again in a minute.' }, { status: 429 });
