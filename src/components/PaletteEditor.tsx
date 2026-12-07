@@ -3,7 +3,7 @@
 // right = name, tags, the palette itself, reference image and source. Two columns in landscape.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Check, Crop, Dices, Hand, ImagePlus, Keyboard, Link2, Lock, LockOpen, Search, Sparkles, Trash2, Wand2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Crop, Dices, Hand, ImagePlus, Keyboard, Link2, Lock, LockOpen, Package, Pipette, Search, Sparkles, Trash2, Wand2, X } from 'lucide-react';
 import { FAMILIES, isHex } from '@/lib/color';
 import { loadStash, sortEntries, type StashEntry } from '@/lib/data';
 import { compressImage, dominantColors } from '@/lib/image';
@@ -21,6 +21,7 @@ import { ImageSampler } from './ImageSampler';
 import { MediumIcon } from './MediumIcon';
 import { useAsync, useToast } from './ui';
 import { TagInput } from './TagInput';
+import { MiniSwitch } from './Share';
 
 const PALETTE_TAGS = ['cozy', 'autumn', 'spooky', 'spring', 'pastel', 'kitchen', 'cafe', 'botanical', 'winter', 'retro'];
 type Mode = 'shot' | 'codes' | 'stash' | 'gen' | 'pick';
@@ -152,12 +153,10 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
     <div className="editor-cols">
       {/* ---------- left: add colors ---------- */}
       <section className="card grid min-w-0 gap-3">
-        <div className="flex flex-wrap gap-2">
-          <button className="mode" aria-pressed={mode === 'shot'} onClick={() => setMode('shot')}>Screenshot</button>
-          <button className="mode" aria-pressed={mode === 'codes'} onClick={() => setMode('codes')}>Type codes</button>
-          <button className="mode" aria-pressed={mode === 'stash'} onClick={() => setMode('stash')}>My supplies</button>
-          <button className="mode" aria-pressed={mode === 'gen'} onClick={() => setMode('gen')}>Generator</button>
-          <button className="mode" aria-pressed={mode === 'pick'} onClick={() => setMode('pick')}>Color picker</button>
+        <div className="scroll-x">
+          {([['shot', ImagePlus, 'Screenshot'], ['codes', Keyboard, 'Codes'], ['stash', Package, 'Supplies'], ['gen', Dices, 'Generator'], ['pick', Pipette, 'Picker']] as const).map(([m, Icon, label]) => (
+            <button key={m} className="filter inline-flex items-center gap-1 !py-1" aria-pressed={mode === m} onClick={() => setMode(m)}><Icon size={14} />{label}</button>
+          ))}
         </div>
 
         {(mode === 'shot' || mode === 'codes') && (
@@ -169,8 +168,8 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
         {mode === 'shot' && (
           <>
             <div className="flex flex-wrap gap-2">
-              <label className="btn primary">
-                <ImagePlus size={18} /> {shotSrc ? 'Different screenshot' : 'Choose screenshot'}
+              <label className={shotSrc ? 'btn small' : 'btn primary'}>
+                <ImagePlus size={shotSrc ? 15 : 18} /> {shotSrc ? 'Change' : 'Choose screenshot'}
                 <input type="file" accept="image/*" hidden onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (!f) return;
@@ -180,10 +179,10 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
                 }} />
               </label>
               {shotSrc && (
-                <button className="btn" disabled={ai?.busy} onClick={readWithClaude}><Sparkles size={18} /> {ai?.busy ? 'Claude is reading…' : 'Read with Claude'}</button>
+                <button className="btn small" disabled={ai?.busy} onClick={readWithClaude}><Sparkles size={15} /> {ai?.busy ? 'Reading…' : 'Read with Claude'}</button>
               )}
               {shotFile && shotFile !== refFile && (
-                <button className="btn small" onClick={() => { setRefFile(shotFile); toast('Set as reference image'); }}>Use as reference image</button>
+                <button className="btn small" onClick={() => { setRefFile(shotFile); toast('Set as reference image'); }}><ImagePlus size={15} /> Reference</button>
               )}
             </div>
             {ai?.setup && (
@@ -196,9 +195,9 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
             {shotSrc && (
               <>
                 <div className="flex flex-wrap gap-1.5">
-                  <button className="filter" aria-pressed={shotTool === 'codes'} onClick={() => setShotTool('codes')}><Keyboard size={13} className="mr-1 inline" />Type what I see</button>
-                  <button className="filter" aria-pressed={shotTool === 'tap'} onClick={() => setShotTool('tap')}><Hand size={13} className="mr-1 inline" />Tap colors</button>
-                  <button className="filter" aria-pressed={shotTool === 'crop'} onClick={() => setShotTool('crop')}><Crop size={13} className="mr-1 inline" />Read an area</button>
+                  <button className="filter" aria-pressed={shotTool === 'codes'} onClick={() => setShotTool('codes')}><Keyboard size={13} className="mr-1 inline" />Type</button>
+                  <button className="filter" aria-pressed={shotTool === 'tap'} onClick={() => setShotTool('tap')}><Hand size={13} className="mr-1 inline" />Tap</button>
+                  <button className="filter" aria-pressed={shotTool === 'crop'} onClick={() => setShotTool('crop')}><Crop size={13} className="mr-1 inline" />Area</button>
                 </div>
                 {shotTool === 'crop' ? (
                   <CropReader src={shotSrc} idx={codeIdx} mode="auto" onAdd={addHit} />
@@ -206,11 +205,11 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
                   <>
                     {shotTool === 'tap' && (
                       <div className="flex flex-wrap items-center gap-2">
-                        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} /> Use my closest marker (off = exact hex)</label>
-                        <button className="btn small" onClick={() => {
+                        <MiniSwitch on={snap} onClick={() => setSnap(!snap)} label="Closest marker" />
+                        <button className="btn small ml-auto" onClick={() => {
                           if (!pixels.current) return toast('Image still loading');
                           dominantColors(pixels.current.data, 5).forEach(addSampled);
-                        }}><Wand2 size={15} /> Auto-extract 5</button>
+                        }}><Wand2 size={15} /> Auto 5</button>
                       </div>
                     )}
                     <ImageSampler src={shotSrc} maxHeight={shotTool === 'codes' ? '42dvh' : '60dvh'} onSample={shotTool === 'tap' ? addSampled : () => toast('Switch to “Tap colors” to sample')} onReady={(d) => (pixels.current = d)} />
@@ -252,21 +251,23 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
 
         <div className="grid gap-1.5">
           <span className="label"><span>Colors ({colors.length})</span></span>
-          {colors.length === 0 ? <p className="sub text-sm">Colors you add show up here.</p> : (
+          {colors.length === 0 ? <p className="sub text-sm">None yet</p> : (
             <ul className="m-0 grid list-none gap-1.5 p-0">
               {colors.map((c, i) => (
-                <li key={(c.source_key ?? c.hex) + i} className="flex items-center gap-2 rounded-2xl px-2 py-1" style={{ border: '2px solid var(--ink)', background: 'var(--field)' }}>
-                  <Flower hex={c.hex} size={34} stroke={2.5} tilt={c.hex} />
-                  <span className="min-w-0 flex-1 truncate text-sm">
-                    <b className="font-[family-name:var(--font-display)] text-[1.05rem]">{c.label ?? c.hex}</b>
-                    {c.source_key && entryByKey.get(c.source_key)?.altCode && (
-                      <span className="ml-1 rounded-full px-1.5 text-[11px] font-semibold" style={{ background: 'var(--lav-soft)', border: '1px solid var(--ink)' }}>old {entryByKey.get(c.source_key)!.altCode}</span>
-                    )}
-                    <span className="sub"> {c.source_key ? entryByKey.get(c.source_key)?.name || c.hex : c.label ? c.hex : ''}</span>
+                <li key={(c.source_key ?? c.hex) + i} className="flex min-w-0 items-center gap-2 rounded-2xl py-0.5 pr-1 pl-1.5" style={{ border: '2px solid var(--ink)', background: 'var(--field)' }}>
+                  <Flower hex={c.hex} size={28} stroke={2} tilt={c.hex} />
+                  <span className="grid min-w-0 flex-1 leading-tight">
+                    <b className="truncate font-[family-name:var(--font-display)] text-[1rem]">{c.label ?? c.hex}</b>
+                    <span className="sub truncate text-xs">
+                      {c.source_key && entryByKey.get(c.source_key)?.altCode ? `old ${entryByKey.get(c.source_key)!.altCode} · ` : ''}
+                      {c.source_key ? entryByKey.get(c.source_key)?.name || c.hex : c.label ? c.hex : ''}
+                    </span>
                   </span>
-                  <button className="btn small icon" aria-label="Move left" disabled={i === 0} onClick={() => move(i, -1)}><ArrowLeft size={14} /></button>
-                  <button className="btn small icon" aria-label="Move right" disabled={i === colors.length - 1} onClick={() => move(i, 1)}><ArrowRight size={14} /></button>
-                  <button className="btn small icon" aria-label="Remove" onClick={() => setColors((cs) => cs.filter((_, j) => j !== i))}><X size={14} /></button>
+                  <span className="row-acts">
+                    <button aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={16} /></button>
+                    <button aria-label="Move down" disabled={i === colors.length - 1} onClick={() => move(i, 1)}><ArrowDown size={16} /></button>
+                    <button aria-label="Remove" onClick={() => setColors((cs) => cs.filter((_, j) => j !== i))}><X size={16} /></button>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -274,7 +275,7 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
         </div>
 
         <div className="grid gap-1.5">
-          <span className="label"><span>Reference image (where the palette came from)</span></span>
+          <span className="label"><span>Reference image</span></span>
           {refPreview ? (
             <div className="relative">
               <img src={refPreview} alt="Palette reference" className="max-h-56 w-full rounded-2xl object-contain" style={{ border: '2.5px solid var(--ink)', background: 'var(--lav-soft)' }} />
@@ -286,8 +287,8 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
             <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setRefFile(f); }} />
           </label>
         </div>
-        <label className="label"><span><Link2 size={14} className="mr-1 inline" />Source link or credit</span>
-          <input className="input" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="tiktok.com/@… or “Pinterest, cozy cafe board”" />
+        <label className="label"><span><Link2 size={14} className="mr-1 inline" />Source</span>
+          <input className="input" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="Link or credit" />
         </label>
         <label className="label"><span>Notes</span><textarea className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         <button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : initial ? 'Save changes' : 'Save palette'}</button>
