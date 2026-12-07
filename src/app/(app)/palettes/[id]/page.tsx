@@ -109,7 +109,17 @@ export default function PalettePage() {
         <section className="card grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
           <div className="grid content-start gap-2">
             <div className="flex flex-wrap gap-2">
-              {p.palette_colors.map((c) => <Flower key={c.id} hex={c.hex} size={64} face tilt={c.id} />)}
+              {rows.map(({ c, src, perSet }) => {
+                // the marker behind this color: the one it was picked from, else my closest in the first chosen set
+                const e = src?.e ?? perSet.find((x) => x.m)?.m?.e;
+                const code = src?.e.code ?? c.label ?? e?.code;
+                return (
+                  <button key={c.id} type="button" className="grid justify-items-center gap-0.5" disabled={!e} onClick={() => e && setSwatch(e)} aria-label={code ? `Open ${code}` : undefined}>
+                    <Flower hex={c.hex} size={64} face tilt={c.id} />
+                    {code && <span className="text-xs font-semibold leading-none" style={{ color: 'var(--ink-soft)' }}>{code}</span>}
+                  </button>
+                );
+              })}
             </div>
             {p.tags.length > 0 && <div className="flex flex-wrap gap-1">{p.tags.map((t) => <span key={t} className="filter">#{t}</span>)}</div>}
             {p.source_url && (
