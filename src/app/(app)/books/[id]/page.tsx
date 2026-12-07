@@ -17,6 +17,8 @@ import { HeartButton } from '@/components/HeartButton';
 import { ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
 import { TagInput } from '@/components/TagInput';
 import { setTags, tagSuggestions } from '@/lib/tags';
+import { loadFinished } from '@/lib/finished';
+import Link from 'next/link';
 
 async function load(id: string) {
   const sb = supabase();
@@ -109,6 +111,8 @@ export default function BookPage() {
         {adding === 'pdf' && <PdfImporter book={book} existing={pages} onDone={() => { setAdding(null); reload(); }} />}
         {adding === 'photo' && <PhotoImporter bookId={book.id} nextPage={Math.max(0, ...pages.map((p) => p.page_number ?? 0)) + 1} onDone={() => { setAdding(null); reload(); }} />}
 
+        <BookFinished bookId={book.id} />
+
         <section className="card">
           <h2 className="mb-3">Pages</h2>
           {pages.length === 0 ? (
@@ -125,10 +129,11 @@ export default function BookPage() {
                     <span className="absolute top-1.5 left-1.5"><HeartButton key={`${p.id}-${p.favorite}`} pageId={p.id} initial={p.favorite} onChange={() => reload()} /></span>
                   </div>
                   <span className="text-sm font-semibold">{p.page_number ? `Page ${p.page_number}` : 'Photo'}{p.source === 'photo' && p.page_number ? ' · photo' : ''}</span>
-                  <div className="flex flex-wrap gap-1">
-                    <button className="btn small" onClick={() => plan(p)}><MapPin size={13} /> Plan</button>
-                    <a className="btn small" href={`/print/page/${p.id}`}><Printer size={13} /> Print</a>
-                    <button className="btn small" aria-label="Tags" onClick={() => setTagging(p.id)}><Tag size={13} />{(pageTags.get(p.id) ?? []).length ? ' ' + pageTags.get(p.id)!.map((t) => `#${t}`).join(' ') : ''}</button>
+                  {(pageTags.get(p.id) ?? []).length > 0 && <button type="button" className="share-txt" onClick={() => setTagging(p.id)}>{pageTags.get(p.id)!.map((t) => `#${t}`).join(' ')}</button>}
+                  <div className="flex flex-wrap gap-1.5">
+                    <button className="btn small icon plus-badge" aria-label="Plan this page" title="Plan this page" onClick={() => plan(p)}><MapPin size={15} /><i aria-hidden>+</i></button>
+                    <a className="btn small icon" href={`/print/page/${p.id}`} aria-label="Print" title="Print"><Printer size={15} /></a>
+                    <button className="btn small icon" aria-label="Tags" title="Tags" onClick={() => setTagging(p.id)}><Tag size={15} /></button>
                   </div>
                 </div>
               ))}
@@ -373,6 +378,31 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
         <PagePhotoSheet key={ask.step} file={shots[ask.i].file} step={shots.length > 1 ? ask.step : undefined}
           tags={shots[ask.i].tags} onTags={(t) => setShotTags(ask.i, t)} tagSuggestions={sugg.data ?? []}
           onUse={ask.done} onSkip={ask.done} onLeaveOut={() => ask.done('skip')} onClose={() => ask.done(null)} />
+      )}
+    </section>
+  );
+}
+
+/** This book's finished pages: photos from my records, newest first. */
+function BookFinished({ bookId }: { bookId: string }) {
+  const list = useAsync(() => loadFinished({ bookId }).catch(() => []), [bookId]);
+  const [lb, setLb] = useState<number | null>(null);
+  const items = list.data ?? [];
+  if (!items.length) return null;
+  return (
+    <section className="card grid gap-3">
+      <h2>Finished <span className="sub text-base font-normal">{items.length}</span></h2>
+      <div className="scroll-x !gap-3">
+        {items.map((f, i) => (
+          <button key={f.id} type="button" className="grid w-[120px] shrink-0 gap-1 text-left" onClick={() => setLb(i)}>
+            <Thumb path={f.thumb_path ?? f.image_path} ratio="aspect-[4/5]" />
+            {(f.title || f.projects?.title) && <span className="line-clamp-2 text-xs leading-tight font-semibold">{f.title || f.projects?.title}</span>}
+          </button>
+        ))}
+      </div>
+      {lb != null && items[lb] && (
+        <Lightbox items={items.map((f) => ({ id: f.id, path: f.image_path, caption: f.title || f.projects?.title || 'Finished' }))} index={lb} onIndex={setLb} onClose={() => setLb(null)}
+          actions={(it) => { const f = items.find((x) => x.id === it.id); return f?.project_id ? <Link className="btn" href={`/planner/${f.project_id}`}><MapPin size={16} /> Open the plan</Link> : null; }} />
       )}
     </section>
   );

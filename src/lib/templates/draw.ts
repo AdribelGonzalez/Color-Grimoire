@@ -265,7 +265,7 @@ export function pagePalette(slot: PageSlot, ctx: Ctx, { w = 288, h = 378, perRow
   if (mode !== 'fill' && mode !== 'line' && url) { // the planner's pins, as little code tags on the page
     const ps = 5;
     for (const p of slot.pins) {
-      if (!p.code) continue;
+      if (!p.code || p.x < 0) continue; // a legend-only color (a shadow kept next to its color) has no spot on the page
       const th = ps + 1.8, px = ax + (p.x / 100) * aw, py = ay + (p.y / 100) * ah;
       if (p.dots?.length) {
         // a blend: its name, then a dot of each color (past 6 colors, one little bar instead, so the tag stays short),

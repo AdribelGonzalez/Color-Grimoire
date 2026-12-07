@@ -7,7 +7,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Brush, Check, ChevronDown, ChevronLeft, ChevronRight, MapPin, Plus, Search, Sun, SunDim, Trash2, X } from 'lucide-react';
+import { Brush, Check, Flag, ChevronDown, ChevronLeft, ChevronRight, MapPin, Plus, Search, Sun, SunDim, Trash2, X } from 'lucide-react';
 import { deleteSession, KINDS, loadSession, SESSIONS_UPDATE, updateSession, type ColoringSession, type SessionPatch, type SItem, type SKind } from '@/lib/sessions';
 import { loadSources, type Sources } from '@/lib/templates/sources';
 import { DEFAULT_STYLE, drawItem, loadSaved, type NewItem, type Style } from '@/lib/templates/sheet';
@@ -20,6 +20,8 @@ import { Lightbox } from '@/components/Lightbox';
 import { Thumb } from '@/components/Thumb';
 import { ErrorNote, Loading, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
 import { SessionFind } from './SessionFind';
+import { FinishedSheet } from '@/components/FinishedSheet';
+import { supabase } from '@/lib/supabase';
 import '@/components/templates/templates.css';
 import './sessions.css';
 
@@ -94,6 +96,7 @@ export function SessionView({ id }: { id: string }) {
   const { data, error, loading } = useAsync(() => loadAll(id), [id]);
   const [s, setS] = useState<ColoringSession | null>(null);
   const [editing, setEditing] = useState(false);
+  const [ending, setEnding] = useState(false);
   const [adding, setAdding] = useState<SKind | null>(null);
   const [view, setView] = useState<number | null>(null);
   const [peek, setPeek] = useState<Card | null>(null); // a card found with the look-up bar, shown big
@@ -194,7 +197,9 @@ export function SessionView({ id }: { id: string }) {
           </button>
         )}
         <button className={editing ? 'btn small primary' : 'btn small'} onClick={() => setEditing((v) => !v)}>{editing ? <><Check size={16} /> Done</> : <><Plus size={16} /> Add or edit</>}</button>
+        <button className="btn small" onClick={() => setEnding(true)}><Flag size={16} /> End</button>
       </PageHead>
+      {ending && <EndSession s={s} onClose={() => setEnding(false)} />}
 
       <main className="wrap ss-wrap">
         {local && <p className="note">Saved on this device only (run update {SESSIONS_UPDATE})</p>}
@@ -537,5 +542,28 @@ function AddSheet({ kind, src, insp, have, onClose, onAdd }: { kind: SKind; src:
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** End a session: add a photo of the finished page to my records (under its page and book), or skip. */
+function EndSession({ s, onClose }: { s: ColoringSession; onClose: () => void }) {
+  const router = useRouter();
+  const toast = useToast();
+  const page = useAsync(async () => {
+    if (!s.project_id) return null;
+    const { data } = await supabase().from('projects').select('id, title, book_id').eq('id', s.project_id).maybeSingle();
+    return data as { id: string; title: string; book_id: string | null } | null;
+  }, [s.project_id]);
+  if (page.loading) return null;
+  const p = page.data;
+  return (
+    <FinishedSheet prompt preset={{ project_id: p?.id ?? null, book_id: p?.book_id ?? null, title: p?.title ?? s.name }}
+      onClose={onClose}
+      onSaved={async () => {
+        if (p) await supabase().from('projects').update({ status: 'finished' }).eq('id', p.id);
+        toast('Saved to your finished pages');
+        onClose();
+        router.push(p?.book_id ? `/books/${p.book_id}` : '/finished');
+      }} />
   );
 }

@@ -2,7 +2,11 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Copy, Eye, EyeOff, ImagePlus, MapPin, PaintBucket, Paintbrush, Printer, Send, Trash2, Trophy, Undo2, Users, Wand2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChevronDown, Copy, Eye, EyeOff, GripVertical, ImagePlus, MapPin, PaintBucket, Paintbrush, Printer, Send, Trash2, Trophy, Undo2, Users, Wand2, ZoomIn, ZoomOut } from 'lucide-react';
+import { PlanSearch } from '@/components/PlanSearch';
+import { SwatchSheet } from '@/components/SwatchSheet';
+import { setInspirationProject } from '@/lib/inspiration';
+import type { StashEntry } from '@/lib/data';
 import { isDark, isHex } from '@/lib/color';
 import { loadStash, sortEntries } from '@/lib/data';
 import { areaAt, loadLineArt, renderFills, type Aim, type LineArt } from '@/lib/fill';
@@ -22,6 +26,7 @@ import { copySections, loadSections, type SectionColor } from '@/lib/sections';
 import { BackButton, ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
 import { TagInput } from '@/components/TagInput';
 import { MiniSwitch } from '@/components/Share';
+import { BasketAdd } from '@/components/Basket';
 import { tagSuggestions } from '@/lib/tags';
 import { PagePhotoButton, PagePhotoSheet } from '@/components/PagePhoto';
 
@@ -93,7 +98,22 @@ export default function PlannerPage() {
   }, [data?.mine, id]);
   const [pins, setPins] = useState<Pin[]>([]);
   const [brush, setBrush] = useState<Brush | null>(null);
-  const [show, setShow] = useState(true);
+  // pins start hidden (remembered on this device): the colors on the page say enough
+  const [show, setShowRaw] = useState(false);
+  useEffect(() => { try { setShowRaw(localStorage.getItem('cg-show-pins') === 'on'); } catch {} }, []);
+  const setShow = (v: boolean) => { setShowRaw(v); try { localStorage.setItem('cg-show-pins', v ? 'on' : 'off'); } catch {} };
+  const [aspect, setAspect] = useState<number | null>(null);
+  const [colorSheet, setColorSheet] = useState<StashEntry | null>(null);
+  const [inspKey, setInspKey] = useState(0);
+  const [mods, setMods] = useModules();
+  // a second tap on the same color (even a little later) opens it
+  const lastTap = useRef<{ k: string; t: number } | null>(null);
+  const tappedTwice = (k: string) => {
+    const now = Date.now(), was = lastTap.current;
+    lastTap.current = { k, t: now };
+    if (was && was.k === k && now - was.t < 900) { lastTap.current = null; return true; }
+    return false;
+  };
   const [tool, setTool] = useState<'fill' | 'pin'>('fill');
   const [showColors, setShowColors] = useState(true);
   const [art, setArt] = useState<LineArt | null>(null);
@@ -246,6 +266,7 @@ export default function PlannerPage() {
   }, [art, pins, showColors, aiming, brush]);
 
   // Stash matches for palette colors, so a palette swatch drops a pin labeled with a real marker code.
+  const stashIndex = useMemo(() => indexEntries(data?.entries ?? []), [data]);
   const paletteBrushes: Brush[] = useMemo(() => {
     if (!data?.palette) return [];
     const idx = indexEntries(data.entries);
@@ -343,6 +364,29 @@ export default function PlannerPage() {
     else setBrush({ hex: p.hex, label: p.label });
   }
   const sel = pins.find((p) => p.id === selected) ?? null;
+  // colors kept in the legend without a spot on the page: a shadow or highlight next to its color
+  const kept = pins.filter((p) => p.x < 0 && p.note?.includes(':')).map((p) => { const [as, ...b] = p.note!.split(':'); return { pin: p, as, base: b.join(':') }; });
+  const shownLegend = legendOf(pins.filter((p) => p.x >= 0));
+  const orphans = legendOf(kept.filter((k) => !shownLegend.some((l) => l.kind === 'color' && l.label === k.base)).map((k) => k.pin));
+  function tapLegend(key: string, label: string, hex: string) {
+    pickLegend(key);
+    if (!pins.some((p) => 'c:' + p.label + p.hex === key && p.x >= 0)) setBrush({ hex, label });
+    if (tappedTwice(key)) { const e = findEntry(label, hex); if (e) setColorSheet(e); }
+  }
+  async function keepNext(base: StashEntry, e: StashEntry, as: 'shadow' | 'highlight') {
+    const baseLabel = base.code || base.name, label = e.code || e.name;
+    if (kept.some((k) => k.base === baseLabel && k.pin.label === label)) return toast('Already in the legend');
+    const tmp: Pin = { id: 'tmp-' + Date.now(), stash_item_id: null, hex: e.hex!, label, x: -1, y: -1, note: `${as}:${baseLabel}`, fill: false, blend: null };
+    setPins((p) => [...p, tmp]);
+    const { data: row, error } = await save(async () => {
+      const res = await supabase().from('project_pins').insert({ user_id: await currentUserId(), project_id: project.id, hex: tmp.hex, label, x: -1, y: -1, fill: false, note: tmp.note }).select(PIN_BASE).single();
+      if (res.data) savedIds.current.set(tmp.id, (res.data as unknown as Pin).id);
+      return res;
+    });
+    if (error) { toast(error.message); setPins((p) => p.filter((q) => q.id !== tmp.id)); return; }
+    setPins((p) => p.map((q) => (q.id === tmp.id ? { ...(row as unknown as Pin), x: -1, y: -1, blend: null } : q)));
+    toast(`${label} kept as ${as}`);
+  }
 
   return (
     <>
@@ -351,12 +395,12 @@ export default function PlannerPage() {
         eyebrow={eyebrow}
         title={project.title}
       >
-        <a className="btn small" href={`/print/project/${project.id}`}><Printer size={16} /> Print</a>
-        {mine && data.img && <a className="btn small" href={`/templates?add=plan:${project.id}`}>＋ Add to basket</a>}
+        <a className="btn small icon" href={`/print/project/${project.id}`} aria-label="Print" title="Print"><Printer size={16} /></a>
+        {mine && <BasketAdd item={{ t: 'page', id: project.id, name: project.title, img: project.image_path }} />}
         {mine && <Link className="btn small" href={`/sessions?page=${project.id}`}><Paintbrush size={16} /> Session</Link>}
         {mine && <PencilButton label="Edit page" onClick={() => setEditing(true)} />}
       </PageHead>
-      <main className="wrap">
+      <main className="wrap !max-w-[1440px]">
         {mine ? (
           <div className="flex flex-wrap items-center gap-1.5">
             {STATUS.map(([s, l]) => (
@@ -397,9 +441,9 @@ export default function PlannerPage() {
           </div>
         )}
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="plan-cols">
           {/* self-start/content-start: hug the picture instead of stretching to the legend's height */}
-          <section className="card grid content-start gap-3 self-start !p-3">
+          <section className="plan-page card grid content-start gap-3 self-start !p-3">
             {!data.img ? (
               <div className="empty">
                 <p>Add a photo of the blank page to start dropping pins.</p>
@@ -411,33 +455,32 @@ export default function PlannerPage() {
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="plan-tools">
                   {mine && (
-                    <div className="flex gap-1" role="group" aria-label="Tool">
-                      <button className="mode !text-base" aria-pressed={tool === 'fill'} onClick={() => setTool('fill')}><PaintBucket size={15} className="mr-1 inline" />Fill</button>
-                      <button className="mode !text-base" aria-pressed={tool === 'pin'} onClick={() => setTool('pin')}><MapPin size={15} className="mr-1 inline" />Pin</button>
-                    </div>
+                    <span className="view-toggle" role="group" aria-label="Tool">
+                      <button type="button" aria-pressed={tool === 'fill'} aria-label="Fill" title="Fill" onClick={() => setTool('fill')}><PaintBucket size={16} /></button>
+                      <button type="button" aria-pressed={tool === 'pin'} aria-label="Pin" title="Pin" onClick={() => setTool('pin')}><MapPin size={16} /></button>
+                    </span>
                   )}
-                  {mine && <button className="btn small" disabled={!undoCount} onClick={undo} title="Undo your last change (Ctrl+Z)"><Undo2 size={16} /> Undo</button>}
-                  <button className="btn small" onClick={() => setShow(!show)}>{show ? <EyeOff size={16} /> : <Eye size={16} />} {show ? 'Hide pins' : 'Show pins'}</button>
-                  <button className="btn small" onClick={() => setShowColors(!showColors)}>{showColors ? <EyeOff size={16} /> : <Eye size={16} />} {showColors ? 'Hide colors' : 'Show colors'}</button>
-                  {data.done && <button className="btn small" onClick={() => setShowDone(!showDone)}>{showDone ? 'Show plan' : 'Show finished'}</button>}
+                  {mine && <button className="btn small icon" disabled={!undoCount} onClick={undo} aria-label="Undo" title="Undo (Ctrl+Z)"><Undo2 size={16} /></button>}
+                  <button className="btn small tog" aria-pressed={show} onClick={() => setShow(!show)} title={show ? 'Hide pins' : 'Show pins'}>{show ? <Eye size={15} /> : <EyeOff size={15} />} Pins</button>
+                  <button className="btn small tog" aria-pressed={showColors} onClick={() => setShowColors(!showColors)} title={showColors ? 'Hide colors' : 'Show colors'}>{showColors ? <Eye size={15} /> : <EyeOff size={15} />} Colors</button>
+                  {data.done && <button className="btn small tog" aria-pressed={showDone} onClick={() => setShowDone(!showDone)}><Trophy size={15} /> Finished</button>}
                   <span className="inline-flex items-center gap-1">
                     <button className="btn small icon" aria-label="Zoom out" disabled={zoom.s <= 1} onClick={() => { const v = viewRef.current; if (v) zoomAt(1 / 1.5, v.clientWidth / 2, v.clientHeight / 2); }}><ZoomOut size={16} /></button>
                     <button className="btn small icon" aria-label="Zoom in" disabled={zoom.s >= 6} onClick={() => { const v = viewRef.current; if (v) zoomAt(1.5, v.clientWidth / 2, v.clientHeight / 2); }}><ZoomIn size={16} /></button>
-                    {zoom.s > 1 && <button className="btn small" onClick={() => setZoom({ s: 1, x: 0, y: 0 })}>{Math.round(zoom.s * 100)}% · Fit</button>}
+                    {zoom.s > 1 && <button className="btn small" onClick={() => setZoom({ s: 1, x: 0, y: 0 })}>{Math.round(zoom.s * 100)}%</button>}
                   </span>
-                  {brush ? (
-                    <span className="chip"><b>DROPPING</b>{brush.blend
+                  {brush && (
+                    <button type="button" className="chip ml-auto" title="Open this color" onClick={() => { if (!brush.blend) { const e = findEntry(brush.label, brush.hex); if (e) setColorSheet(e); } }}>{brush.blend
                       ? <span className="inline-block h-3 w-7 rounded-full" style={{ background: blendCss(usedColors(brush.blend).map((c) => c.hex)), border: '1.5px solid var(--ink)' }} />
-                      : <span className="inline-block h-3 w-3 rounded-full" style={{ background: brush.hex, border: '1.5px solid var(--ink)' }} />} {brush.label}</span>
-                  ) : <span className="sub">Pick a color, then tap the page.</span>}
-                  {brush?.blend && !brush.blend.pattern && tool === 'fill' && mine && <span className="sub text-xs leading-tight">Tap an area, or drag across it: light where you start, dark where you let go.</span>}
+                      : <span className="inline-block h-3 w-3 rounded-full" style={{ background: brush.hex, border: '1.5px solid var(--ink)' }} />} {brush.label}</button>
+                  )}
                 </div>
                 <div
                   ref={viewRef}
-                  className="relative overflow-hidden rounded-[18px]"
-                  style={{ touchAction: 'none' }}
+                  className="plan-view relative mx-auto w-full overflow-hidden rounded-[18px]"
+                  style={{ touchAction: 'none', ...(aspect ? { ['--plan-aspect' as string]: String(aspect) } : {}) }}
                   onPointerDownCapture={twoFinger}
                   onPointerMoveCapture={(e) => {
                     if (e.pointerType !== 'touch' || !touches.current.has(e.pointerId)) return;
@@ -510,7 +553,8 @@ export default function PlannerPage() {
                       else setSelected(d.id === selected ? null : d.id);
                     } else if (!d.moved) {
                       setSelected(null);
-                      if (show || tool === 'fill') drop(x, y);
+                      if (tool === 'pin' && !show) setShow(true);
+                      drop(x, y);
                     } else if (d.aim !== undefined) {
                       // light where the drag started, dark where it ended
                       const s0 = d.start, p = d.aim ? pins.find((q) => q.id === d.aim) : null;
@@ -521,7 +565,8 @@ export default function PlannerPage() {
                   onPointerCancel={() => { drag.current = null; setAiming(null); }}
                   onContextMenu={(e) => e.preventDefault()}
                 >
-                  <img src={showDone && data.done ? data.done : data.img} alt={project.title} draggable={false} />
+                  <img src={showDone && data.done ? data.done : data.img} alt={project.title} draggable={false}
+                    onLoad={(e) => { const im = e.currentTarget; if (im.naturalWidth && im.naturalHeight) setAspect(im.naturalWidth / im.naturalHeight); }} />
                   {!showDone && (
                     <canvas
                       ref={fillRef}
@@ -545,7 +590,7 @@ export default function PlannerPage() {
                   {!showDone && tool === 'fill' && mine && !art && pins.length === 0 && (
                     <span className="pointer-events-none absolute top-2 left-2 rounded-full px-2 text-xs" style={{ background: 'var(--card)', border: '1.5px solid var(--ink)' }}>Preparing fill…</span>
                   )}
-                  {show && !showDone && pins.map((p) => p.blend ? (
+                  {show && !showDone && pins.filter((p) => p.x >= 0).map((p) => p.blend ? (
                     <span
                       key={p.id}
                       data-pin={p.id}
@@ -589,11 +634,7 @@ export default function PlannerPage() {
                       ? <span className="inline-block h-5 w-10 shrink-0 rounded-full" style={{ background: blendCss(usedColors(sel.blend).map((c) => c.hex)), border: '2px solid var(--ink)' }} />
                       : <Flower hex={sel.hex} size={24} stroke={2} />}
                     <b className="font-[family-name:var(--font-display)] text-lg leading-none">{sel.label}</b>
-                    {/* on a phone the hint drops to its own short line under the code and button */}
-                    <span className="sub order-last w-full text-xs leading-tight max-sm:!text-xs sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">
-                      {sel.blend?.pattern && sel.fill ? 'Drag the label to fill a different area' : sel.blend && sel.fill ? 'Drag inside the area to aim the blend, or drag the label to fill a different area' : sel.fill ? 'Fill: drag the label to fill a different area' : 'Drag the pin to move it'}
-                    </span>
-                    <button className="btn small ml-auto !min-h-[28px] !py-0" onClick={() => deletePin(sel.id)}><Trash2 size={14} /> Remove pin</button>
+                    <button className="btn small ml-auto !min-h-[28px] !py-0" onClick={() => deletePin(sel.id)}><Trash2 size={14} /> Remove</button>
                     {sel.blend?.pattern && (
                       <div className="order-last flex w-full flex-wrap items-center gap-1 pb-0.5">
                         <span className="sub text-xs">Size:</span>
@@ -622,57 +663,92 @@ export default function PlannerPage() {
             )}
           </section>
 
-          <aside className="grid content-start gap-4">
-            {mine && (
-              <ColorToDrop projectId={project.id} paletteId={project.palette_id} entries={data.entries} brush={brush} onPick={setBrush} onPaletteChange={reload} />
-            )}
-            <section className="card grid gap-2 !p-3">
-              <h3 className="text-[1.4rem]">Legend</h3>
-              {legend.length === 0 ? <p className="sub">Pins you drop are listed here.</p> : (
-                <ul className="m-0 grid list-none gap-1 p-0">
-                  {legend.map((l) => l.kind === 'blend' ? (
-                    // a blend: its name, then the markers its areas use, together
-                    <li key={l.key} className="grid gap-1 rounded-2xl px-2 py-1.5" style={{ border: '2px solid var(--ink)', background: pickedKey === l.key ? 'var(--card)' : 'var(--lav-soft)' }}>
-                      <button type="button" className="flex items-center gap-2 text-left" disabled={!mine} aria-pressed={pickedKey === l.key} onClick={() => pickLegend(l.key)}>
-                        <span className="inline-block h-4 w-10 shrink-0 rounded-full" style={{ background: blendCss(l.colors.map((c) => c.hex)), border: '2px solid var(--ink)' }} />
-                        <b className="min-w-0 font-[family-name:var(--font-display)] text-lg leading-none">{l.name}</b>
-                        <span className="sub text-xs">{l.pattern ? 'pattern' : 'blend'} · {l.count}×</span>
-                      </button>
-                      <div className="flex flex-wrap gap-x-2.5 gap-y-0.5">
-                        {l.colors.map((c) => (
-                          <span key={c.code + c.hex} className="flex items-center gap-1" title={c.name}>
-                            <Flower hex={c.hex} size={24} stroke={2} />
-                            <b className="font-[family-name:var(--font-display)]">{c.code || c.name}</b>
-                          </span>
+          <aside className="plan-side">
+            {mods.order.map((id) => {
+              const body: Record<ModId, React.ReactNode> = {
+                search: mine ? (
+                  <PlanSearch
+                    onColor={(e) => setBrush({ hex: e.hex!, label: e.code || e.name })}
+                    onBlend={(b) => setBrush({ hex: blendHex(b), label: b.name, blend: b })}
+                    onPalette={async (pid) => { const { error } = await supabase().from('projects').update({ palette_id: pid }).eq('id', project.id); if (error) toast(error.message); else { toast('Palette set'); reload(); } }}
+                    onInspiration={async (iid) => { try { await setInspirationProject(iid, project.id); toast('Added to this page'); setInspKey((k) => k + 1); } catch (e) { toast(e instanceof Error ? e.message : 'Could not add'); } }}
+                  />
+                ) : null,
+                colors: mine ? (
+                  <ColorToDrop projectId={project.id} paletteId={project.palette_id} entries={data.entries} brush={brush} onPaletteChange={reload}
+                    onPick={(b) => { setBrush(b); if (!b.blend && tappedTwice('c:' + b.label + b.hex)) { const e = findEntry(b.label, b.hex); if (e) setColorSheet(e); } }} />
+                ) : null,
+                legend: (
+                  <section className="card grid gap-2 !p-3">
+                    <h3 className="text-[1.4rem]">Legend</h3>
+                    {legend.length === 0 ? <p className="sub">None yet</p> : (
+                      <ul className="m-0 grid list-none gap-1 p-0">
+                        {[...shownLegend, ...orphans].map((l) => l.kind === 'blend' ? (
+                          // a blend: its name, then the markers its areas use, together
+                          <li key={l.key} className="grid gap-1 rounded-2xl px-2 py-1.5" style={{ border: '2px solid var(--ink)', background: pickedKey === l.key ? 'var(--card)' : 'var(--lav-soft)' }}>
+                            <button type="button" className="flex items-center gap-2 text-left" disabled={!mine} aria-pressed={pickedKey === l.key} onClick={() => pickLegend(l.key)}>
+                              <span className="inline-block h-4 w-10 shrink-0 rounded-full" style={{ background: blendCss(l.colors.map((c) => c.hex)), border: '2px solid var(--ink)' }} />
+                              <b className="min-w-0 font-[family-name:var(--font-display)] text-lg leading-none">{l.name}</b>
+                              <span className="sub text-xs">{l.pattern ? 'pattern' : 'blend'} · {l.count}×</span>
+                            </button>
+                            <div className="flex flex-wrap gap-x-2.5 gap-y-0.5">
+                              {l.colors.map((c) => (
+                                <span key={c.code + c.hex} className="flex items-center gap-1" title={c.name}>
+                                  <Flower hex={c.hex} size={24} stroke={2} />
+                                  <b className="font-[family-name:var(--font-display)]">{c.code || c.name}</b>
+                                </span>
+                              ))}
+                            </div>
+                          </li>
+                        ) : (
+                          <li key={l.key} className="flex flex-wrap items-center gap-x-2">
+                            <button type="button" className="flex items-center gap-2 rounded-2xl px-1 text-left" disabled={!mine} aria-pressed={pickedKey === l.key}
+                              style={pickedKey === l.key ? { background: 'var(--lav-soft)', outline: '2px solid var(--ink)' } : undefined} onClick={() => tapLegend(l.key, l.label, l.hex)}>
+                              <Flower hex={l.hex} size={28} stroke={2} />
+                              <b className="font-[family-name:var(--font-display)] text-lg">{l.label}</b>
+                              <span className="sub text-xs">{l.count}×</span>
+                            </button>
+                            {kept.filter((k) => k.base === l.label).map((k) => (
+                              <span key={k.pin.id} className="inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-0.5 text-sm" style={{ border: '1.5px dashed var(--ink-soft)' }}>
+                                <button type="button" className="inline-flex items-center gap-1" title={k.as} onClick={() => tapLegend('c:' + k.pin.label + k.pin.hex, k.pin.label, k.pin.hex)}>
+                                  <Flower hex={k.pin.hex} size={20} stroke={2} /><b className="font-[family-name:var(--font-display)]">{k.pin.label}</b><span className="sub text-[10px]">{k.as}</span>
+                                </button>
+                                {mine && <button type="button" className="share-txt" aria-label="Take out" onClick={() => deletePin(k.pin.id)}>✕</button>}
+                              </span>
+                            ))}
+                          </li>
                         ))}
-                      </div>
-                    </li>
-                  ) : (
-                    <li key={l.key}>
-                      <button type="button" className="flex items-center gap-2 rounded-2xl px-1 text-left" disabled={!mine} aria-pressed={pickedKey === l.key}
-                        style={pickedKey === l.key ? { background: 'var(--lav-soft)', outline: '2px solid var(--ink)' } : undefined} onClick={() => pickLegend(l.key)}>
-                        <Flower hex={l.hex} size={28} stroke={2} />
-                        <b className="font-[family-name:var(--font-display)] text-lg">{l.label}</b>
-                        <span className="sub text-xs">{l.count}×</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+                      </ul>
+                    )}
+                  </section>
+                ),
+                sections: (
+                  <ColorSections
+                    projectId={project.id}
+                    title={project.title}
+                    eyebrow={project.books ? eyebrow : undefined}
+                    readOnly={!mine}
+                    pinColors={legendColors(legend).map((c) => asColor(c.code, c.hex))}
+                    paletteColors={paletteBrushes.filter((b) => isHex(b.hex)).map((b) => asColor(b.label, b.hex))}
+                    entries={data.entries}
+                  />
+                ),
+                inspiration: <InspirationBoard key={inspKey} projectId={project.id} readOnly={!mine} />,
+              };
+              if (!body[id]) return null;
+              return <PlanModule key={id} id={id} mods={mods} setMods={setMods}>{body[id]}</PlanModule>;
+            })}
           </aside>
         </div>
-        <ColorSections
-          projectId={project.id}
-          title={project.title}
-          eyebrow={project.books ? eyebrow : undefined}
-          readOnly={!mine}
-          pinColors={legendColors(legend).map((c) => asColor(c.code, c.hex))}
-          paletteColors={paletteBrushes.filter((b) => isHex(b.hex)).map((b) => asColor(b.label, b.hex))}
-          entries={data.entries}
-        />
-        <InspirationBoard projectId={project.id} readOnly={!mine} />
       </main>
+      {colorSheet && (
+        <SwatchSheet key={colorSheet.key} entry={colorSheet} index={stashIndex} allTags={[...new Set(data.entries.flatMap((e) => e.tags))]}
+          onClose={() => setColorSheet(null)} onOpen={setColorSheet} onSaved={() => { setColorSheet(null); reload(); }}
+          use={mine ? {
+            onPaint: () => { setBrush({ hex: colorSheet.hex!, label: colorSheet.code || colorSheet.name }); setColorSheet(null); },
+            onKeep: (e, as) => { keepNext(colorSheet, e, as); },
+          } : undefined} />
+      )}
       {editing && (
         <EditProject
           project={project}
@@ -797,4 +873,49 @@ async function copyToMine(project: Project, pins: Pin[]): Promise<string> {
   const sections = await loadSections(project.id).catch(() => null);
   if (sections?.length) await copySections(sections, id);
   return id;
+}
+
+/* ---------- the side modules: search, colors, legend, colors used, inspiration ----------
+   On a laptop they sit beside the page; drag one by its handle to reorder, fold any of them away.
+   Remembered on this device. */
+type ModId = 'search' | 'colors' | 'legend' | 'sections' | 'inspiration';
+const MOD_IDS: ModId[] = ['search', 'colors', 'legend', 'sections', 'inspiration'];
+const MOD_NAME: Record<ModId, string> = { search: 'Search', colors: 'Colors', legend: 'Legend', sections: 'Colors used', inspiration: 'Inspiration' };
+interface Mods { order: ModId[]; folded: ModId[] }
+function useModules(): [Mods, (m: Mods) => void] {
+  const [m, setM] = useState<Mods>({ order: MOD_IDS, folded: [] });
+  useEffect(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('cg-plan-modules') ?? 'null') as Partial<Mods> | null;
+      if (!raw) return;
+      const order = (raw.order ?? []).filter((x): x is ModId => MOD_IDS.includes(x as ModId));
+      setM({ order: [...order, ...MOD_IDS.filter((x) => !order.includes(x))], folded: (raw.folded ?? []).filter((x): x is ModId => MOD_IDS.includes(x as ModId)) });
+    } catch {}
+  }, []);
+  return [m, (n: Mods) => { setM(n); try { localStorage.setItem('cg-plan-modules', JSON.stringify(n)); } catch {} }];
+}
+function PlanModule({ id, mods, setMods, children }: { id: ModId; mods: Mods; setMods: (m: Mods) => void; children: React.ReactNode }) {
+  const folded = mods.folded.includes(id);
+  const [over, setOver] = useState(false);
+  const move = (from: ModId) => {
+    if (from === id) return;
+    const order = mods.order.filter((x) => x !== from);
+    order.splice(order.indexOf(id), 0, from);
+    setMods({ ...mods, order });
+  };
+  return (
+    <div className={`plan-mod${over ? ' over' : ''}`}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes('text/plan-mod')) { e.preventDefault(); setOver(true); } }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => { setOver(false); const from = e.dataTransfer.getData('text/plan-mod') as ModId; if (MOD_IDS.includes(from)) move(from); }}>
+      <div className="plan-mod-bar">
+        <button type="button" className="plan-grip" draggable aria-label={`Move ${MOD_NAME[id]}`} title="Drag to move"
+          onDragStart={(e) => { e.dataTransfer.setData('text/plan-mod', id); e.dataTransfer.effectAllowed = 'move'; }}><GripVertical size={14} /></button>
+        <button type="button" className="plan-fold" aria-expanded={!folded} onClick={() => setMods({ ...mods, folded: folded ? mods.folded.filter((x) => x !== id) : [...mods.folded, id] })}>
+          {folded && <span>{MOD_NAME[id]}</span>}<ChevronDown size={14} style={{ transform: folded ? 'rotate(-90deg)' : undefined }} />
+        </button>
+      </div>
+      {!folded && children}
+    </div>
+  );
 }

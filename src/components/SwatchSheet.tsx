@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { Camera, ChevronDown, MessageCircle, Pencil } from 'lucide-react';
-import { familyLabel, FAMILIES, isHex } from '@/lib/color';
+import { FAMILIES, isHex } from '@/lib/color';
 import { mediumLabel, saveChartHex, saveMyHex, savePersonal, saveShared, updateCatalogColor, type StashEntry, type StashItem } from '@/lib/data';
 import type { Indexed } from '@/lib/match';
 import { nearest, valueSteps, type Step } from '@/lib/match';
@@ -30,6 +30,7 @@ export function SwatchSheet({
   onSaved,
   onOpen,
   stepsFrom,
+  use,
 }: {
   entry: StashEntry;
   index: Indexed[];
@@ -39,6 +40,8 @@ export function SwatchSheet({
   onOpen: (e: StashEntry) => void;
   /** where the next lighter / darker colors come from (a session's chosen sets); default: all my supplies of this kind */
   stepsFrom?: { index: Indexed[]; label: string };
+  /** in the page planner: paint with this color, or keep its shadow / highlight next to it in the legend */
+  use?: { onPaint: () => void; onKeep: (e: StashEntry, as: 'shadow' | 'highlight') => void };
 }) {
   const toast = useToast();
   const [editing, setEditing] = useState<Editing>(null);
@@ -119,27 +122,40 @@ export function SwatchSheet({
   const toggle = (what: Exclude<Editing, null>) => setEditing(editing === what ? null : what);
 
   return (
-    <Sheet title={<span className="inline-flex items-center gap-2">{entry.code || entry.name || 'Swatch'} <MediumIcon medium={entry.medium} size={26} /></span>} onClose={onClose}>
+    <Sheet title={<MediumIcon medium={entry.medium} size={26} />} onClose={onClose}>
       {/* the color in the middle, the next lighter one on the left and the next darker on the right */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
         {steps ? <StepButton side="lighter" step={steps.lighter} onOpen={onOpen} /> : <span />}
         <Flower hex={entry.hex} size={112} stroke={4} face tilt={entry.key} split={entry.myHex && entry.officialHex && entry.myHex !== entry.officialHex ? entry.officialHex : undefined} />
         {steps ? <StepButton side="darker" step={steps.darker} onOpen={onOpen} /> : <span />}
       </div>
-      <div className="mt-3 mb-4 grid justify-items-center gap-1.5 text-center">
-        {entry.name && <p className="text-lg leading-tight font-semibold">{entry.name}</p>}
-        <p className="sub text-sm">{entry.allSets?.length > 1 ? entry.allSets.join(' · ') : `${entry.brand} ${entry.line}`} · {mediumLabel(entry.medium)}</p>
-        <div className="flex flex-wrap justify-center gap-1.5">
-          {entry.altCode && <span className="chip"><b>OLD</b>{entry.altCode}</span>}
-          <span className="chip"><b>{entry.myHex ? 'MY SCREEN' : 'HEX'}</b>{entry.hex ?? 'needs swatch'}</span>
-          {(tone.temp || tone.under) && <span className="chip"><b>{tone.temp?.toUpperCase() ?? 'TONE'}</b>{tone.under ?? '?'}</span>}
-          <span className="chip" title={entry.brandFamily ? `The brand calls it ${entry.brandFamily}` : undefined}><b>FAMILY</b>{familyLabel(entry.family)}{entry.brandFamily ? ` · ${entry.brandFamily}` : ''}</span>
-          {entry.tags.map((t) => <span key={t} className="filter text-xs">#{t}</span>)}
+      <div className="mt-2 mb-4 grid justify-items-center gap-1 text-center">
+        <h3 className="text-[2.1rem] leading-none">{entry.code || entry.name || 'Swatch'}</h3>
+        {entry.code && entry.name && <p className="text-lg leading-tight font-semibold">{entry.name}</p>}
+        <SetsLine entry={entry} />
+        <div className="mt-1 flex flex-wrap justify-center gap-1.5">
+          {entry.altCode && <span className="chip soft"><b>OLD</b>{entry.altCode}</span>}
+          <span className="chip soft"><b>{entry.myHex ? 'MY SCREEN' : 'HEX'}</b>{entry.hex ?? 'needs swatch'}</span>
+          {(tone.temp || tone.under) && <span className="chip soft"><b>{tone.temp?.toUpperCase() ?? 'TONE'}</b>{tone.under ?? '?'}</span>}
+          {entry.tags.map((t) => <span key={t} className="chip soft">#{t}</span>)}
         </div>
         {entry.status !== 'owned' && <p className="sub text-sm">Status: {entry.status}</p>}
         {entry.notes && <p className="text-sm whitespace-pre-wrap"><span className="sub text-xs">My note: </span>{entry.notes}</p>}
       </div>
 
+      {use && theory && (
+        <div className="mb-4 flex flex-wrap justify-center gap-2">
+          <button className="btn small primary" onClick={use.onPaint}>Paint with it</button>
+          {(['shadow', 'highlight'] as const).map((k) => {
+            const st = theory.picks.find((p) => p.id === k)?.step;
+            return st ? (
+              <button key={k} className="btn small" onClick={() => use.onKeep(st.e, k)}>
+                <Flower hex={st.e.hex} size={20} stroke={2} />＋ {k === 'shadow' ? 'Shadow' : 'Highlight'} {st.e.code}
+              </button>
+            ) : null;
+          })}
+        </div>
+      )}
       {coded && coded.series.length > 0 && (
         <Fold title="Gradient" open>
           <Strip list={coded.series} self={entry.key} onOpen={onOpen} />
@@ -431,5 +447,21 @@ function NoteLine({ n, mine, onChange, otherLabel }: { n: PairNote; mine: boolea
         )}
       </p>
     </div>
+  );
+}
+
+/** The biggest set of mine that has this color (else the biggest one it's in), and "+n" to see the rest. */
+function SetsLine({ entry }: { entry: StashEntry }) {
+  const [all, setAll] = useState(false);
+  const size = (n: string) => Math.max(0, ...(n.match(/\d+/g) ?? []).map(Number));
+  const mine = new Set(entry.sets ?? []);
+  const list = [...new Set(entry.allSets?.length ? entry.allSets : [`${entry.brand} ${entry.line}`.trim()])]
+    .sort((a, b) => Number(mine.has(b)) - Number(mine.has(a)) || size(b) - size(a));
+  const rest = list.length - 1;
+  return (
+    <p className="sub text-sm">
+      {all ? list.join(' · ') : list[0]} · {mediumLabel(entry.medium)}
+      {rest > 0 && <button type="button" className="share-txt ml-1.5 !inline underline" onClick={() => setAll(!all)}>{all ? 'less' : `+${rest} more`}</button>}
+    </p>
   );
 }

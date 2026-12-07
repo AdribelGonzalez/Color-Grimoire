@@ -5,6 +5,8 @@
 // makes simple repeats (dots, stripes, gingham, plaid, zigzag, waves, scales, or my shapes) that can also
 // print in black & white, as outlines to color in.
 import { useRouter } from 'next/navigation';
+import { Palette as PaletteIcon, Pencil } from 'lucide-react';
+import { BasketAdd } from '@/components/Basket';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
 import { loadBitmap } from '@/lib/image';
@@ -166,7 +168,7 @@ export function PatternsView() {
                   <BySet list={shown} colsOf={(p) => p.colors} set={set} hide={cw.hide} onShow={() => setCw({ hide: false })} what="patterns"
                     tile={(p) => <PatternTile key={p.id} p={p} set={set} photo={photoUrl(p.image_path, bump)} onShared={(on) => setList((l) => (l ?? []).map((x) => (x.id === p.id ? { ...x, shared: on } : x)))}
                       onTap={view === 'grid' ? () => setMaker(p.spec ? { kind: 'make', p } : { kind: 'pic', p }) : undefined} onEdit={() => setMaker(p.spec ? { kind: 'make', p } : { kind: 'pic', p })} onPalette={() => toPalette(p)}
-                      onAdd={() => addCard({ kind: 'pattern', ref: p.id, mode, ...(set ? { set: set.id } : {}) }, p.name, toast)}
+                      
                       onSwap={() => {
                         if (!set) return;
                         if (!p.spec) return matchTo(p, set);
@@ -186,7 +188,7 @@ export function PatternsView() {
   );
 }
 
-function PatternTile({ p, set, photo, onTap, onEdit, onPalette, onAdd, onSwap, onShared, friend, onCopy }: {
+function PatternTile({ p, set, photo, onTap, onEdit, onPalette, onSwap, onShared, friend, onCopy }: {
   p: Pattern; set: MSet | null; photo: string | null | undefined; onTap?: () => void; onEdit?: () => void; onPalette?: () => void; onAdd?: () => void; onSwap?: () => void;
   onShared?: (on: boolean) => void; friend?: string; onCopy?: () => void;
 }) {
@@ -202,10 +204,10 @@ function PatternTile({ p, set, photo, onTap, onEdit, onPalette, onAdd, onSwap, o
         <div className="tp-opts"><FromTag name={friend} /><button className="btn primary small" onClick={onCopy}>Copy to mine</button></div>
       ) : (
         <div className="tp-opts">
-          <button className="btn small" onClick={onEdit}>✏️ Edit</button>
-          <button className="btn small" title="A new palette with these colors" onClick={onPalette}>🎨 Palette</button>
-          <button className="btn primary small" onClick={onAdd}>＋ Basket</button>
-          {miss > 0 && set && (p.found.length || p.spec) && <button className="btn small" onClick={onSwap}>🔁 {p.spec ? `Make a ${set.short} version` : `Match to ${set.short}`}</button>}
+          <button className="btn small icon" aria-label="Edit" title="Edit" onClick={onEdit}><Pencil size={15} /></button>
+          <button className="btn small icon plus-badge" aria-label="Make a palette" title="Make a palette" onClick={onPalette}><PaletteIcon size={15} /><i aria-hidden>+</i></button>
+          <BasketAdd item={{ t: 'pattern', id: p.id, name: p.name, img: p.image_path, hexes: p.colors.map((c) => c.hex) }} />
+          {miss > 0 && set && (p.found.length || p.spec) && <button className="btn small" onClick={onSwap}>🔁 {p.spec ? `${set.short} version` : `Match to ${set.short}`}</button>}
           {onShared && <ShareSwitch table="patterns" id={p.id} shared={p.shared !== false} what="this pattern" onChange={onShared} />}
         </div>
       )}

@@ -21,10 +21,10 @@ export interface Inspiration {
   /** shared with my friend (update 021; undefined before it) */
   shared?: boolean;
   projects?: { id: string; title: string } | null;
-  books?: { id: string; title: string; artist: string | null } | null;
+  books?: { id: string; title: string; artist: string | null; publisher?: string | null } | null;
 }
 
-const COLS = 'id, image_path, thumb_path, note, source, colors, category, tags, book_id, project_id, created_at, books(id, title, artist), projects(id, title)';
+const COLS = 'id, image_path, thumb_path, note, source, colors, category, tags, book_id, project_id, created_at, books(id, title, artist, publisher), projects(id, title)';
 
 /** My inspiration board (everything), one planned page's inspiration, or the latest few. */
 export async function loadInspirations(opts: { projectId?: string; limit?: number } = {}): Promise<Inspiration[]> {

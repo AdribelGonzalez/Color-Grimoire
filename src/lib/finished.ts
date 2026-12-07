@@ -27,11 +27,12 @@ export interface FinishedPiece {
 
 const COLS = 'id, user_id, image_path, thumb_path, title, note, colors, project_id, book_id, finished_on, created_at, books(id, title, artist), projects(id, title, finished_image_path)';
 
-export async function loadFinished(opts: { projectId?: string } = {}): Promise<FinishedPiece[]> {
+export async function loadFinished(opts: { projectId?: string; bookId?: string } = {}): Promise<FinishedPiece[]> {
   const me = await currentUserId();
   const { data, error } = await tryShared((x) => {
     let q = supabase().from('finished_pieces').select(COLS + x).eq('user_id', me);
     if (opts.projectId) q = q.eq('project_id', opts.projectId);
+    if (opts.bookId) q = q.eq('book_id', opts.bookId);
     return q.order('finished_on', { ascending: false }).order('created_at', { ascending: false });
   });
   if (error) throw new Error(friendly(error.message));

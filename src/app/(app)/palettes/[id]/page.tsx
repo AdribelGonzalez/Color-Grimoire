@@ -9,6 +9,7 @@ import { indexEntries, nearest } from '@/lib/match';
 import { copyPalette, loadPalette } from '@/lib/palettes';
 import { ownerNames } from '@/lib/sharing';
 import { FromTag, ShareSwitch } from '@/components/Share';
+import { BasketAdd } from '@/components/Basket';
 import { currentUserId, removeImage, signedUrl, supabase } from '@/lib/supabase';
 import { Flower } from '@/components/Flower';
 import { ScreenshotView, type CardSection } from '@/components/ColorSections';
@@ -140,7 +141,7 @@ export default function PalettePage() {
               {data.mine && <Link href={`/palettes/${p.id}/edit`} className="btn small">Edit colors & details</Link>}
               <button className="btn small" onClick={() => navigator.clipboard.writeText(codes).then(() => toast('Marker list copied'))}><Copy size={16} /> Copy marker list</button>
               {cardSections.length > 0 && <button className="btn small" onClick={() => setCard(true)}><Printer size={16} /> Swatch card</button>}
-              {data.mine && <Link href={`/templates?add=palette:${p.id}`} className="btn small"><Printer size={16} /> Add to basket</Link>}
+              {data.mine && <BasketAdd className="btn small icon" item={{ t: 'palette', id: p.id, name: p.name, img: p.source_image_path, hexes: p.palette_colors.map((c) => c.hex) }} />}
               {data.mine && <Link href={`/patterns?picture&palette=${p.id}`} className="btn small">🧩 Add a pattern</Link>}
             </div>
           </div>

@@ -437,6 +437,17 @@ export async function addToBasket(card: NewItem): Promise<{ inBasket: number; un
   };
 }
 
+/** Several cards at once into the print sheet's basket (from the floating basket's Print). */
+export async function addManyToBasket(cards: Omit<NewItem, 'mode'>[]): Promise<number> {
+  const { saved } = await loadSaved();
+  const st = cloneSheet(saved.sheet);
+  for (const card of cards) st.items.push({ mode: saved.style.mode, ...card, id: st.next++, pos: null } as Item);
+  const next: Saved = { ...saved, sheet: st, savedAt: Date.now() };
+  saveLocal(next);
+  await saveRemote(next);
+  return waiting(st).length;
+}
+
 /** Put every card in the basket on the sheets, biggest first, as tight as they go; adds sheets when they're full. Mutates st; returns the cards placed. */
 export function placeAll(st: SheetState): Item[] {
   const list = waiting(st).sort((a, b) => spanOf(b)[0] * spanOf(b)[1] - spanOf(a)[0] * spanOf(a)[1] || a.id - b.id);

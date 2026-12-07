@@ -5,15 +5,18 @@
 // Uploads are compressed on the phone (viewing copy + tiny grid preview) before they're stored.
 import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
-import { Check, ImagePlus, Link2Off, MapPin, Palette as PaletteIcon, Pencil, Sparkles, Trash2 } from 'lucide-react';
+import { Check, ImagePlus, Link2Off, MapPin, Palette as PaletteIcon, Pencil, Sparkles, Trash2, Users } from 'lucide-react';
+import { BasketAdd } from './Basket';
+import { FilterBar, FilterGroup } from './FilterBar';
+import { useView } from './ViewToggle';
+import { loadProjects, useProjectOptions } from '@/lib/projects';
 import { addInspiration, copyInspiration, loadFriendInspirations, deleteInspiration, kb, loadInspirations, setInspirationProject, updateInspiration, type Inspiration } from '@/lib/inspiration';
-import { useProjectOptions } from '@/lib/projects';
 import { CATEGORIES, categoryLabel, tagSuggestions } from '@/lib/tags';
 import { Thumb } from './Thumb';
-import { FromTag, MineOrShared, ShareSwitch } from './Share';
+import { FromTag, ShareSwitch } from './Share';
 import { Picker } from './Picker';
 import { Lightbox } from './Lightbox';
-import { ErrorNote, Loading, Sheet, useAsync, useToast } from './ui';
+import { ErrorNote, Loading, PencilButton, Sheet, useAsync, useToast } from './ui';
 import { TagInput } from './TagInput';
 
 const caption = (it: Inspiration) => it.note || it.source || (it.books ? it.books.title : 'Inspiration');
@@ -35,16 +38,27 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
   }
   const [lb, setLb] = useState<number | null>(null);
   const [editing, setEditing] = useState<Inspiration | null>(null);
+  const [toPage, setToPage] = useState<Inspiration | null>(null);
   const [picking, setPicking] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const onPage = !!projectId;
+  const [menu, setMenu] = useState(false);
+  const [view, setView] = useView('inspiration', 'grid');
   const [cat, setCat] = useState<string | null>(null);
-  const [tag, setTag] = useState<string | null>(null);
+  const [tags, setTags] = useState<string[]>([]);
+  const [author, setAuthor] = useState<string | null>(null);
+  const [publisher, setPublisher] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState<string[] | null>(null);
   const all = (list.data ?? []) as (Inspiration & { owner_name?: string })[];
-  const boardTags = useMemo(() => [...new Set(all.flatMap((it) => it.tags ?? []))].sort(), [all]);
-  const items = all.filter((it) => (!cat || it.category === cat) && (!tag || (it.tags ?? []).includes(tag)));
+  const uniq = (xs: (string | null | undefined)[]) => [...new Set(xs.filter((x): x is string => !!x && !!x.trim()))].sort((x, y) => x.localeCompare(y));
+  const boardTags = useMemo(() => uniq(all.flatMap((it) => it.tags ?? [])), [all]); // eslint-disable-line react-hooks/exhaustive-deps
+  const authors = useMemo(() => uniq(all.map((it) => it.books?.artist)), [all]); // eslint-disable-line react-hooks/exhaustive-deps
+  const publishers = useMemo(() => uniq(all.map((it) => it.books?.publisher)), [all]); // eslint-disable-line react-hooks/exhaustive-deps
+  const items = all.filter((it) => (!cat || it.category === cat) && tags.every((t) => (it.tags ?? []).includes(t))
+    && (!author || it.books?.artist === author) && (!publisher || it.books?.publisher === publisher));
+  const active = (cat ? 1 : 0) + tags.length + (author ? 1 : 0) + (publisher ? 1 : 0) + (theirs ? 1 : 0);
+  const clear = () => { setCat(null); setTags([]); setAuthor(null); setPublisher(null); setWhose('mine'); setLb(null); };
 
   async function upload(files: File[]) {
     if (!files.length) return;
@@ -53,7 +67,7 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
     const ids: string[] = [];
     for (const [i, f] of files.entries()) {
       try {
-        const r = await addInspiration(f, { project_id: projectId ?? null, category: cat ?? undefined, tags: tag ? [tag] : undefined });
+        const r = await addInspiration(f, { project_id: projectId ?? null, category: cat ?? undefined, tags: tags.length ? tags : undefined });
         before += r.original; after += r.stored; ok++; ids.push(r.id);
       } catch (e) {
         toast(`${f.name}: ${e instanceof Error ? e.message : 'could not upload'}`);
@@ -71,141 +85,189 @@ export function InspirationBoard({ projectId, readOnly, onCount }: { projectId?:
     try { await deleteInspiration(it); setLb(null); toast('Deleted'); mineList.reload(); } catch (e) { toast(e instanceof Error ? e.message : 'Could not delete'); }
   }
   async function detach(it: Inspiration) {
-    try { await setInspirationProject(it.id, null); setLb(null); toast('Removed from this page (still on your board)'); mineList.reload(); } catch (e) { toast(e instanceof Error ? e.message : 'Could not remove'); }
+    try { await setInspirationProject(it.id, null); setLb(null); toast('Removed from this page'); mineList.reload(); } catch (e) { toast(e instanceof Error ? e.message : 'Could not remove'); }
   }
 
-  const addButtons = !ro && (
-    <div className="flex flex-wrap gap-2">
-      <button className={`btn ${onPage ? 'small' : ''} primary`} disabled={!!progress} onClick={() => input.current?.click()}>
-        <ImagePlus size={onPage ? 15 : 18} /> {progress ? `Compressing ${Math.min(progress.done + 1, progress.total)} / ${progress.total}…` : 'Add screenshots'}
-      </button>
-      {onPage && <button className="btn small" onClick={() => setPicking(true)}><Sparkles size={15} /> From my board</button>}
-      <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; upload(fs); }} />
-    </div>
+  const sheets = (
+    <>
+      {editing && <EditSheet it={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); mineList.reload(); }} onDelete={() => { const it = editing; setEditing(null); remove(it); }} />}
+      {toPage && <ToPageSheet it={toPage} onClose={() => setToPage(null)} onDone={() => { setToPage(null); mineList.reload(); }} />}
+      {justAdded && <TagNewSheet ids={justAdded} initialCategory={cat ?? 'finished_page'} initialTags={tags} onClose={() => setJustAdded(null)} onSaved={() => { setJustAdded(null); mineList.reload(); }} />}
+      {picking && projectId && <PickFromBoard projectId={projectId} onClose={() => setPicking(false)} onDone={() => { setPicking(false); mineList.reload(); }} />}
+    </>
+  );
+  const fileInput = <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; upload(fs); }} />;
+  const addLabel = progress ? `${Math.min(progress.done + 1, progress.total)} / ${progress.total}…` : 'Add';
+  const pal = (it: Inspiration) => (
+    <Link className="btn small icon plus-badge" href={paletteHref(it)} aria-label="Make a palette" title="Make a palette"><PaletteIcon size={15} /><i aria-hidden>+</i></Link>
   );
 
-  return (
-    <section className={onPage ? 'card grid gap-3' : 'grid gap-4'}>
-      {onPage ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-[1.6rem]">Inspiration</h2>
-          </div>
-          {addButtons}
-        </div>
-      ) : (
-        <div className="card flex flex-wrap items-center justify-between gap-3 !py-3">
-          {addButtons}
-        </div>
-      )}
-
-      {!onPage && ((friends.data?.length ?? 0) > 0 || theirs) && (
-        <MineOrShared value={whose} onChange={(v) => { setWhose(v); setCat(null); setTag(null); setLb(null); }} count={friends.data?.length} labels={['My board', "Friends' inspiration"]} />
-      )}
-      {!onPage && all.length > 0 && (
-        <div className="grid gap-2">
-          <div className="scroll-x">
-            <button className="filter" aria-pressed={!cat} onClick={() => setCat(null)}>All ({all.length})</button>
-            {CATEGORIES.map(([c, l]) => {
-              const n = all.filter((it) => it.category === c).length;
-              return n ? <button key={c} className="filter" aria-pressed={cat === c} onClick={() => setCat(cat === c ? null : c)}>{l} ({n})</button> : null;
-            })}
-          </div>
-          {boardTags.length > 0 && (
-            <div className="scroll-x">
-              {boardTags.map((t) => <button key={t} className="filter" aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}>#{t}</button>)}
+  // ---- on a planned page: a small strip of this page's inspiration ----
+  if (onPage) {
+    return (
+      <section className="card grid gap-3">
+        <div className="list-head">
+          <h2 className="text-[1.6rem]">Inspiration</h2>
+          {!ro && (
+            <div className="flex flex-wrap gap-2">
+              <button className="btn small" onClick={() => setPicking(true)}><Sparkles size={15} /> From my board</button>
+              <button className="btn small primary" disabled={!!progress} onClick={() => input.current?.click()}><ImagePlus size={15} /> {addLabel}</button>
+              {fileInput}
             </div>
           )}
-          {!theirs && (cat || tag) && <p className="sub text-xs">New screenshots get {[cat && categoryLabel(cat), tag && `#${tag}`].filter(Boolean).join(' + ')} automatically.</p>}
         </div>
-      )}
+        {list.loading && !list.data && <Loading what="inspiration" />}
+        {list.error && <ErrorNote error={list.error} />}
+        {list.data && !all.length && <p className="sub text-sm">None yet</p>}
+        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+          {all.map((it, i) => (
+            <div key={it.id} className="grid content-start gap-1.5">
+              <button type="button" className="block w-full" onClick={() => setLb(i)} aria-label={`View ${caption(it)} bigger`}>
+                <Thumb path={it.thumb_path ?? it.image_path} ratio="aspect-[3/4]" />
+              </button>
+              {it.note && <p className="text-xs leading-tight">{it.note}</p>}
+            </div>
+          ))}
+        </div>
+        {lightbox(all)}
+        {sheets}
+      </section>
+    );
+  }
+
+  // ---- the whole board (Planner → Inspiration) ----
+  return (
+    <section className="card grid gap-0">
+      <div className="list-head">
+        <h2>Inspiration</h2>
+        {!ro && <><button className="btn primary" disabled={!!progress} onClick={() => input.current?.click()}><ImagePlus size={18} /> {addLabel}</button>{fileInput}</>}
+      </div>
+      <FilterBar active={active} open={menu} onToggle={() => setMenu(!menu)} onClear={clear} view={view} onView={setView}>
+        {(friends.data?.length ?? 0) > 0 && (
+          <FilterGroup title="Whose">
+            <button className="filter" aria-pressed={!theirs} onClick={() => { setWhose('mine'); setLb(null); }}>Mine</button>
+            <button className="filter" aria-pressed={theirs} onClick={() => { setWhose('shared'); setLb(null); }}><Users size={12} className="mr-1 inline" />Friends · {friends.data!.length}</button>
+          </FilterGroup>
+        )}
+        <FilterGroup title="Type">
+          {CATEGORIES.map(([c, l]) => {
+            const n = all.filter((it) => it.category === c).length;
+            return n || cat === c ? <button key={c} className="filter" aria-pressed={cat === c} onClick={() => setCat(cat === c ? null : c)}>{l} · {n}</button> : null;
+          })}
+        </FilterGroup>
+        {boardTags.length > 0 && (
+          <FilterGroup title="Tags">
+            {boardTags.map((t) => { const on = tags.includes(t); return <button key={t} className="filter" aria-pressed={on} onClick={() => setTags(on ? tags.filter((x) => x !== t) : [...tags, t])}>#{t}</button>; })}
+          </FilterGroup>
+        )}
+        {authors.length > 0 && (
+          <FilterGroup title="Author">
+            {authors.map((a) => <button key={a} className="filter" aria-pressed={author === a} onClick={() => setAuthor(author === a ? null : a)}>{a}</button>)}
+          </FilterGroup>
+        )}
+        {publishers.length > 0 && (
+          <FilterGroup title="Publisher">
+            {publishers.map((a) => <button key={a} className="filter" aria-pressed={publisher === a} onClick={() => setPublisher(publisher === a ? null : a)}>{a}</button>)}
+          </FilterGroup>
+        )}
+      </FilterBar>
       {list.loading && !list.data && <Loading what="inspiration" />}
       {list.error && <ErrorNote error={list.error} />}
-      {list.data && all.length > 0 && !items.length && <p className="sub text-sm">Nothing matches that filter.</p>}
-      {theirs && list.data && !all.length && <p className="sub text-sm">Nothing shared yet</p>}
-      {!theirs && list.data && !all.length && (onPage ? (
-        <p className="sub text-sm">No inspiration yet</p>
-      ) : (
-        <section className="card empty">
-          <Sparkles size={40} />
-          <h2>No inspiration yet</h2>
-        </section>
-      ))}
+      {list.data && all.length > 0 && !items.length && <p className="sub text-sm">Nothing matches.</p>}
+      {list.data && !all.length && <p className="empty">{theirs ? 'Nothing shared yet' : 'No inspiration yet'}</p>}
 
-      <div className={`grid gap-3 ${onPage ? 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6' : 'grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4'}`}>
-        {items.map((it, i) => (
-          <div key={it.id} className={onPage ? 'grid content-start gap-1.5' : 'card grid content-start gap-2 !p-3'}>
-            <button type="button" className="block w-full" onClick={() => setLb(i)} aria-label={`View ${caption(it)} bigger`}>
-              <Thumb path={it.thumb_path ?? it.image_path} ratio="aspect-[3/4]" />
-            </button>
-            {it.colors.length > 0 && (
-              <div className="flex gap-0.5" aria-hidden>
-                {it.colors.slice(0, 6).map((h) => <span key={h} className="h-3 flex-1 rounded-full" style={{ background: h, border: '1.5px solid var(--ink)' }} />)}
+      <div className={view === 'list' ? 'grid gap-5 sm:grid-cols-2' : 'grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4'}>
+        {items.map((it, i) => {
+          const meta = (it.tags ?? []).map((t) => `#${t}`).join(' ');
+          return (
+            <div key={it.id} className="pic-card">
+              <div className="pic">
+                <button type="button" onClick={() => setLb(i)} aria-label={`View ${caption(it)} bigger`}>
+                  <Thumb path={view === 'list' ? it.image_path : it.thumb_path ?? it.image_path} ratio="aspect-[3/4]" />
+                </button>
+                {!it.owner_name && <span className="pic-corner"><PencilButton label="Edit" onClick={() => setEditing(it)} /></span>}
+                {it.category && it.category !== 'finished_page' && <span className="pic-badge">{categoryLabel(it.category)}</span>}
               </div>
-            )}
-            {!onPage && (it.note || it.source || it.books) && (
-              <p className="text-sm leading-tight">
-                {it.note && <b>{it.note}</b>}
-                {(it.source || it.books) && <span className="sub block text-xs">{[it.source, it.books?.title].filter(Boolean).join(' · ')}</span>}
-              </p>
-            )}
-            {onPage && it.note && <p className="text-xs leading-tight">{it.note}</p>}
-            {onPage && ((it.tags ?? []).length > 0 || it.category !== 'finished_page') && (
-              <p className="sub text-[0.7rem] leading-tight">{[it.category !== 'finished_page' ? categoryLabel(it.category) : null, ...(it.tags ?? []).map((t) => `#${t}`)].filter(Boolean).join(' ')}</p>
-            )}
-            {!onPage && (
-              <div className="flex flex-wrap gap-1">
-                {it.category && it.category !== 'finished_page' && <span className="filter text-xs" aria-pressed>{categoryLabel(it.category)}</span>}
-                {(it.tags ?? []).map((t) => <Link key={t} href={`/tags?t=${encodeURIComponent(t)}`} className="filter text-xs no-underline">#{t}</Link>)}
-              </div>
-            )}
-            {!onPage && it.projects && (
-              <Link href={`/planner/${it.projects.id}`} className="filter self-start text-xs no-underline"><MapPin size={11} className="inline" /> {it.projects.title}</Link>
-            )}
-            {!onPage && it.owner_name && (
-              <div className="flex flex-wrap items-center gap-1">
-                <FromTag name={it.owner_name} />
-                <button className="btn small" onClick={() => saveToMine(it)}><Sparkles size={13} /> Save to mine</button>
-              </div>
-            )}
-            {!onPage && !it.owner_name && (
-              <div className="flex flex-wrap gap-1">
-                <Link className="btn small" href={paletteHref(it)}><PaletteIcon size={13} /> Palette</Link>
-                <ShareSwitch compact className="btn small icon" table="inspirations" id={it.id} shared={it.shared !== false} what="this screenshot"
-                  onChange={(on) => mineList.setData((d) => (d ?? []).map((x) => (x.id === it.id ? { ...x, shared: on } : x)))} />
-                <button className="btn small icon" aria-label="Edit note" onClick={() => setEditing(it)}><Pencil size={13} /></button>
-              </div>
-            )}
-          </div>
+              {it.colors.length > 0 && <div className="pic-strip" aria-hidden>{it.colors.slice(0, 6).map((h) => <i key={h} style={{ background: h }} />)}</div>}
+              {view === 'list' && it.note && <p className="text-sm leading-tight font-semibold">{it.note}</p>}
+              {(meta || it.projects || (view === 'list' && (it.source || it.books))) && (
+                <p className="pic-meta">
+                  {it.projects && <Link href={`/planner/${it.projects.id}`} className="mr-1.5 inline-flex max-w-full items-center gap-0.5 align-bottom"><MapPin size={11} className="shrink-0" /><span className="truncate">{it.projects.title}</span></Link>}
+                  {meta && <button type="button" onClick={() => !it.owner_name && setEditing(it)}>{meta}</button>}
+                  {view === 'list' && (it.source || it.books) && <span className="block">{[it.source, it.books?.title, it.books?.artist].filter(Boolean).join(' · ')}</span>}
+                </p>
+              )}
+              {it.owner_name ? (
+                <div className="pic-acts items-center">
+                  <FromTag name={it.owner_name} />
+                  {pal(it)}
+                  <button className="btn small icon" aria-label="Save to my board" title="Save to my board" onClick={() => saveToMine(it)}><Sparkles size={15} /></button>
+                </div>
+              ) : (
+                <div className="pic-acts">
+                  {pal(it)}
+                  <button className="btn small icon plus-badge" aria-label="Add to a page" title="Add to a page" onClick={() => setToPage(it)}><MapPin size={15} /><i aria-hidden>+</i></button>
+                  <BasketAdd item={{ t: 'insp', id: it.id, name: it.note || caption(it), img: it.thumb_path ?? it.image_path, hexes: it.colors }} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {lightbox(items)}
+      {sheets}
+    </section>
+  );
+
+  function lightbox(from: (Inspiration & { owner_name?: string })[]) {
+    if (lb == null || !from[lb]) return null;
+    return (
+      <Lightbox
+        items={from.map((it) => ({ id: it.id, path: it.image_path, caption: caption(it) }))}
+        index={lb}
+        onIndex={setLb}
+        onClose={() => setLb(null)}
+        actions={(x) => {
+          const it = from.find((y) => y.id === x.id)!;
+          if (theirs) return <><Link className="btn primary" href={paletteHref(it)}><PaletteIcon size={16} /> Make a palette</Link><button className="btn" onClick={() => saveToMine(it)}><Sparkles size={16} /> Save to my board</button></>;
+          if (readOnly) return <Link className="btn primary" href={paletteHref(it)}><PaletteIcon size={16} /> Make a palette</Link>;
+          return (
+            <>
+              <Link className="btn primary" href={paletteHref(it)}><PaletteIcon size={16} /> Palette</Link>
+              {!onPage && <button className="btn" onClick={() => { setLb(null); setToPage(it); }}><MapPin size={16} /> Add to a page</button>}
+              <BasketAdd className="btn icon" item={{ t: 'insp', id: it.id, name: it.note || caption(it), img: it.thumb_path ?? it.image_path, hexes: it.colors }} />
+              <button className="btn icon" aria-label="Edit" onClick={() => { setLb(null); setEditing(it); }}><Pencil size={16} /></button>
+              {onPage && <button className="btn" onClick={() => detach(it)}><Link2Off size={16} /> Remove from page</button>}
+            </>
+          );
+        }}
+      />
+    );
+  }
+}
+
+/** Put a screenshot on one of my planned pages. */
+function ToPageSheet({ it, onClose, onDone }: { it: Inspiration; onClose: () => void; onDone: () => void }) {
+  const toast = useToast();
+  const pages = useAsync(() => loadProjects().then((r) => r.mine));
+  const [q, setQ] = useState('');
+  const shown = (pages.data ?? []).filter((p) => !q.trim() || p.title.toLowerCase().includes(q.trim().toLowerCase()));
+  async function pick(id: string) {
+    try { await setInspirationProject(it.id, id); toast('Added to the page'); onDone(); } catch (e) { toast(e instanceof Error ? e.message : 'Could not add'); }
+  }
+  return (
+    <Sheet title="Add to a page" onClose={onClose} wide>
+      <input type="search" className="input search-input mb-3" placeholder="Page" value={q} onChange={(e) => setQ(e.target.value)} />
+      {pages.loading && !pages.data && <Loading what="your pages" />}
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+        {shown.map((p) => (
+          <button key={p.id} type="button" className="grid gap-1 text-left" aria-pressed={it.project_id === p.id} onClick={() => pick(p.id)}>
+            <div style={{ outline: it.project_id === p.id ? '4px solid var(--lav-deep)' : 'none', borderRadius: 18 }}><Thumb path={p.finished_image_path ?? p.image_path} ratio="aspect-[4/5]" /></div>
+            <span className="line-clamp-2 text-xs leading-tight font-semibold">{p.title}</span>
+          </button>
         ))}
       </div>
-
-      {lb != null && items[lb] && (
-        <Lightbox
-          items={items.map((it) => ({ id: it.id, path: it.image_path, caption: caption(it) }))}
-          index={lb}
-          onIndex={setLb}
-          onClose={() => setLb(null)}
-          actions={(x) => {
-            const it = items.find((y) => y.id === x.id)!;
-            if (theirs) return <><Link className="btn primary" href={paletteHref(it)}><PaletteIcon size={16} /> Make a palette</Link><button className="btn" onClick={() => saveToMine(it)}><Sparkles size={16} /> Save to my board</button></>;
-            if (readOnly) return <Link className="btn primary" href={paletteHref(it)}><PaletteIcon size={16} /> Make a palette</Link>;
-            return (
-              <>
-                <Link className="btn primary" href={paletteHref(it)}><PaletteIcon size={16} /> Make a palette</Link>
-                <button className="btn" onClick={() => { setLb(null); setEditing(it); }}><Pencil size={16} /> Tags & note</button>
-                {onPage
-                  ? <button className="btn" onClick={() => detach(it)}><Link2Off size={16} /> Remove from page</button>
-                  : <button className="btn" onClick={() => remove(it)}><Trash2 size={16} /> Delete</button>}
-              </>
-            );
-          }}
-        />
-      )}
-      {editing && <EditSheet it={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); mineList.reload(); }} onDelete={() => { const it = editing; setEditing(null); remove(it); }} />}
-      {justAdded && <TagNewSheet ids={justAdded} initialCategory={cat ?? 'finished_page'} initialTags={tag ? [tag] : []} onClose={() => setJustAdded(null)} onSaved={() => { setJustAdded(null); mineList.reload(); }} />}
-      {picking && projectId && <PickFromBoard projectId={projectId} onClose={() => setPicking(false)} onDone={() => { setPicking(false); mineList.reload(); }} />}
-    </section>
+    </Sheet>
   );
 }
 
@@ -256,6 +318,7 @@ function EditSheet({ it, onClose, onSaved, onDelete }: { it: Inspiration; onClos
   const [book, setBook] = useState(it.book_id ?? '');
   const [category, setCategory] = useState(it.category ?? 'finished_page');
   const [tags, setTagsState] = useState<string[]>(it.tags ?? []);
+  const [shared, setShared] = useState(it.shared !== false);
   const sugg = useAsync(() => tagSuggestions());
   const [busy, setBusy] = useState(false);
   async function save() {
@@ -281,6 +344,7 @@ function EditSheet({ it, onClose, onSaved, onDelete }: { it: Inspiration; onClos
           <Picker title="Book" none="None" value={book} onChange={setBook}
             options={(opts.data?.books ?? []).map((b) => ({ value: b.id, label: b.title, hint: b.artist ?? undefined, group: b.shelf === 'owned' ? 'My shelf' : b.shelf === 'wishlist' ? 'My wishlist' : 'All other books' }))} />
         </div>
+        <ShareSwitch table="inspirations" id={it.id} shared={shared} what="this screenshot" onChange={setShared} />
         <div className="flex flex-wrap justify-between gap-2">
           <button className="btn" onClick={onDelete}><Trash2 size={16} /> Delete</button>
           <button className="btn primary" disabled={busy} onClick={save}>Save</button>

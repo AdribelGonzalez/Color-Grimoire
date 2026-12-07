@@ -160,3 +160,5 @@
 .ss-opt:disabled { opacity: .6; cursor: default; }
 .ss-optpic { width: 46px; flex: none; }
 .ss-addbar { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom, 0px)); display: flex; flex-wrap: wrap; gap: 8px; background: var(--card); padding: 10px 0 12px; border-top: 2px dashed var(--lav); }
+.ss-libthumb { flex: none; width: 44px; height: 44px; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; }
+.ss-libthumb svg { display: block; width: 100%; height: 100%; }
