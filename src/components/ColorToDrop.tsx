@@ -188,21 +188,25 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
       {[palette && { k: 'pal', name: palette.name, list: paletteBrushes }, pattern && { k: 'pat', name: pattern.name, list: patternBrushes }].map((box) => box && (
         <div key={box.k} className="grid gap-1 rounded-2xl p-2" style={{ border: '2px solid var(--ink)', background: 'var(--lav-soft)' }}>
           <span className="sub text-xs font-semibold">{box.name}{chosen ? ` · closest in ${chosen}` : ''}</span>
+          <div className={box.k === 'pat' ? 'flex items-start gap-2' : ''}>
           {box.k === 'pat' && pattern && (
-            <div className="flex flex-wrap items-center gap-1">
-              <button className="swatch-btn !flex items-center !gap-1.5 !px-2" aria-pressed={!!patOn} onClick={() => pickPatternFill()}
+            <div className="grid shrink-0 justify-items-center gap-1">
+              <button className="swatch-btn !p-1" aria-pressed={!!patOn} aria-label="Fill with the pattern" onClick={() => pickPatternFill()}
                 style={patOn ? { borderColor: 'var(--ink)', background: 'var(--card)' } : undefined}>
-                <span className="inline-block h-8 w-8 overflow-hidden rounded-lg" style={{ lineHeight: 0 }}
-                  dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 60 60" width="32" height="32" xmlns="http://www.w3.org/2000/svg">${patternSwatch(pattern.spec, patPhoto, 0.5, 0.5, 59, 59, 6, false)}</svg>` }} />
-                <b className="!text-[.9rem]">Pattern</b>
+                <span className="block h-[104px] w-[104px] overflow-hidden rounded-xl" style={{ lineHeight: 0, border: '2px solid var(--ink)' }}
+                  dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 120 120" width="104" height="104" xmlns="http://www.w3.org/2000/svg">${patternSwatch(pattern.spec, patPhoto, 0.5, 0.5, 119, 119, 0, false)}</svg>` }} />
               </button>
-              {patOn && PATTERN_SCALES.map((k) => (
-                <button key={k} className="filter !px-2 !py-0.5" aria-pressed={brush!.blend!.pattern!.scale === k} onClick={() => pickPatternFill(k)}>{k}×</button>
-              ))}
+              {patOn && (
+                <div className="flex gap-0.5">
+                  {PATTERN_SCALES.map((k) => (
+                    <button key={k} className="filter !px-1.5 !py-0 text-xs" aria-pressed={brush!.blend!.pattern!.scale === k} onClick={() => pickPatternFill(k)}>{k}×</button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
           {box.list.length ? (
-            <div className="flex flex-wrap gap-0.5">
+            <div className="flex min-w-0 flex-wrap gap-0.5">
               {box.list.map((b) => (
                 <button key={b.label + b.hex} className="swatch-btn relative" aria-pressed={isOn(b)}
                   title={b.far ? `The color ${b.from} isn't close to anything in ${chosen || 'your supplies'}; ${b.label} is the nearest` : b.sub}
@@ -215,6 +219,7 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
               ))}
             </div>
           ) : <p className="sub text-sm">No colors</p>}
+          </div>
         </div>
       ))}
 

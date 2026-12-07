@@ -6,6 +6,9 @@ import { mediumLabel, saveChartHex, saveMyHex, savePersonal, saveShared, updateC
 import type { Indexed } from '@/lib/match';
 import { nearest, valueSteps, type Step } from '@/lib/match';
 import { theoryPicks } from '@/lib/theory';
+import { codeSteps, isOhuhuMarker, type BlendLine } from '@/lib/ohuhu';
+import { loadBlends } from '@/lib/library/blends';
+import { loadToneEdits, saveTone, TEMPS, toneCost, toneOf, UNDERTONES, type Temp, type Tone, type Undertone } from '@/lib/undertone';
 import { addPairNote, deletePairNote, loadNotesFor, updatePairNote, type PairNote } from '@/lib/pairNotes';
 import { currentUserId } from '@/lib/supabase';
 import { ColorEditor } from './ColorEditor';
@@ -90,11 +93,32 @@ export function SwatchSheet({
   // the next lighter and darker color, from the sets I'm coloring with (in a session) or else from all my
   // supplies of the same kind (alcohol markers with alcohol markers…)
   const pool = useMemo(() => stepsFrom?.index ?? index.filter((x) => x.e.medium === entry.medium), [stepsFrom, index, entry.medium]);
-  const steps = useMemo(
-    () => (isHex(entry.hex) ? valueSteps(pool, entry.hex, entry.key, sameSet) : null),
-    [pool, entry],
-  );
-  const theory = useMemo(() => (isHex(entry.hex) ? theoryPicks(pool, entry.hex, entry.key) : null), [pool, entry]);
+  // Ohuhu markers: the brand's code system and my blends first, color matching only to fill the gaps
+  const [blends, setBlends] = useState<BlendLine[]>([]);
+  useEffect(() => { if (isOhuhuMarker(entry)) blendLines().then(setBlends).catch(() => {}); }, [entry]);
+  // temperature + undertone: picks with the same lean come first
+  const [toneEdits, setToneEdits] = useState<Map<string, Tone>>(new Map());
+  useEffect(() => { loadToneEdits().then(setToneEdits).catch(() => {}); }, [entry]);
+  const tone = useMemo(() => toneOf(entry, toneEdits), [entry, toneEdits]);
+  const costTo = useMemo(() => {
+    const rank = { cool: 0, neutral: 1, warm: 2 } as const;
+    return (e: StashEntry, dir: -1 | 1 = -1) => {
+      const t = toneOf(e, toneEdits);
+      let c = toneCost(tone, { ...t, temp: null });
+      // shadows may go cooler but not warmer; highlights may go warmer but not cooler
+      if (tone.temp && t.temp && t.temp !== tone.temp) c += (rank[t.temp] - rank[tone.temp]) * dir < 0 ? 4 : 1;
+      return c;
+    };
+  }, [tone, toneEdits]);
+  const coded = useMemo(() => codeSteps(pool, entry, blends, (e) => toneCost(tone, toneOf(e, toneEdits))), [pool, entry, blends, tone, toneEdits]);
+  const steps = useMemo(() => {
+    const byColor = isHex(entry.hex) ? valueSteps(pool, entry.hex, entry.key, sameSet) : null;
+    if (!coded) return byColor;
+    return { lighter: coded.lighter ?? byColor?.lighter ?? null, darker: coded.darker ?? byColor?.darker ?? null };
+  }, [pool, entry, coded]);
+  const theory = useMemo(() => (isHex(entry.hex) ? theoryPicks(pool, entry.hex, entry.key, (e, dir) => 2 * costTo(e, dir)) : null), [pool, entry, costTo]);
+  const [toneDraft, setToneDraft] = useState<{ temp: Temp | null; under: Undertone | null }>({ temp: null, under: null });
+  useEffect(() => setToneDraft({ temp: tone.temp, under: tone.under }), [tone]);
   const toggle = (what: Exclude<Editing, null>) => setEditing(editing === what ? null : what);
 
   return (
@@ -112,6 +136,7 @@ export function SwatchSheet({
         <div className="mt-1 flex flex-wrap justify-center gap-1.5">
           {entry.altCode && <span className="chip soft"><b>OLD</b>{entry.altCode}</span>}
           <span className="chip soft"><b>{entry.myHex ? 'MY SCREEN' : 'HEX'}</b>{entry.hex ?? 'needs swatch'}</span>
+          {(tone.temp || tone.under) && <span className="chip soft"><b>{tone.temp?.toUpperCase() ?? 'TONE'}</b>{tone.under ?? '?'}</span>}
           {entry.tags.map((t) => <span key={t} className="chip soft">#{t}</span>)}
         </div>
         {entry.status !== 'owned' && <p className="sub text-sm">Status: {entry.status}</p>}
@@ -130,6 +155,16 @@ export function SwatchSheet({
             ) : null;
           })}
         </div>
+      )}
+      {coded && coded.series.length > 0 && (
+        <Fold title="Gradient" open>
+          <Strip list={coded.series} self={entry.key} onOpen={onOpen} />
+        </Fold>
+      )}
+      {coded && coded.mates.length > 0 && (
+        <Fold title="Blends with">
+          <Strip list={coded.mates} self={entry.key} onOpen={onOpen} />
+        </Fold>
       )}
 
       {/* color theory (open) and the closest colors in my other sets (closed): each folds away */}
@@ -193,7 +228,11 @@ export function SwatchSheet({
         {editing === 'shared' && (
           <div className="grid gap-3 rounded-[18px] p-3" style={{ border: '2.5px dashed var(--ink)' }}>
             <ColorMatch draft={sharedHex} current={entry.officialHex} onChange={setSharedHex} />
-            <button className="btn primary justify-self-start" disabled={busy || !isHex(sharedHex)} onClick={() => run(() => saveChartHex(entry, sharedHex!), 'Chart color updated')}>Save for everyone</button>
+            {isCatalog && <TonePick value={toneDraft} onChange={setToneDraft} />}
+            <button className="btn primary justify-self-start" disabled={busy || !isHex(sharedHex)} onClick={() => run(async () => {
+              if (sharedHex !== entry.officialHex) await saveChartHex(entry, sharedHex!);
+              if (isCatalog && (toneDraft.temp !== tone.temp || toneDraft.under !== tone.under)) await saveTone(entry.catalogColorId!, toneDraft);
+            }, 'Chart color updated')}>Save for everyone</button>
           </div>
         )}
 
@@ -240,6 +279,49 @@ export function SwatchSheet({
         )}
       </section>
     </Sheet>
+  );
+}
+
+/** My blends as code lists (loaded once a minute at most, shared by every color sheet). */
+let blendCache: { at: number; p: Promise<BlendLine[]> } | null = null;
+function blendLines(): Promise<BlendLine[]> {
+  if (!blendCache || Date.now() - blendCache.at > 60_000) {
+    const p = loadBlends().then((bs) => bs.map((b) => ({ name: b.name, spots: b.colors.filter((c) => !!c).map((c) => ({ key: c!.key ?? null, code: c!.code })) })));
+    p.catch(() => { blendCache = null; });
+    blendCache = { at: Date.now(), p };
+  }
+  return blendCache.p;
+}
+
+/** A row of small colors in order (light to dark); this color is ringed. Tap one to open it. */
+function Strip({ list, self, onOpen }: { list: StashEntry[]; self: string; onOpen: (e: StashEntry) => void }) {
+  return (
+    <ul className="m-0 flex list-none flex-wrap justify-center gap-x-1 gap-y-2 p-0">
+      {list.map((e) => (
+        <li key={e.key} className="w-[56px] min-w-0">
+          <button type="button" disabled={e.key === self} className="grid w-full justify-items-center gap-0.5 text-center" onClick={() => onOpen(e)} title={e.label} aria-label={e.label}>
+            <span className="rounded-full p-0.5" style={e.key === self ? { outline: '2.5px solid var(--ink)' } : undefined}>
+              <Flower hex={e.hex} size={40} stroke={2.5} tilt={e.key} />
+            </span>
+            <b className="text-xs leading-tight">{e.code}</b>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Warm / cool / neutral and the undertone, as two rows of small toggles (tap again to clear). */
+function TonePick({ value, onChange }: { value: { temp: Temp | null; under: Undertone | null }; onChange: (v: { temp: Temp | null; under: Undertone | null }) => void }) {
+  return (
+    <div className="grid gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
+        {TEMPS.map((t) => <button key={t} type="button" className="filter text-xs" aria-pressed={value.temp === t} onClick={() => onChange({ ...value, temp: value.temp === t ? null : t })}>{t}</button>)}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {UNDERTONES.map((u) => <button key={u} type="button" className="filter text-xs" aria-pressed={value.under === u} onClick={() => onChange({ ...value, under: value.under === u ? null : u })}>{u}</button>)}
+      </div>
+    </div>
   );
 }
 

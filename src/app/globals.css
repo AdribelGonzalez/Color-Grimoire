@@ -318,9 +318,9 @@ summary::-webkit-details-marker { display: none; }
 
 /* the basket: basket+ on cards, and the floating basket */
 .basket-add { position: relative; }
-.basket-add > i { position: absolute; right: -3px; top: -4px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--butter); color: #2f2734; border: 1.5px solid var(--ink); font-style: normal; font-weight: 800; font-size: 11px; line-height: 1; }
+.basket-add > i { position: absolute; right: -3px; top: -4px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--ground); color: var(--butter); font-style: normal; font-weight: 900; font-size: 14px; line-height: 1; }
 .basket-add[aria-pressed="true"] { background: var(--butter); color: #2f2734; }
-.basket-add[aria-pressed="true"] > i { background: var(--leaf); }
+.basket-add[aria-pressed="true"] > i { color: var(--leaf); }
 .basket-float {
   position: fixed; right: max(14px, env(safe-area-inset-right, 0px)); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 35;
   display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
@@ -338,7 +338,7 @@ summary::-webkit-details-marker { display: none; }
 .chip.soft b { font-size: .85rem; }
 /* an icon with a small + (palette+, basket+) */
 .plus-badge { position: relative; }
-.plus-badge > i { position: absolute; right: -3px; top: -4px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--butter); color: #2f2734; border: 1.5px solid var(--ink); font-style: normal; font-weight: 800; font-size: 11px; line-height: 1; }
+.plus-badge > i { position: absolute; right: -3px; top: -4px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--ground); color: var(--butter); font-style: normal; font-weight: 900; font-size: 14px; line-height: 1; }
 
 /* lists: title + one main action, the filter row, the filter panel (the Patterns layout, everywhere) */
 .list-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; }
