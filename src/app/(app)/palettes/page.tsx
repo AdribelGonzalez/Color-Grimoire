@@ -7,6 +7,7 @@ import { loadSharedWithMe } from '@/lib/sharing';
 import { FromTag, MineOrShared } from '@/components/Share';
 import { Flower } from '@/components/Flower';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
+import { BasketAdd } from '@/components/Basket';
 import { ViewToggle, useView } from '@/components/ViewToggle';
 
 export default function PalettesPage() {
@@ -61,7 +62,7 @@ export default function PalettesPage() {
         <div className="grid gap-4">
           {shown.map((p) => (
             <Link key={p.id} href={`/palettes/${p.id}`} className="card grid gap-2 no-underline" style={{ color: 'var(--ink)' }}>
-              <h2 className="text-[1.8rem]">{p.name}</h2>
+              <div className="flex items-start justify-between gap-2"><h2 className="text-[1.8rem]">{p.name}</h2>{!p.owner_name && <BasketAdd item={{ t: 'palette', id: p.id, name: p.name, img: p.source_image_path, hexes: p.palette_colors.map((c) => c.hex) }} />}</div>
               {(p.owner_name || p.shared === false) && <div className="flex flex-wrap gap-1">{p.owner_name ? <FromTag name={p.owner_name} /> : <span className="filter text-xs"><Lock size={11} className="mr-0.5 inline" />only me</span>}</div>}
               <div className="flex flex-wrap gap-1">
                 {p.palette_colors.map((c) => <Flower key={c.id} hex={c.hex} size={40} tilt={c.id} />)}

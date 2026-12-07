@@ -14,76 +14,93 @@ import { InspirationBoard } from '@/components/InspirationBoard';
 import { TagsSheet } from '@/components/TagsSheet';
 import { colorOnFor, ProjectFields, type ProjectLinks } from '@/components/ProjectFields';
 import { ErrorNote, Loading, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
+import { FilterBar, FilterGroup, ListHead } from '@/components/FilterBar';
+import { useView } from '@/components/ViewToggle';
+import { BasketAdd } from '@/components/Basket';
 import { PagePhotoSheet } from '@/components/PagePhoto';
+
+type Tab = 'pages' | 'favorites' | 'inspiration';
+type Status = 'planning' | 'in_progress' | 'finished';
 
 export default function PlannerPage() {
   const { data, error, loading } = useAsync(loadProjects);
-  const [status, setStatus] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>('pages');
+  const [status, setStatus] = useState<Status | null>(null);
+  const [shared, setShared] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [view, setView] = useView('planner', 'grid');
   const [creating, setCreating] = useState(false);
-  const sharedTab = status === 'shared';
-  const favTab = status === 'favorites';
-  const inspTab = status === 'inspiration';
   const [inspCount, setInspCount] = useState<number | null>(null);
-  const otherTab = favTab || inspTab;
   const favs = useAsync(loadFavoritePages);
-  // links from Home: /planner?tab=favorites|inspiration, /planner?new=1
+  // links from Home: /planner?tab=favorites|inspiration|shared|planning|in_progress|finished, /planner?new=1
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const t = q.get('tab');
-    if (t && ['favorites', 'inspiration', 'shared', 'planning', 'in_progress', 'finished'].includes(t)) setStatus(t);
+    if (t === 'favorites' || t === 'inspiration') setTab(t);
+    else if (t === 'shared') setShared(true);
+    else if (t === 'planning' || t === 'in_progress' || t === 'finished') setStatus(t);
     if (q.get('new')) setCreating(true);
   }, []);
-  const list = sharedTab ? data?.shared ?? [] : (data?.mine ?? []).filter((p) => !status || p.status === status);
+  const list = (shared ? data?.shared ?? [] : data?.mine ?? []).filter((p) => !status || p.status === status);
+  const active = (status ? 1 : 0) + (shared ? 1 : 0);
   return (
     <>
-      <PageHead eyebrow="Page planner" title="Works in progress">
-        <button className="btn primary" onClick={() => setCreating(true)}><Plus size={18} /> New page</button>
-        <Link className="btn" href="/finished"><Trophy size={18} /> Finished pages</Link>
-      </PageHead>
+      <PageHead eyebrow="Planner" title="Pages"
+        corner={<Link className="btn small icon" href="/finished" aria-label="Finished pages" title="Finished pages"><Trophy size={16} /></Link>}
+        below={
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="View">
+            <button role="tab" className="mode" aria-selected={tab === 'pages'} onClick={() => setTab('pages')}><MapPin size={15} className="mr-1 inline" />Pages</button>
+            <button role="tab" className="mode" aria-selected={tab === 'favorites'} onClick={() => setTab('favorites')}><Heart size={15} className="mr-1 inline" />Favorites{favs.data?.length ? ` · ${favs.data.length}` : ''}</button>
+            <button role="tab" className="mode" aria-selected={tab === 'inspiration'} onClick={() => setTab('inspiration')}><Sparkles size={15} className="mr-1 inline" />Inspiration{inspCount ? ` · ${inspCount}` : ''}</button>
+          </div>
+        } />
       <main className="wrap">
-        <div className="flex flex-wrap gap-2">
-          <button className="mode" aria-pressed={!status} onClick={() => setStatus(null)}>All mine</button>
-          {STATUS.map(([s, l]) => <button key={s} className="mode" aria-pressed={status === s} onClick={() => setStatus(s)}>{l}</button>)}
-          <button className="mode" aria-pressed={favTab} onClick={() => setStatus('favorites')}>
-            <Heart size={16} className="mr-1 inline" />Favorites{favs.data?.length ? ` (${favs.data.length})` : ''}
-          </button>
-          <button className="mode" aria-pressed={inspTab} onClick={() => setStatus('inspiration')}>
-            <Sparkles size={16} className="mr-1 inline" />Inspiration{inspCount ? ` (${inspCount})` : ''}
-          </button>
-          <button className="mode" aria-pressed={sharedTab} onClick={() => setStatus('shared')}>
-            <Users size={16} className="mr-1 inline" />Shared with me{data?.shared.length ? ` (${data.shared.length})` : ''}
-          </button>
-        </div>
-        {!otherTab && loading && !data && <Loading what="your pages" />}
-        {error && <ErrorNote error={error} />}
-        {favTab && <FavoritesGrid pages={favs.data} loading={favs.loading} reload={favs.reload} />}
-        {inspTab && <InspirationBoard onCount={setInspCount} />}
-        {!otherTab && data && list.length === 0 && (
-          <section className="card empty">
-            {sharedTab ? (
-              <p>Nothing shared yet</p>
-            ) : (
-              <>
-                <h2>No pages planned yet</h2>
-                <button className="btn primary" onClick={() => setCreating(true)}><ImagePlus size={18} /> Plan a page</button>
-              </>
-            )}
+        {tab === 'favorites' && <FavoritesGrid pages={favs.data} loading={favs.loading} reload={favs.reload} />}
+        {tab === 'inspiration' && <InspirationBoard onCount={setInspCount} />}
+        {tab === 'pages' && (
+          <section className="card grid gap-0">
+            <ListHead title="My pages">
+              <button className="btn primary" onClick={() => setCreating(true)}><Plus size={18} /> New page</button>
+            </ListHead>
+            <FilterBar active={active} open={menu} onToggle={() => setMenu(!menu)} onClear={() => { setStatus(null); setShared(false); }} view={view} onView={setView}>
+              <FilterGroup title="Status">
+                {STATUS.map(([s, l]) => <button key={s} className="filter" aria-pressed={status === s} onClick={() => setStatus(status === s ? null : s as Status)}>{l} · {(shared ? data?.shared ?? [] : data?.mine ?? []).filter((p) => p.status === s).length}</button>)}
+              </FilterGroup>
+              {(data?.shared.length ?? 0) > 0 && (
+                <FilterGroup title="Whose">
+                  <button className="filter" aria-pressed={!shared} onClick={() => setShared(false)}>Mine</button>
+                  <button className="filter" aria-pressed={shared} onClick={() => setShared(true)}><Users size={12} className="mr-1 inline" />Shared with me · {data!.shared.length}</button>
+                </FilterGroup>
+              )}
+            </FilterBar>
+            {loading && !data && <Loading what="your pages" />}
+            {error && <ErrorNote error={error} />}
+            {data && list.length === 0 && <p className="empty">{shared ? 'Nothing shared yet' : active ? 'Nothing matches.' : 'No pages yet'}</p>}
+            <div className={view === 'list' ? 'grid gap-3 sm:grid-cols-2' : 'grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4'}>
+              {list.map((p: Project) => view === 'list' ? (
+                <Link key={p.id} href={`/planner/${p.id}`} className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 rounded-2xl p-2 no-underline" style={{ color: 'var(--ink)', border: '2.5px solid var(--ink)', background: 'var(--field)' }}>
+                  <Thumb path={p.finished_image_path ?? p.image_path} />
+                  <div className="grid content-start gap-1">
+                    <h3 className="text-[1.3rem]">{p.title}</h3>
+                    <p className="sub text-xs">{p.books ? `${p.books.artist ?? ''} · ${p.books.title}` : p.book_name ?? ''}{p.page_number ? ` · p.${p.page_number}` : ''}</p>
+                    <p className="sub text-xs">{STATUS.find((s) => s[0] === p.status)?.[1]}{shared ? ` · from ${p.owner_name}` : ''}</p>
+                    {!shared && <span className="mt-1"><BasketAdd item={{ t: 'page', id: p.id, name: p.title, img: p.image_path }} /></span>}
+                  </div>
+                </Link>
+              ) : (
+                <Link key={p.id} href={`/planner/${p.id}`} className="pic-card no-underline" style={{ color: 'var(--ink)' }}>
+                  <div className="pic">
+                    <Thumb path={p.finished_image_path ?? p.image_path} />
+                    {p.status !== 'planning' && <span className="pic-badge">{STATUS.find((s) => s[0] === p.status)?.[1]}</span>}
+                    {!shared && <span className="pic-corner"><BasketAdd item={{ t: 'page', id: p.id, name: p.title, img: p.image_path }} /></span>}
+                  </div>
+                  <b className="line-clamp-2 font-[family-name:var(--font-display)] text-[1.1rem] leading-tight">{p.title}</b>
+                  {shared && <span className="sub text-xs">from {p.owner_name}</span>}
+                </Link>
+              ))}
+            </div>
           </section>
         )}
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4" hidden={otherTab}>
-          {list.map((p: Project) => (
-            <Link key={p.id} href={`/planner/${p.id}`} className="card grid content-start gap-2 !p-3 no-underline" style={{ color: 'var(--ink)' }}>
-              <Thumb path={p.finished_image_path ?? p.image_path} />
-              <h3 className="text-[1.3rem]">{p.title}</h3>
-              <p className="sub text-xs">{p.books ? `${p.books.artist ?? ''} · ${p.books.title}` : p.book_name ?? ''}{p.page_number ? ` · p.${p.page_number}` : ''}</p>
-              <div className="flex flex-wrap gap-1">
-                <span className="filter" aria-pressed={p.status === 'finished'}>{STATUS.find((s) => s[0] === p.status)?.[1]}</span>
-                {p.shared && !sharedTab && <span className="filter"><Users size={12} className="inline" /> shared</span>}
-                {sharedTab && <span className="filter">from {p.owner_name}</span>}
-              </div>
-            </Link>
-          ))}
-        </div>
       </main>
       {creating && <NewProjectSheet onClose={() => setCreating(false)} />}
     </>
@@ -215,24 +232,29 @@ function FavoritesGrid({ pages, loading, reload }: { pages: FavoritePage[] | nul
   }
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+      <section className="card grid gap-3">
+      <ListHead title="Favorites">
+        <Link href="/books" className="btn small"><BookOpen size={15} /> Books</Link>
+      </ListHead>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
         {pages.map((p, i) => (
-          <div key={p.id} className="card grid content-start gap-2 !p-3">
-            <div className="relative">
-              <button type="button" className="block w-full" onClick={() => setLb(i)} aria-label={`View ${caption(p)} bigger`}>
+          <div key={p.id} className="pic-card">
+            <div className="pic">
+              <button type="button" onClick={() => setLb(i)} aria-label={`View ${caption(p)} bigger`}>
                 <Thumb path={p.image_path} ratio="aspect-[3/4]" />
               </button>
-              <span className="absolute top-1.5 left-1.5"><HeartButton key={`${p.id}-${p.favorite}`} pageId={p.id} initial onChange={() => reload()} /></span>
+              <span className="pic-corner"><HeartButton key={`${p.id}-${p.favorite}`} pageId={p.id} initial onChange={() => reload()} /></span>
             </div>
-            <p className="text-sm font-semibold leading-tight">{caption(p)}</p>
-            {p.books?.artist && <p className="sub -mt-1.5 text-xs">{p.books.artist}</p>}
-            <div className="flex flex-wrap gap-1">
-              <button className="btn small" onClick={() => plan(p)}><MapPin size={13} /> Plan</button>
-              <a className="btn small" href={`/print/page/${p.id}`}><Printer size={13} /> Print</a>
+            <p className="text-sm font-semibold leading-tight">{caption(p)}{p.books?.artist && <span className="sub block text-xs font-normal">{p.books.artist}</span>}</p>
+            <div className="pic-acts">
+              <button className="btn small icon plus-badge" aria-label="Plan this page" title="Plan this page" onClick={() => plan(p)}><MapPin size={15} /><i aria-hidden>+</i></button>
+              <a className="btn small icon" href={`/print/page/${p.id}`} aria-label="Print" title="Print"><Printer size={15} /></a>
+              <button className="btn small icon" aria-label="Tags" title="Tags" onClick={() => setTagging(p.id)}><Tag size={15} /></button>
             </div>
           </div>
         ))}
       </div>
+      </section>
       {lb != null && pages[lb] && (
         <Lightbox
           items={pages.map((p) => ({ id: p.id, path: p.image_path, caption: caption(p) }))}

@@ -5,6 +5,8 @@
 import { ViewToggle, useView } from '@/components/ViewToggle';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TagsSheet } from '@/components/TagsSheet';
+import { Pencil, Tag } from 'lucide-react';
+import { BasketAdd } from '@/components/Basket';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
 import { BLEND_MAX, blendCard, type Mode } from '@/lib/templates/draw';
 import { copyBlend, deleteBlend, loadBlends, loadFriendBlends, restoreBlend, saveBlend, type Blend } from '@/lib/library/blends';
@@ -100,7 +102,7 @@ export function BlendsView() {
               ) : (
                 <div className={`lb-grid ${view === 'grid' ? 'two' : 'one'}`}>
                   <BySet list={shown} colsOf={(b) => b.colors} set={set} hide={cw.hide} onShow={() => setCw({ hide: false })} what="blends"
-                    tile={(b) => <BlendTile key={b.id} b={b} m={m} set={set} onTap={view === 'grid' ? () => setMaker({ blend: b }) : undefined} onShared={(on) => setList((l) => (l ?? []).map((x) => (x.id === b.id ? { ...x, shared: on } : x)))} onEdit={() => setMaker({ blend: b })} onAdd={() => addCard({ kind: 'myBlend', ref: b.id, mode, ...(set ? { set: set.id } : {}) }, b.name, toast)}
+                    tile={(b) => <BlendTile key={b.id} b={b} m={m} set={set} onTap={view === 'grid' ? () => setMaker({ blend: b }) : undefined} onShared={(on) => setList((l) => (l ?? []).map((x) => (x.id === b.id ? { ...x, shared: on } : x)))} onEdit={() => setMaker({ blend: b })}
                       onSwap={() => { if (!set) return; const s = swapToSet(b.colors, set); setMaker({ blend: null, spots: s.cols, was: s.was, name: `${b.name} (${set.short})`, src: 's:' + set.id }); }} />} />
                 </div>
               )}
@@ -114,7 +116,7 @@ export function BlendsView() {
   );
 }
 
-function BlendTile({ b, m, set, onTap, onEdit, onAdd, onSwap, onShared, friend, onCopy }: {
+function BlendTile({ b, m, set, onTap, onEdit, onSwap, onShared, friend, onCopy }: {
   b: Blend; m: Markers; set: MSet | null; onTap?: () => void; onEdit?: () => void; onAdd?: () => void; onSwap?: () => void;
   onShared?: (on: boolean) => void; friend?: string; onCopy?: () => void;
 }) {
@@ -131,10 +133,10 @@ function BlendTile({ b, m, set, onTap, onEdit, onAdd, onSwap, onShared, friend, 
         <div className="tp-opts"><FromTag name={friend} /><button className="btn primary small" onClick={onCopy}>Copy to mine</button></div>
       ) : (
         <div className="tp-opts">
-          <button className="btn small" onClick={onEdit}>✏️ Edit</button>
-          <button className="btn primary small" onClick={onAdd}>＋ Basket</button>
+          <button className="btn small icon" aria-label="Edit" title="Edit" onClick={onEdit}><Pencil size={15} /></button>
+          <BasketAdd item={{ t: 'blend', id: b.id, name: b.name, hexes: b.colors.filter((c): c is NonNullable<typeof c> => !!c).map((c) => c.hex) }} />
           {miss > 0 && set && <button className="btn small" title={`A copy where each missing color is swapped for your closest ${set.short} marker`} onClick={onSwap}>🔁 {set.short} version</button>}
-          <button className="btn small" onClick={() => setTagging(true)}>🏷 Tags</button>
+          <button className="btn small icon" aria-label="Tags" title="Tags" onClick={() => setTagging(true)}><Tag size={15} /></button>
           {onShared && <ShareSwitch table="blends" id={b.id} shared={b.shared !== false} what="this blend" onChange={onShared} />}
         </div>
       )}

@@ -22,6 +22,7 @@ import { copySections, loadSections, type SectionColor } from '@/lib/sections';
 import { BackButton, ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
 import { TagInput } from '@/components/TagInput';
 import { MiniSwitch } from '@/components/Share';
+import { BasketAdd } from '@/components/Basket';
 import { tagSuggestions } from '@/lib/tags';
 import { PagePhotoButton, PagePhotoSheet } from '@/components/PagePhoto';
 
@@ -352,7 +353,7 @@ export default function PlannerPage() {
         title={project.title}
       >
         <a className="btn small" href={`/print/project/${project.id}`}><Printer size={16} /> Print</a>
-        {mine && data.img && <a className="btn small" href={`/templates?add=plan:${project.id}`}>＋ Add to basket</a>}
+        {mine && <BasketAdd item={{ t: 'page', id: project.id, name: project.title, img: project.image_path }} />}
         {mine && <Link className="btn small" href={`/sessions?page=${project.id}`}><Paintbrush size={16} /> Session</Link>}
         {mine && <PencilButton label="Edit page" onClick={() => setEditing(true)} />}
       </PageHead>

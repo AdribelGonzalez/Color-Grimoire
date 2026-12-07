@@ -315,3 +315,47 @@ input[type="range"] { -webkit-user-select: none; user-select: none; -webkit-touc
 .mini-switch[data-on="true"] { background: var(--leaf); border-color: var(--ink-soft); }
 .mini-switch[data-on="true"]::after { transform: translateX(11px); background: var(--card); }
 summary::-webkit-details-marker { display: none; }
+
+/* the basket: basket+ on cards, and the floating basket */
+.basket-add { position: relative; }
+.basket-add > i { position: absolute; right: -3px; top: -4px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--butter); color: #2f2734; border: 1.5px solid var(--ink); font-style: normal; font-weight: 800; font-size: 11px; line-height: 1; }
+.basket-add[aria-pressed="true"] { background: var(--butter); color: #2f2734; }
+.basket-add[aria-pressed="true"] > i { background: var(--leaf); }
+.basket-float {
+  position: fixed; right: max(14px, env(safe-area-inset-right, 0px)); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 35;
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
+  background: var(--accent); color: #2f2734; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+}
+.basket-float b { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font-size: .8rem; line-height: 22px; text-align: center; }
+@media (min-width: 900px) { .basket-float { bottom: 24px; right: 24px; } }
+.basket-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.basket-list li { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.basket-pic { width: 48px; overflow: hidden; border-radius: 10px; }
+.basket-cols { display: flex; height: 48px; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; }
+.basket-cols i { flex: 1; }
+/* a quieter chip: thin gray outline */
+.chip.soft { border-width: 1.5px; border-color: color-mix(in srgb, var(--ink-soft) 60%, transparent); background: transparent; border-radius: 999px; padding: 0 9px; font-size: .85rem; color: var(--ink-soft); }
+.chip.soft b { font-size: .85rem; }
+/* an icon with a small + (palette+, basket+) */
+.plus-badge { position: relative; }
+.plus-badge > i { position: absolute; right: -3px; top: -4px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--butter); color: #2f2734; border: 1.5px solid var(--ink); font-style: normal; font-weight: 800; font-size: 11px; line-height: 1; }
+
+/* lists: title + one main action, the filter row, the filter panel (the Patterns layout, everywhere) */
+.list-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; }
+.filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 10px; }
+.filter-menu { display: grid; gap: 6px; padding: 10px 12px; margin-bottom: 10px; border: 2px solid var(--ink); border-radius: 14px; background: var(--field); }
+.filter-menu h4 { margin: 4px 0 0; font-size: .8rem; font-weight: 600; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; font-family: var(--font-body); }
+
+/* a picture card: image with quiet overlays, a color strip, one row of icon buttons */
+.pic-card { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.pic-card .pic { position: relative; }
+.pic-card .pic > button:first-child { display: block; width: 100%; }
+.pic-card .pic-corner { position: absolute; top: 6px; right: 6px; }
+.pic-card .pic-badge { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  border-radius: 999px; padding: 0 8px; font-size: .72rem; line-height: 1.6; background: rgba(29, 23, 41, .72); color: #f1e6cc; pointer-events: none; }
+.pic-card .pic-strip { display: flex; height: 10px; border-radius: 999px; overflow: hidden; border: 1.5px solid var(--ink); }
+.pic-card .pic-strip i { flex: 1; }
+.pic-card .pic-meta { font-size: .78rem; color: var(--ink-soft); line-height: 1.3; min-width: 0; }
+.pic-card .pic-meta a, .pic-card .pic-meta button { color: inherit; text-decoration: none; background: none; border: 0; padding: 0; font: inherit; text-align: left; }
+.pic-card .pic-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.pencil.over { width: 30px; height: 30px; box-shadow: 0 2px 0 var(--ink); }
