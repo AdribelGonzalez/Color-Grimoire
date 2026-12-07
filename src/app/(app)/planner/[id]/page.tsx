@@ -129,6 +129,8 @@ export default function PlannerPage() {
   const drag = useRef<{ id: string | null; x0: number; y0: number; moved: boolean; pointer: number; from: { x: number; y: number } | null; start: { x: number; y: number }; aim?: string | null } | null>(null);
   // a blend being aimed by a drag (shown live): light at (x1, y1), dark at (x2, y2), in % of the page
   // the angle slider of the selected blend area, while it's being moved (shown live, saved on release)
+  // which way the next blend fills run (see aimAcross); 0 = top to bottom
+  const [brushDeg, setBrushDeg] = useState(0);
   const [turn, setTurn] = useState<{ pin: string; deg: number } | null>(null);
   const [aiming, setAiming] = useState<{ pin: string | null; x1: number; y1: number; x2: number; y2: number } | null>(null);
   // pinch-to-zoom: two fingers zoom + pan, one finger still drops / drags pins
@@ -294,7 +296,7 @@ export default function PlannerPage() {
     const { hex, label } = brush;
     const fill = tool === 'fill';
     // a pin (not a fill) has nothing to aim
-    const blend = brush.blend ? { ...brush.blend, aim: fill ? aim : null } : null;
+    const blend = brush.blend ? { ...brush.blend, aim: fill ? (aim ?? (brushDeg && art && !brush.blend.pattern ? aimAcross(art, x, y, brushDeg) : null)) : null } : null;
     if (blend && !data!.blendsReady) return toast(BLEND_UPDATE_MSG);
     const tmp: Pin = { id: 'tmp-' + Date.now(), stash_item_id: null, hex, label, x, y, note: null, fill, blend };
     setPins((p) => [...p, tmp]);
@@ -575,6 +577,10 @@ export default function PlannerPage() {
                     } else if (!d.moved) {
                       setSelected(null);
                       if (tool === 'pin' && !show) setShow(true);
+                      // tapping an area already filled with this blend selects it (to flip or turn it)
+                      const at = tool === 'fill' && brush?.blend && art ? areaAt(art, x, y) : -1;
+                      const top = at < 0 ? null : [...pins].reverse().find((q) => q.fill && areaAt(art!, q.x, q.y) === at);
+                      if (top?.blend && !top.blend.pattern && (top.blend.id ?? top.blend.name) === (brush!.blend!.id ?? brush!.blend!.name)) { setSelected(top.id); return; }
                       drop(x, y);
                     } else if (d.aim !== undefined) {
                       // light where the drag started, dark where it ended
@@ -649,6 +655,13 @@ export default function PlannerPage() {
                   ))}
                 </div>
                 </div>
+                {!sel && mine && tool === 'fill' && brush?.blend && !brush.blend.pattern && (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-2xl px-2 py-1" style={{ border: '2.5px solid var(--ink)', background: 'var(--lav-soft)' }}>
+                    <span className="inline-block h-5 w-10 shrink-0 rounded-full" style={{ background: blendCss(usedColors(brush.blend).map((c) => c.hex), 180 + brushDeg), border: '2px solid var(--ink)' }} />
+                    <b className="font-[family-name:var(--font-display)] text-lg leading-none">{brush.blend.name}</b>
+                    <AngleRow deg={brushDeg} onFlip={() => setBrushDeg((d) => (d + 180) % 360)} onTurn={setBrushDeg} onDone={() => {}} />
+                  </div>
+                )}
                 {sel && mine && (
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-2xl px-2 py-1" style={{ border: '2.5px solid var(--ink)', background: 'var(--lav-soft)' }}>
                     {sel.blend
@@ -677,19 +690,10 @@ export default function PlannerPage() {
                         ))}
                       </div>
                     )}
-                    {sel.fill && sel.blend && !sel.blend.pattern && art && (() => {
-                      const deg = turn?.pin === sel.id ? turn.deg : aimAngle(art, sel.blend.aim);
-                      return (
-                        <div className="order-last flex w-full items-center gap-2 pb-0.5">
-                          <button className="filter !px-2 !py-0.5" title="Flip" aria-label="Flip" onClick={() => flipBlend(sel)}><ArrowUpDown size={14} /></button>
-                          <ArrowDown size={16} className="shrink-0" style={{ rotate: `${deg}deg` }} />
-                          <input type="range" min={0} max={359} step={1} value={deg} aria-label="Angle" className="min-w-0 flex-1"
-                            onChange={(e) => previewTurn(sel, +e.target.value)}
-                            onPointerUp={commitTurn} onKeyUp={commitTurn} onBlur={() => turn && commitTurn()} />
-                          <span className="sub w-9 text-right text-xs tabular-nums">{deg}°</span>
-                        </div>
-                      );
-                    })()}
+                    {sel.fill && sel.blend && !sel.blend.pattern && art && (
+                      <AngleRow deg={turn?.pin === sel.id ? turn.deg : aimAngle(art, sel.blend.aim)} onFlip={() => flipBlend(sel)}
+                        onTurn={(d) => previewTurn(sel, d)} onDone={() => turn && commitTurn()} />
+                    )}
                   </div>
                 )}
               </>
@@ -865,6 +869,19 @@ function EditProject({ project, onClose, onSaved, onDeleted, onAddFinished }: { 
 }
 
 /** A blend's tag on the page: its name, then each marker its area uses as a dot and code, in a gradient edge. */
+/** Flip a blend, and turn it (0 = top to bottom; the arrow points light to dark). */
+function AngleRow({ deg, onFlip, onTurn, onDone }: { deg: number; onFlip: () => void; onTurn: (d: number) => void; onDone: () => void }) {
+  return (
+    <div className="order-last flex w-full items-center gap-2 pb-0.5">
+      <button className="filter !px-2 !py-0.5" title="Flip" aria-label="Flip" onClick={onFlip}><ArrowUpDown size={14} /> Flip</button>
+      <ArrowDown size={16} className="shrink-0" style={{ rotate: `${deg}deg` }} />
+      <input type="range" min={0} max={359} step={1} value={deg} aria-label="Angle" className="min-w-0 flex-1"
+        onChange={(e) => onTurn(+e.target.value)} onPointerUp={onDone} onKeyUp={onDone} onBlur={onDone} />
+      <span className="sub w-9 text-right text-xs tabular-nums">{deg}°</span>
+    </div>
+  );
+}
+
 function BlendTag({ b, big, ring }: { b: PinBlend; big?: boolean; ring: string }) {
   const used = usedColors(b), hexes = used.map((c) => c.hex);
   return (
