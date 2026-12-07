@@ -126,7 +126,7 @@ export default function BooksPage() {
         {loading && !data && <Loading what="your library" />}
         {error && <ErrorNote error={error} />}
         {data && (
-          <section className="card grid gap-3">
+          <section className={shelves ? "grid gap-3" : "card grid gap-3"}>
             <div className="flex items-center gap-2">
               <label className="relative block min-w-0 max-w-[360px] flex-1">
                 <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
