@@ -218,3 +218,16 @@ export async function loadFavoritePages(): Promise<FavoritePage[]> {
   if (error) throw new Error(error.message);
   return (data ?? []) as unknown as FavoritePage[];
 }
+
+// When I last opened each book on this device, for the Books "Recent" tab
+const OPENED_KEY = 'books:opened';
+export function bookOpenedTimes(): Record<string, number> {
+  try { return JSON.parse(localStorage.getItem(OPENED_KEY) ?? '{}') ?? {}; } catch { return {}; }
+}
+export function markBookOpened(id: string) {
+  try {
+    const all = { ...bookOpenedTimes(), [id]: Date.now() };
+    const keep = Object.entries(all).sort((a, b) => b[1] - a[1]).slice(0, 60);
+    localStorage.setItem(OPENED_KEY, JSON.stringify(Object.fromEntries(keep)));
+  } catch { /* storage off */ }
+}

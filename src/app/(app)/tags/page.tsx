@@ -70,7 +70,8 @@ export default function TagsPage() {
     <>
       <PageHead back={{ href: '/more', label: 'More' }} eyebrow="Moods" title={sel.length ? sel.map((t) => `#${t}`).join(' ') : 'What are you in the mood for?'}
         lede={hit ? `${total} thing${total === 1 ? '' : 's'}` : undefined}>
-        {tag && <button className="btn" onClick={() => save([])}><X size={18} /> Clear</button>}
+        {tag ? <button className="btn" onClick={() => save([])}><X size={18} /> Clear</button>
+          : <Link className="btn" href="/tags/auto"><Sparkles size={18} /> Auto-tag pages</Link>}
       </PageHead>
       <main className="wrap">
         {loading && !data && <Loading what="your tags" />}

@@ -2,28 +2,48 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { ExternalLink, ImageDown, Plus, Search } from 'lucide-react';
-import { BOOK_COLS, findMissingCovers, FORMATS, isPRH, MY_BOOK_COLS, myFormats, paperNotes, type Book, type BookFormat, type MyBook } from '@/lib/books';
-import { supabase } from '@/lib/supabase';
+import { BOOK_COLS, bookOpenedTimes, findMissingCovers, FORMATS, isPRH, MY_BOOK_COLS, myFormats, paperNotes, type Book, type BookFormat, type MyBook } from '@/lib/books';
+import { currentUserId, supabase } from '@/lib/supabase';
 import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
 import { ErrorNote, Loading, PageHead, PencilButton, useAsync, useToast } from '@/components/ui';
 import { ViewToggle, useView } from '@/components/ViewToggle';
 
 async function load() {
   const sb = supabase();
-  const [books, mine, pages] = await Promise.all([
+  const me = await currentUserId();
+  const [books, mine, pages, projects, finished, sessions] = await Promise.all([
     sb.from('books').select(BOOK_COLS).order('artist').order('title'),
     sb.from('my_books').select(MY_BOOK_COLS),
-    sb.from('book_pages').select('book_id'),
+    sb.from('book_pages').select('book_id, created_at').eq('user_id', me),
+    sb.from('projects').select('id, book_id, updated_at, opened_at').eq('user_id', me),
+    sb.from('finished_pieces').select('book_id, project_id, created_at').eq('user_id', me),
+    sb.from('coloring_sessions').select('project_id, updated_at, opened_at').eq('user_id', me),
   ]);
   if (books.error) throw new Error(books.error.message);
   const pageCount = new Map<string, number>();
   for (const p of (pages.data ?? []) as { book_id: string | null }[]) if (p.book_id) pageCount.set(p.book_id, (pageCount.get(p.book_id) ?? 0) + 1);
-  return { books: (books.data ?? []) as Book[], mine: (mine.data ?? []) as MyBook[], pageCount };
+  // last time I did anything with each book: opened it, added pages, planned/opened a page, colored, finished
+  const lastUsed = new Map<string, number>();
+  const bump = (book: string | null | undefined, ...when: (string | number | null | undefined)[]) => {
+    if (!book) return;
+    const t = Math.max(...when.map((w) => (typeof w === 'number' ? w : Date.parse(w ?? '') || 0)));
+    if (t > (lastUsed.get(book) ?? 0)) lastUsed.set(book, t);
+  };
+  for (const [b, t] of Object.entries(bookOpenedTimes())) bump(b, t);
+  for (const p of (pages.data ?? []) as { book_id: string | null; created_at: string }[]) bump(p.book_id, p.created_at);
+  const projBook = new Map<string, string | null>();
+  for (const p of (projects.data ?? []) as { id: string; book_id: string | null; updated_at: string; opened_at: string | null }[]) {
+    projBook.set(p.id, p.book_id);
+    bump(p.book_id, p.updated_at, p.opened_at);
+  }
+  for (const f of (finished.data ?? []) as { book_id: string | null; project_id: string | null; created_at: string }[]) bump(f.book_id ?? projBook.get(f.project_id ?? ''), f.created_at);
+  for (const c of (sessions.data ?? []) as { project_id: string | null; updated_at: string; opened_at: string | null }[]) bump(projBook.get(c.project_id ?? ''), c.updated_at, c.opened_at);
+  return { books: (books.data ?? []) as Book[], mine: (mine.data ?? []) as MyBook[], pageCount, lastUsed };
 }
 
 export default function BooksPage() {
   const { data, error, loading, reload } = useAsync(load);
-  const [show, setShow] = useState<'mine' | 'wishlist' | 'all'>('mine');
+  const [show, setShow] = useState<'recent' | 'mine' | 'wishlist' | 'all'>('mine');
   const [pub, setPub] = useState<'prh' | 'self' | null>(null);
   const [artist, setArtist] = useState<string | null>(null);
   const [format, setFormat] = useState<BookFormat | null>(null);
@@ -45,14 +65,20 @@ export default function BooksPage() {
   const pubOf = (b: Book): 'prh' | 'self' => (isPRH(b) ? 'prh' : 'self');
   const formatsOf = (b: Book) => { const m = mineBy.get(b.id); return m ? myFormats(m) : []; };
   // the books on the shelf I'm looking at (My shelf, Wishlist or All books)
+  const recent = useMemo(() => {
+    const m = data?.lastUsed ?? new Map<string, number>();
+    return new Map([...m].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([id], i) => [id, i]));
+  }, [data]);
   const shelf = (data?.books ?? []).filter((b) => {
     const m = mineBy.get(b.id);
+    if (show === 'recent') return recent.has(b.id);
     return show === 'all' || (show === 'mine' ? !!m && m.status !== 'wishlist' : m?.status === 'wishlist');
   });
   const fits = (b: Book, skip?: 'pub' | 'format' | 'artist') =>
     (skip === 'pub' || !pub || pubOf(b) === pub) && (skip === 'format' || !format || formatsOf(b).includes(format)) && (skip === 'artist' || !artist || artistOf(b) === artist);
   const s = q.trim().toLowerCase();
   const shown = shelf.filter((b) => fits(b) && (!s || [b.title, b.artist, b.series].some((v) => v?.toLowerCase().includes(s))));
+  if (show === 'recent') shown.sort((a, b) => recent.get(a.id)! - recent.get(b.id)!);
   // Filter chips: only what's on this shelf and fits the other filters I've picked (the picked one always
   // stays, so it can be cleared). A row with a single choice on this shelf filters nothing, so it hides.
   const choices = <T,>(of: (b: Book) => T[], skip: 'pub' | 'format' | 'artist', picked: T | null) => {
@@ -76,6 +102,7 @@ export default function BooksPage() {
       </PageHead>
       <main className="wrap">
         <div className="flex flex-wrap gap-2">
+          <button className="mode" aria-pressed={show === 'recent'} onClick={() => setShow('recent')}>Recent</button>
           <button className="mode" aria-pressed={show === 'mine'} onClick={() => setShow('mine')}>My shelf</button>
           <button className="mode" aria-pressed={show === 'wishlist'} onClick={() => setShow('wishlist')}>Wishlist{data ? ` (${data.mine.filter((m) => m.status === 'wishlist').length})` : ''}</button>
           <button className="mode" aria-pressed={show === 'all'} onClick={() => setShow('all')}>All books</button>
