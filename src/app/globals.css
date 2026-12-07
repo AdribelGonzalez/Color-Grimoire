@@ -381,3 +381,22 @@ summary::-webkit-details-marker { display: none; }
 .tile { border: 2.5px solid var(--ink); border-radius: 16px; background: var(--field); padding: 12px; min-width: 0; }
 .plan-side .card { padding: 12px; }
 .plan-side .card h2 { font-size: 1.4rem; }
+
+/* Home: the search bar docked just above the bottom menu on phones; in the header's place on wide screens */
+.home-search { position: fixed; left: 0; right: 0; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); z-index: 29; padding: 8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
+  background: var(--ground); }
+.home-search::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 18px; background: linear-gradient(transparent, var(--ground)); pointer-events: none; }
+.home-search .search-input { box-shadow: 0 3px 0 var(--shadow); background: var(--card); }
+.app-main:has(.home-search) { padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px)); }
+.app-main:has(.home-search) ~ .basket-float { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 900px) {
+  .home-search { position: static; background: none; padding: 0; max-width: 1080px; margin: 1.6rem auto -0.6rem; padding-inline: 16px; }
+  .app-main:has(.home-search) { padding-bottom: 40px; }
+  .app-main:has(.home-search) ~ .basket-float { bottom: 24px; }
+}
+
+/* tiny Old/New segmented switch inside the code display */
+.seg-mini { display: inline-flex; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; }
+.seg-mini button { padding: 4px 9px; font-size: 0.8rem; font-weight: 700; color: var(--ink-soft); background: transparent; }
+.seg-mini button + button { border-left: 2px solid var(--ink); }
+.seg-mini button[aria-pressed="true"] { background: var(--lav); color: var(--ink); }

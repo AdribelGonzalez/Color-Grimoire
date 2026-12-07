@@ -2,11 +2,11 @@
 // Keyboard-free marker code entry: tap a prefix (Y, YR, E…), tap digits, pick the flower.
 // Plus name search and a paste box. Everything resolves against the stash (chosen sets first).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ClipboardPaste, Delete, Search, X } from 'lucide-react';
+import { Check, ClipboardPaste, CornerDownLeft, Delete, Search, X } from 'lucide-react';
 import { parseCodes, resolveCode, resolveName, suggest, type CodeHit, type CodeIndex, type CodeMode } from '@/lib/codes';
 import { Flower } from './Flower';
 
-/** lean: just the code keys (no name search, paste or old/new switch); addLabel: the button's word ("Add", "Open") */
+/** lean: just the code keys (no name search or paste; old/new sits in the display); addLabel: the button's word ("Add", "Open") */
 export function CodePad({ idx, onAdd, addedKeys, lean = false, addLabel = 'Add' }: { idx: CodeIndex; onAdd: (h: CodeHit) => void; addedKeys: Set<string>; lean?: boolean; addLabel?: string }) {
   const [mode, setMode] = useState<CodeMode>('auto');
   const [typed, setTyped] = useState('');
@@ -90,13 +90,22 @@ export function CodePad({ idx, onAdd, addedKeys, lean = false, addLabel = 'Add' 
             onChange={(e) => typeTo(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && exact) { e.preventDefault(); add(exact); } else if (e.key === 'Escape') setTyped(''); }} />
         )}
-        {exact && (
+        {lean && exact && <Flower hex={exact.entry.hex} size={30} stroke={2} />}
+        {lean && exact?.via === 'old' && <span className="sub shrink-0 text-xs">→ {exact.entry.code}</span>}
+        {lean && (
+          <span className="seg-mini shrink-0" role="group" aria-label="Code type">
+            {(['old', 'new'] as const).map((m) => (
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(mode === m ? 'auto' : m)}>{m === 'old' ? 'Old' : 'New'}</button>
+            ))}
+          </span>
+        )}
+        {!lean && exact && (
           <button type="button" className="btn small primary shrink-0" onClick={() => add(exact)} title={exact.via === 'old' ? `${typed} is an old code for ${exact.entry.code}` : undefined}>
             <Flower hex={exact.entry.hex} size={22} stroke={2} />
             {exact.via === 'old' ? <>{addLabel} → {exact.entry.code} <span className="text-[10px] font-normal">old</span></> : <>{addLabel}</>}
           </button>
         )}
-        {typed && <button type="button" className="btn small icon" aria-label="Clear" onClick={() => setTyped('')}><X size={16} /></button>}
+        {!lean && typed && <button type="button" className="btn small icon" aria-label="Clear" onClick={() => setTyped('')}><X size={16} /></button>}
       </div>
 
       {/* prefixes */}
@@ -110,19 +119,21 @@ export function CodePad({ idx, onAdd, addedKeys, lean = false, addLabel = 'Add' 
         )}
       </div>
 
-      {/* digits */}
-      <div className="grid max-w-[300px] grid-cols-3 gap-1.5">
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0'].map((d) => (
-          <button key={d} type="button" className={key} style={keyStyle} onClick={() => press(d)}>{d}</button>
-        ))}
+      {/* digits: phone pad + clear and a tall enter on the right */}
+      <div className="grid grid-cols-4 gap-1.5" style={{ gridTemplateRows: 'repeat(4, minmax(3rem, auto))' }}>
+        {['1', '2', '3'].map((d) => <button key={d} type="button" className={key} style={keyStyle} onClick={() => press(d)}>{d}</button>)}
+        <button type="button" className={key} style={keyStyle} aria-label="Clear" onClick={() => { setTyped(''); box.current?.focus({ preventScroll: true }); }}><X size={24} /></button>
+        {['4', '5', '6'].map((d) => <button key={d} type="button" className={key} style={keyStyle} onClick={() => press(d)}>{d}</button>)}
+        <button type="button" className={`${key} row-span-3`} aria-label={addLabel} disabled={!exact}
+          style={{ ...keyStyle, gridColumn: 4, gridRow: '2 / span 3', background: exact ? 'var(--lav)' : 'var(--field)', opacity: exact ? 1 : 0.55 }}
+          onClick={() => exact && add(exact)}><CornerDownLeft size={26} /></button>
+        {['7', '8', '9', '.', '0'].map((d) => <button key={d} type="button" className={key} style={keyStyle} onClick={() => press(d)}>{d}</button>)}
         <button type="button" className={key} style={keyStyle} aria-label="Delete" onClick={() => setTyped(typed.slice(0, -1))}><Delete size={22} /></button>
       </div>
 
-      {/* live suggestions: one fixed-height row under the keypad, so the keys never move */}
-      <div className="scroll-x min-h-[46px] items-center" aria-live="polite">
-        {!typed ? (
-          null
-        ) : sugg.length ? sugg.map((s) => {
+      {/* live suggestions under the keypad (only while typing) */}
+      {typed && <div className="scroll-x items-center" aria-live="polite">
+        {sugg.length ? sugg.map((s) => {
           const on = addedKeys.has(s.entry.key);
           return (
             <button key={s.via + s.code} type="button" onClick={() => { const h = resolveCode(idx, s.code, s.via); if (h) add(h); }}
@@ -137,7 +148,7 @@ export function CodePad({ idx, onAdd, addedKeys, lean = false, addLabel = 'Add' 
             </button>
           );
         }) : <span className="sub text-sm">No code starts with “{typed}” in the chosen sets.</span>}
-      </div>
+      </div>}
 
       {!lean && <>
       {/* name search */}
