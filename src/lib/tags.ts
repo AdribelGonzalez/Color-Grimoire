@@ -22,7 +22,7 @@ export const categoryLabel = (c: string | null | undefined) => CATEGORIES.find((
 
 export const INSPIRATION_TAGS = ['coastal', 'cozy', 'autumn', 'glow', 'shading', 'blending', 'texture', 'night sky', 'water', 'gradient'];
 
-export interface TaggedProject { id: string; title: string; image_path: string | null; finished_image_path: string | null; status: string; tags: string[] }
+export interface TaggedProject { id: string; title: string; image_path: string | null; finished_image_path: string | null; status: string; tags: string[]; /** every color code used on the page (pins and blend fills) */ codes?: string[] }
 export interface TaggedPage { id: string; book_id: string | null; page_number: number | null; image_path: string; tags: string[]; books: { title: string; artist?: string | null } | null }
 
 export interface TaggedBook { id: string; book_id: string; tags: string[]; books: { id: string; title: string; artist: string | null; cover_path: string | null; publisher?: string | null } | null }
@@ -52,7 +52,7 @@ const norm = cleanTag;
 export async function loadTagIndex(): Promise<TagIndex> {
   const sb = supabase();
   const me = await currentUserId();
-  const [stash, pals, insp, proj, pages, pats, books, blends, fin] = await Promise.allSettled([
+  const [stash, pals, insp, proj, pages, pats, books, blends, fin, pins] = await Promise.allSettled([
     loadStash(),
     loadPalettes(),
     loadInspirations(),
@@ -62,6 +62,7 @@ export async function loadTagIndex(): Promise<TagIndex> {
     sb.from('my_books').select('id, book_id, tags, books(id, title, artist, cover_path, publisher)').eq('user_id', me),
     sb.from('blends').select('id, name, colors, tags').eq('user_id', me),
     sb.from('finished_pieces').select('id, title, image_path, thumb_path, tags').eq('user_id', me),
+    sb.from('project_pins').select('project_id, label, blend').eq('user_id', me),
   ]);
   const rows = <T,>(r: PromiseSettledResult<{ data: unknown }>) => ((r.status === 'fulfilled' ? r.value.data : null) ?? []) as T[];
   const ok = <T,>(r: PromiseSettledResult<T>, d: T) => (r.status === 'fulfilled' ? r.value : d);
@@ -77,6 +78,15 @@ export async function loadTagIndex(): Promise<TagIndex> {
     blends: rows<TaggedBlend>(blends),
     finished: rows<TaggedFinished>(fin),
   };
+  // the colors used on each planned page, so a code search finds the pages it's on
+  const used = new Map<string, Set<string>>();
+  for (const p of rows<{ project_id: string; label: string | null; blend: { colors?: { code?: string | null }[]; pattern?: unknown } | null }>(pins)) {
+    const set = used.get(p.project_id) ?? new Set<string>();
+    if (p.blend?.colors?.length) { for (const c of p.blend.colors) if (c?.code) set.add(c.code); }
+    else if (p.label) set.add(p.label);
+    used.set(p.project_id, set);
+  }
+  for (const p of all.projects) p.codes = [...(used.get(p.id) ?? [])];
   const idx: TagIndex = {
     stash: entries,
     colors: tagged(entries),
@@ -151,7 +161,7 @@ export function searchAll(idx: TagIndex, query: string) {
     colors: [...exact, ...start, ...rest].slice(0, 60),
     palettes: all.palettes.filter((p) => has(p.name, p.tags, p.notes) || codeHit(p.palette_colors)),
     inspiration: all.inspiration.filter((it) => has(it.note, it.source, it.tags, it.books?.title, it.books?.artist, categoryLabel(it.category))),
-    projects: all.projects.filter((p) => has(p.title, p.tags)),
+    projects: all.projects.filter((p) => has(p.title, p.tags) || codeHit((p.codes ?? []).map((code) => ({ code })))),
     pages: all.pages.filter((p) => (p.tags ?? []).length > 0 && has(p.tags)),
     books: all.books.filter((b) => has(b.books?.title, b.books?.artist, b.books?.publisher, b.tags)),
     patterns: all.patterns.filter((p) => has(p.name, p.tags)),
