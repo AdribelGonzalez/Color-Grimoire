@@ -1,5 +1,5 @@
 // How Ohuhu's alcohol marker codes (Honolulu / Oahu) work, so lighter / darker follow the brand's system
-// before falling back to matching by color.
+// as a preference next to matching by color.
 //
 // A code is family letters + one series digit + a tone (light to dark): BV514 = family BV, series 5,
 // tone 14; B015 = family B, series 0, tone 15. Colors in the same family and series blend easily, and
@@ -42,15 +42,13 @@ export function codeSteps(pool: Indexed[], self: StashEntry, blends: BlendLine[]
   const find = (s: { key: string | null; code: string }) => (s.key && byKey.get(s.key)) || byCode.get(s.code.toUpperCase());
   const isSelf = (s: { key: string | null; code: string }) => s.key === self.key || s.code.toUpperCase() === self.code.toUpperCase();
 
-  // 1. the same series: the nearest tone each way
+  // the same series, light to dark (the Gradient row)
   const series: Indexed[] = [];
   if (me) for (const x of mine) { const c = parseOhuhu(x.e.code); if (c && c.fam === me.fam && c.series === me.series) series.push(x); }
   const tone = (x: Indexed) => parseOhuhu(x.e.code)!.tone;
   series.sort((a, b) => tone(a) - tone(b));
-  const lighterS = me ? series.filter((x) => tone(x) < me.tone).pop() : undefined;
-  const darkerS = me ? series.find((x) => tone(x) > me.tone) : undefined;
 
-  // 2. my blends: the spot right before (lighter) and after (darker) this color, and everything blended with it
+  // my blends: the spot right before (lighter) and after (darker) this color, and everything blended with it
   const before = new Map<string, number>(), after = new Map<string, number>(), with_ = new Map<string, number>();
   const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
   for (const b of blends) {
@@ -64,14 +62,33 @@ export function codeSteps(pool: Indexed[], self: StashEntry, blends: BlendLine[]
       if (j === i + 1) bump(after, x.e.key);
     });
   }
-  const top = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1])[0]?.[0];
+  // Lighter / darker: the closest color a visible step that way, nudged toward the same series and toward
+  // colors that sit next to this one in my blends. Preferences, not rules: a much closer color still wins.
+  const SERIES = 8, FAMILY = 3, BLEND = 6;
+  const pick = (dir: -1 | 1): Step | null => {
+    if (!selfLab) return null;
+    const next = dir < 0 ? before : after;
+    let best: Indexed | undefined, low = Infinity;
+    for (const x of mine) {
+      const c = parseOhuhu(x.e.code);
+      const sameSeries = !!(me && c && c.fam === me.fam && c.series === me.series);
+      // dir -1 = lighter: a lower tone in the series, else a higher L*
+      const way = sameSeries ? Math.sign(c!.tone - me!.tone) === dir : (selfLab[0] - x.lab[0]) * dir >= 4;
+      if (!way) continue;
+      const score = de00(selfLab, x.lab)
+        - (sameSeries ? SERIES : me && c && c.fam === me.fam ? FAMILY : 0)
+        - BLEND * Math.min(3, next.get(x.e.key) ?? 0);
+      if (score < low) { low = score; best = x; }
+    }
+    return step(best);
+  };
 
   const mates = [...with_].sort((a, b) => b[1] - a[1]).map(([k]) => byKey.get(k)!.e);
   const selfEntry = me ? [self] : [];
   const ordered = me ? [...series.filter((x) => tone(x) < me.tone).map((x) => x.e), ...selfEntry, ...series.filter((x) => tone(x) > me.tone).map((x) => x.e)] : [];
   return {
-    lighter: step(lighterS ?? byKey.get(top(before) ?? '')),
-    darker: step(darkerS ?? byKey.get(top(after) ?? '')),
+    lighter: pick(-1),
+    darker: pick(1),
     series: ordered.length > 1 ? ordered : [],
     mates: mates.filter((e) => !ordered.includes(e)).slice(0, 10),
   };
