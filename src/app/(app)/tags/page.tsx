@@ -11,6 +11,7 @@ import { photoUrl } from '@/lib/library/patterns';
 import { patternSwatch } from '@/lib/templates/draw';
 import { Cover } from '@/components/BookBits';
 import { duplicateGroups } from '@/lib/tagMatch';
+import { isMood } from '@/lib/tagGroups';
 import { indexEntries } from '@/lib/match';
 import { createProject } from '@/lib/projects';
 import { Flower } from '@/components/Flower';
@@ -103,14 +104,29 @@ export default function TagsPage() {
             {data.counts.length === 0 ? (
               <p className="sub">No tags yet.</p>
             ) : (
-              <div className={tag || query ? 'scroll-x' : 'flex flex-wrap gap-2'}>
-                {[...cloud.filter(([t]) => sel.includes(t)), ...cloud.filter(([t]) => !sel.includes(t))].map(([t, n]) => (
-                  <button key={t} className="filter" aria-pressed={sel.includes(t)} onClick={() => toggle(t)}
-                    style={tag || query ? undefined : { fontSize: `${0.9 + 0.5 * (n / max)}rem` }}>
-                    #{t} <span className="opacity-60">{n}</span>
-                  </button>
-                ))}
-              </div>
+              tag || query ? (
+                <div className="scroll-x">
+                  {[...cloud.filter(([t]) => sel.includes(t)), ...cloud.filter(([t]) => isMood(t) && !sel.includes(t)), ...cloud.filter(([t]) => !isMood(t) && !sel.includes(t))].map(([t, n]) => (
+                    <button key={t} className="filter" aria-pressed={sel.includes(t)} onClick={() => toggle(t)}>
+                      #{t} <span className="opacity-60">{n}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                ([['Moods', cloud.filter(([t]) => isMood(t))], ['Details', cloud.filter(([t]) => !isMood(t))]] as const).map(([label, list]) => list.length > 0 && (
+                  <div key={label} className="grid gap-2">
+                    <h3 className="sub text-sm font-semibold">{label}</h3>
+                    <div className="flex flex-wrap gap-2">
+                      {list.map(([t, n]) => (
+                        <button key={t} className="filter" aria-pressed={sel.includes(t)} onClick={() => toggle(t)}
+                          style={{ fontSize: `${0.9 + 0.5 * (n / max)}rem` }}>
+                          #{t} <span className="opacity-60">{n}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))
+              )
             )}
             {sel.length > 1 && (
               <div className="flex gap-2">
