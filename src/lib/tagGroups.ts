@@ -52,7 +52,7 @@ export const GROUPS: Record<string, string[]> = {
   love: ['hearts', 'heart', 'valentines', 'heart balloon', 'heart box', 'hug', 'hugging', 'date', 'wedding', 'bff', 'friendship'],
   spooky: ['ghost', 'skull', 'skeleton', 'gravestone', 'bat', 'reaper', 'mummy', 'zombie', 'vampire', 'coffin', 'haunted house', 'monster', 'spider web',
     'plague doctor', 'frankenstein', 'cthulhu', 'bones', 'halloween', 'graveyard'],
-  witchy: ['witch', 'witch hat', 'cauldron', 'potion', 'broom', 'crystal ball', 'crystal', 'crystals', 'pentagram', 'ouija', 'wand', 'witch kitchen',
+  witchy: ['witch', 'witch hat', 'cauldron', 'potion', 'crystal ball', 'crystal', 'crystals', 'pentagram', 'ouija', 'wand', 'witch kitchen',
     'spell book', 'tarot', 'black cat'],
   magical: ['fairy', 'unicorn', 'dragon', 'wand', 'portal', 'floating islands', 'mermaid', 'elf', 'gnome', 'magic'],
   people: ['girl', 'boy', 'woman', 'man', 'kid', 'baby', 'witch', 'cowboy', 'cowgirl', 'santa', 'chef', 'nurse'],
