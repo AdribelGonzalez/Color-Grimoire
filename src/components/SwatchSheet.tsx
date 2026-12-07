@@ -6,6 +6,8 @@ import { mediumLabel, saveChartHex, saveMyHex, savePersonal, saveShared, updateC
 import type { Indexed } from '@/lib/match';
 import { nearest, valueSteps, type Step } from '@/lib/match';
 import { theoryPicks } from '@/lib/theory';
+import { codeSteps, isOhuhuMarker, type BlendLine } from '@/lib/ohuhu';
+import { loadBlends } from '@/lib/library/blends';
 import { addPairNote, deletePairNote, loadNotesFor, updatePairNote, type PairNote } from '@/lib/pairNotes';
 import { currentUserId } from '@/lib/supabase';
 import { ColorEditor } from './ColorEditor';
@@ -87,10 +89,15 @@ export function SwatchSheet({
   // the next lighter and darker color, from the sets I'm coloring with (in a session) or else from all my
   // supplies of the same kind (alcohol markers with alcohol markers…)
   const pool = useMemo(() => stepsFrom?.index ?? index.filter((x) => x.e.medium === entry.medium), [stepsFrom, index, entry.medium]);
-  const steps = useMemo(
-    () => (isHex(entry.hex) ? valueSteps(pool, entry.hex, entry.key, sameSet) : null),
-    [pool, entry],
-  );
+  // Ohuhu markers: the brand's code system and my blends first, color matching only to fill the gaps
+  const [blends, setBlends] = useState<BlendLine[]>([]);
+  useEffect(() => { if (isOhuhuMarker(entry)) blendLines().then(setBlends).catch(() => {}); }, [entry]);
+  const coded = useMemo(() => codeSteps(pool, entry, blends), [pool, entry, blends]);
+  const steps = useMemo(() => {
+    const byColor = isHex(entry.hex) ? valueSteps(pool, entry.hex, entry.key, sameSet) : null;
+    if (!coded) return byColor;
+    return { lighter: coded.lighter ?? byColor?.lighter ?? null, darker: coded.darker ?? byColor?.darker ?? null };
+  }, [pool, entry, coded]);
   const theory = useMemo(() => (isHex(entry.hex) ? theoryPicks(pool, entry.hex, entry.key) : null), [pool, entry]);
   const toggle = (what: Exclude<Editing, null>) => setEditing(editing === what ? null : what);
 
@@ -114,6 +121,17 @@ export function SwatchSheet({
         {entry.status !== 'owned' && <p className="sub text-sm">Status: {entry.status}</p>}
         {entry.notes && <p className="text-sm whitespace-pre-wrap"><span className="sub text-xs">My note: </span>{entry.notes}</p>}
       </div>
+
+      {coded && coded.series.length > 0 && (
+        <Fold title="Gradient" open>
+          <Strip list={coded.series} self={entry.key} onOpen={onOpen} />
+        </Fold>
+      )}
+      {coded && coded.mates.length > 0 && (
+        <Fold title="Blends with">
+          <Strip list={coded.mates} self={entry.key} onOpen={onOpen} />
+        </Fold>
+      )}
 
       {/* color theory (open) and the closest colors in my other sets (closed): each folds away */}
       {theory && (
@@ -223,6 +241,35 @@ export function SwatchSheet({
         )}
       </section>
     </Sheet>
+  );
+}
+
+/** My blends as code lists (loaded once a minute at most, shared by every color sheet). */
+let blendCache: { at: number; p: Promise<BlendLine[]> } | null = null;
+function blendLines(): Promise<BlendLine[]> {
+  if (!blendCache || Date.now() - blendCache.at > 60_000) {
+    const p = loadBlends().then((bs) => bs.map((b) => ({ name: b.name, spots: b.colors.filter((c) => !!c).map((c) => ({ key: c!.key ?? null, code: c!.code })) })));
+    p.catch(() => { blendCache = null; });
+    blendCache = { at: Date.now(), p };
+  }
+  return blendCache.p;
+}
+
+/** A row of small colors in order (light to dark); this color is ringed. Tap one to open it. */
+function Strip({ list, self, onOpen }: { list: StashEntry[]; self: string; onOpen: (e: StashEntry) => void }) {
+  return (
+    <ul className="m-0 flex list-none flex-wrap justify-center gap-x-1 gap-y-2 p-0">
+      {list.map((e) => (
+        <li key={e.key} className="w-[56px] min-w-0">
+          <button type="button" disabled={e.key === self} className="grid w-full justify-items-center gap-0.5 text-center" onClick={() => onOpen(e)} title={e.label} aria-label={e.label}>
+            <span className="rounded-full p-0.5" style={e.key === self ? { outline: '2.5px solid var(--ink)' } : undefined}>
+              <Flower hex={e.hex} size={40} stroke={2.5} tilt={e.key} />
+            </span>
+            <b className="text-xs leading-tight">{e.code}</b>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
