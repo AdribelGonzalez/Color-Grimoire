@@ -333,23 +333,11 @@ function cutAtFold(small: HTMLCanvasElement, q: Quad): Quad | null {
   for (let i = 0, p = 0; p < L.length; i += 4, p++) L[p] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
   const sorted = Float32Array.from(L).sort();
   const paper = sorted[Math.floor(sorted.length * 0.8)];
-  const ink = (p: number) => L[p] < paper * 0.55;
-  // the drawing's extent: where the middle 97% of the ink is (ignores stitches, specks, page numbers)
-  const extent = (n: number, count: (i: number) => number): [number, number] | null => {
-    const c = Array.from({ length: n }, (_, i) => count(i));
-    const tot = c.reduce((a, b) => a + b, 0);
-    if (tot < n) return null;
-    let a = 0, b = n - 1, acc = 0;
-    for (; a < n; a++) { acc += c[a]; if (acc > tot * 0.015) break; }
-    acc = 0;
-    for (; b > 0; b--) { acc += c[b]; if (acc > tot * 0.015) break; }
-    return a < b ? [a, b] : null;
-  };
-  const colInk = (x: number) => { let k = 0; for (let y = 0; y < H; y++) if (ink(y * W + x)) k++; return k; };
-  const rowInk = (y: number) => { let k = 0; for (let x = 0; x < W; x++) if (ink(y * W + x)) k++; return k; };
-  const xs = extent(W, colInk), ys = extent(H, rowInk);
-  if (!xs || !ys) return null;
-  const [x0, x1] = xs, [y0, y1] = ys;
+  const mask = new Uint8Array(W * H);
+  for (let p = 0; p < mask.length; p++) mask[p] = L[p] < paper * 0.55 ? 1 : 0;
+  const box = drawingBox(mask, W, H);
+  if (!box) return null;
+  const [x0, y0, x1, y1] = box;
   if (x1 - x0 < W * 0.25 || y1 - y0 < H * 0.25) return null;
 
   // brightness along one axis, averaged across the drawing's extent on the other
@@ -375,10 +363,20 @@ function cutAtFold(small: HTMLCanvasElement, q: Quad): Quad | null {
   const py = prof(H, (y, x) => L[y * W + x], x0, x1);
   const pad = 3;
   let u0 = 0, u1 = 1, v0 = 0, v1 = 1;
-  const l = valley(px, 0, x0 - pad); if (l > W * 0.06) u0 = l / W;
-  const r = valley(px, x1 + pad + 1, W); if (r >= 0 && r < W * 0.94) u1 = r / W;
-  const t = valley(py, 0, y0 - pad); if (t > H * 0.06) v0 = t / H;
-  const b = valley(py, y1 + pad + 1, H); if (b >= 0 && b < H * 0.94) v1 = b / H;
+  const l = valley(px, 0, x0 - pad); if (l > W * 0.03) u0 = l / W;
+  const r = valley(px, x1 + pad + 1, W); if (r >= 0 && r < W * 0.97) u1 = r / W;
+  const t = valley(py, 0, y0 - pad); if (t > H * 0.03) v0 = t / H;
+  const b = valley(py, y1 + pad + 1, H); if (b >= 0 && b < H * 0.97) v1 = b / H;
+  // printed art sits centered on its page: a side with far more margin than the opposite one
+  // still holds the fold or the facing page, so trim it to match
+  const even = (lo: number, hi: number, n: number, a: number, b: number): [number, number] => {
+    const ml = a - lo * n, mh = hi * n - b;
+    if (ml > mh * 1.3 + n * 0.015) lo = Math.max(lo, (a - mh) / n);
+    else if (mh > ml * 1.3 + n * 0.015) hi = Math.min(hi, (b + ml) / n);
+    return [lo, hi];
+  };
+  [u0, u1] = even(u0, u1, W, x0, x1 + 1);
+  [v0, v1] = even(v0, v1, H, y0, y1 + 1);
   if (u0 === 0 && u1 === 1 && v0 === 0 && v1 === 1) return null;
   const m = squareToQuad([q.tl, q.tr, q.br, q.bl].map((p) => [p.x, p.y]) as [number, number][]);
   return { tl: onQuad(m, u0, v0), tr: onQuad(m, u1, v0), br: onQuad(m, u1, v1), bl: onQuad(m, u0, v1) };
@@ -558,14 +556,15 @@ export function render(p: Prepared, mode: CleanMode, strength: number, out?: Ima
  * whatever sits apart from it (staples, the fold, a sliver of the facing page) and give it
  * the same white margin on every side.
  */
-export function centerDrawing(img: ImageData): ImageData {
-  const { width: W, height: H, data } = img;
-  const ink = new Uint8Array(W * H);
-  for (let p = 0, i = 0; p < ink.length; p++, i += 4) ink[p] = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114 < 128 ? 1 : 0;
+/**
+ * The drawing's box: the biggest blob of ink that doesn't run into the edge, everything inside
+ * its box, and other big blobs. Staples, the fold and slivers of the facing page are small or
+ * run into the edge, so they're left out.
+ */
+function drawingBox(ink: Uint8Array, W: number, H: number): [number, number, number, number] | null {
   const { lab, sizes } = labels(ink, W, H);
   const n = sizes.length;
-  if (n < 2) return img;
-  // each blob's box, and whether it touches the edge
+  if (n < 2) return null;
   const bx0 = new Int32Array(n).fill(W), by0 = new Int32Array(n).fill(H), bx1 = new Int32Array(n).fill(-1), by1 = new Int32Array(n).fill(-1);
   for (let y = 0, p = 0; y < H; y++) for (let x = 0; x < W; x++, p++) {
     const l = lab[p];
@@ -578,10 +577,8 @@ export function centerDrawing(img: ImageData): ImageData {
   const edge = (l: number) => bx0[l] <= 1 || by0[l] <= 1 || bx1[l] >= W - 2 || by1[l] >= H - 2;
   let main = 0;
   for (let l = 1; l < n; l++) if (!edge(l) && sizes[l] > (main ? sizes[main] : 0)) main = l;
-  if (!main) return img;
-  // the drawing = the biggest blob, everything inside its box, and other big blobs; staples,
-  // the fold and slivers of the facing page are small or run into the edge
-  const pad = Math.round(Math.max(W, H) * 0.02);
+  if (!main) return null;
+  const pad = Math.round(Math.max(W, H) * 0.008);
   let x0 = bx0[main], x1 = bx1[main], y0 = by0[main], y1 = by1[main];
   const mx0 = x0 - pad, mx1 = x1 + pad, my0 = y0 - pad, my1 = y1 + pad;
   for (let l = 1; l < n; l++) {
@@ -591,6 +588,16 @@ export function centerDrawing(img: ImageData): ImageData {
       x0 = Math.min(x0, bx0[l]); x1 = Math.max(x1, bx1[l]); y0 = Math.min(y0, by0[l]); y1 = Math.max(y1, by1[l]);
     }
   }
+  return [x0, y0, x1, y1];
+}
+
+export function centerDrawing(img: ImageData): ImageData {
+  const { width: W, height: H, data } = img;
+  const ink = new Uint8Array(W * H);
+  for (let p = 0, i = 0; p < ink.length; p++, i += 4) ink[p] = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114 < 128 ? 1 : 0;
+  const box = drawingBox(ink, W, H);
+  if (!box) return img;
+  const [x0, y0, x1, y1] = box;
   const dw = x1 - x0 + 1, dh = y1 - y0 + 1;
   if (dw < W * 0.3 || dh < H * 0.3) return img;
   const m4 = [x0, W - 1 - x1, y0, H - 1 - y1].sort((a, b) => a - b);

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ImagePlus, Maximize, RotateCcw, RotateCw, Wand2 } from 'lucide-react';
 import { Sheet, useToast } from './ui';
+import { TagInput } from './TagInput';
 import { compressPage } from '@/lib/image';
 import { centerDrawing, detectPage, findPage, FULL, loadPhoto, prepare, render, rotate90, toBlob, warp, type CleanMode, type Prepared, type Pt, type Quad } from '@/lib/pagephoto';
 
@@ -21,8 +22,9 @@ type Corner = (typeof CORNERS)[number];
  * The cleanup sheet. onUse gets an upload-ready image; onSkip (when given) uses the photo as it is
  * (still resized and compressed like before), for screenshots and images that are already clean.
  */
-export function PagePhotoSheet({ file, onUse, onClose, onSkip, onLeaveOut, title = 'Clean up the page photo', step: counter }: {
-  file: Blob; onUse: (b: Blob) => void | Promise<void>; onClose: () => void; onSkip?: (b: Blob) => void | Promise<void>; onLeaveOut?: () => void; title?: string; step?: string;
+export function PagePhotoSheet({ file, onUse, onClose, onSkip, onLeaveOut, tags, onTags, tagSuggestions, title = 'Clean up the page photo', step: counter }: {
+  file: Blob; onUse: (b: Blob) => void | Promise<void>; onClose: () => void; onSkip?: (b: Blob) => void | Promise<void>; onLeaveOut?: () => void;
+  tags?: string[]; onTags?: (t: string[]) => void; tagSuggestions?: string[]; title?: string; step?: string;
 }) {
   const toast = useToast();
   const [src, setSrc] = useState<HTMLCanvasElement | null>(null);
@@ -200,6 +202,9 @@ export function PagePhotoSheet({ file, onUse, onClose, onSkip, onLeaveOut, title
               {onLeaveOut && <button type="button" className="btn ghost" disabled={!!busy} onClick={onLeaveOut}>Skip this photo</button>}
             </div>
           </>
+        )}
+        {tags && onTags && (
+          <div className="grid gap-1"><span className="text-sm font-semibold">Tags</span><TagInput value={tags} onChange={onTags} suggestions={tagSuggestions ?? []} /></div>
         )}
       </div>
     </Sheet>,

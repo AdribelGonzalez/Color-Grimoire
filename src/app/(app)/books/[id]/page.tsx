@@ -274,9 +274,12 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
   const [review, setReview] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   // a photo that needs a look: the sheet resolves with the page, null to stop, or 'skip'
-  const [ask, setAsk] = useState<{ file: File; step: string; done: (b: Blob | null | 'skip') => void } | null>(null);
+  const [ask, setAsk] = useState<{ i: number; step: string; done: (b: Blob | null | 'skip') => void } | null>(null);
   const sugg = useAsync(() => tagSuggestions());
   const stop = useRef(false);
+  const tagsRef = useRef<string[][]>([]);
+  tagsRef.current = shots.map((x) => x.tags);
+  const setShotTags = (i: number, t: string[]) => setShots((all) => all.map((x, j) => (j === i ? { ...x, tags: t } : x)));
   const urls = useRef<string[]>([]);
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
@@ -293,18 +296,18 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
     let saved = 0;
     try {
       for (let i = 0; i < shots.length && !stop.current; i++) {
-        const { file: f, tags } = shots[i], step = `${i + 1} of ${shots.length}`;
+        const f = shots[i].file, step = `${i + 1} of ${shots.length}`;
         setStatus(`${step}…`);
         let blob: Blob | null | 'skip' = f;
         if (clean) {
           blob = review ? null : await autoClean(f).catch(() => null);
-          if (!blob) blob = await new Promise<Blob | null | 'skip'>((done) => setAsk({ file: f, step, done }));
+          if (!blob) blob = await new Promise<Blob | null | 'skip'>((done) => setAsk({ i, step, done }));
           setAsk(null);
           if (blob === 'skip') continue;
           if (!blob) break;
         }
         const [id] = await importPhotoPages(bookId, [blob as Blob], first != null ? first + saved : null, () => {}, clean);
-        const t = [...allTags, ...tags];
+        const t = [...allTags, ...(tagsRef.current[i] ?? [])];
         if (t.length && id) await setTags('book_pages', id, t).catch(() => toast('Could not save tags'));
         saved++;
       }
@@ -330,7 +333,8 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
               <button type="button" className="block" aria-label={`Tag photo ${i + 1}`} onClick={() => setTagging(i)}>
                 <img src={x.url} alt={`Photo ${i + 1}`} className="h-20 w-16 rounded-md object-cover" />
               </button>
-              <span className="pointer-events-none absolute bottom-0.5 left-1 text-xs font-bold text-white" style={{ textShadow: '0 1px 2px #000' }}>{i + 1}{x.tags.length ? ` · #${x.tags.length}` : ''}</span>
+              <span className="pointer-events-none absolute top-0.5 left-1 text-xs font-bold text-white" style={{ textShadow: '0 1px 2px #000' }}>{i + 1}</span>
+              <button type="button" className="btn small mt-1 w-16 justify-center truncate px-1 text-xs" onClick={() => setTagging(i)}><Tag size={11} />{x.tags.length ? x.tags.map((t) => `#${t}`).join(' ') : 'Tags'}</button>
               <button className="btn small icon absolute -top-1.5 -right-1.5" aria-label={`Remove photo ${i + 1}`} onClick={() => setShots(shots.filter((_, j) => j !== i))}><X size={12} /></button>
             </div>
           ))}
@@ -359,13 +363,14 @@ function PhotoImporter({ bookId, nextPage, onDone }: { bookId: string; nextPage:
         <Sheet title={`Photo ${tagging + 1}`} onClose={() => setTagging(null)}>
           <div className="grid gap-3">
             <img src={shots[tagging].url} alt="" className="max-h-[40dvh] justify-self-center rounded-md object-contain" />
-            <TagInput value={shots[tagging].tags} onChange={(t) => setShots(shots.map((x, j) => (j === tagging ? { ...x, tags: t } : x)))} suggestions={sugg.data ?? []} />
+            <TagInput value={shots[tagging].tags} onChange={(t) => setShotTags(tagging, t)} suggestions={sugg.data ?? []} />
             <button className="btn primary justify-self-start" onClick={() => setTagging(null)}>Done</button>
           </div>
         </Sheet>
       )}
-      {ask && (
-        <PagePhotoSheet key={ask.step} file={ask.file} step={shots.length > 1 ? ask.step : undefined}
+      {ask && shots[ask.i] && (
+        <PagePhotoSheet key={ask.step} file={shots[ask.i].file} step={shots.length > 1 ? ask.step : undefined}
+          tags={shots[ask.i].tags} onTags={(t) => setShotTags(ask.i, t)} tagSuggestions={sugg.data ?? []}
           onUse={ask.done} onSkip={ask.done} onLeaveOut={() => ask.done('skip')} onClose={() => ask.done(null)} />
       )}
     </section>
