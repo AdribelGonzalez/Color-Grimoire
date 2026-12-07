@@ -676,6 +676,7 @@ export default function PlannerPage() {
                 ) : null,
                 colors: mine ? (
                   <ColorToDrop projectId={project.id} paletteId={project.palette_id} entries={data.entries} brush={brush} onPaletteChange={reload}
+                    usedBlendIds={pins.flatMap((p) => (p.blend?.id && !p.blend.pattern ? [p.blend.id] : []))}
                     onPick={(b) => { setBrush(b); if (!b.blend && tappedTwice('c:' + b.label + b.hex)) { const e = findEntry(b.label, b.hex); if (e) setColorSheet(e); } }} />
                 ) : null,
                 legend: (
@@ -879,20 +880,22 @@ async function copyToMine(project: Project, pins: Pin[]): Promise<string> {
    On a laptop they sit beside the page; drag one by its handle to reorder, fold any of them away.
    Remembered on this device. */
 type ModId = 'search' | 'colors' | 'legend' | 'sections' | 'inspiration';
-const MOD_IDS: ModId[] = ['search', 'colors', 'legend', 'sections', 'inspiration'];
+const MOD_IDS: ModId[] = ['legend', 'search', 'colors', 'sections', 'inspiration'];
 const MOD_NAME: Record<ModId, string> = { search: 'Search', colors: 'Colors', legend: 'Legend', sections: 'Colors used', inspiration: 'Inspiration' };
-interface Mods { order: ModId[]; folded: ModId[] }
+interface Mods { order: ModId[]; folded: ModId[]; v?: number }
 function useModules(): [Mods, (m: Mods) => void] {
   const [m, setM] = useState<Mods>({ order: MOD_IDS, folded: [] });
   useEffect(() => {
     try {
       const raw = JSON.parse(localStorage.getItem('cg-plan-modules') ?? 'null') as Partial<Mods> | null;
       if (!raw) return;
-      const order = (raw.order ?? []).filter((x): x is ModId => MOD_IDS.includes(x as ModId));
+      let order = (raw.order ?? []).filter((x): x is ModId => MOD_IDS.includes(x as ModId));
+      // v2: the legend moved to the top (right under the page on a phone)
+      if (!raw.v) order = ['legend', ...order.filter((x) => x !== 'legend')];
       setM({ order: [...order, ...MOD_IDS.filter((x) => !order.includes(x))], folded: (raw.folded ?? []).filter((x): x is ModId => MOD_IDS.includes(x as ModId)) });
     } catch {}
   }, []);
-  return [m, (n: Mods) => { setM(n); try { localStorage.setItem('cg-plan-modules', JSON.stringify(n)); } catch {} }];
+  return [m, (n: Mods) => { setM(n); try { localStorage.setItem('cg-plan-modules', JSON.stringify({ ...n, v: 2 })); } catch {} }];
 }
 function PlanModule({ id, mods, setMods, children }: { id: ModId; mods: Mods; setMods: (m: Mods) => void; children: React.ReactNode }) {
   const folded = mods.folded.includes(id);

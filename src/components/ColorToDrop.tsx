@@ -14,6 +14,7 @@ import { blendCss, blendHex, isUsed, toggleUse, PATTERN_SCALES, type PinBlend } 
 import { patternSwatch } from '@/lib/templates/draw';
 import { photoUrl } from '@/lib/library/patterns';
 import { supabase } from '@/lib/supabase';
+import { Search, X } from 'lucide-react';
 import { Flower } from './Flower';
 import { MultiPicker, Picker, type PickerOption } from './Picker';
 import { setsOf } from './SetChooser';
@@ -36,8 +37,10 @@ const readSets = (projectId: string): string[] => {
 };
 const ALL_CAP = 300; // "All my supplies" can be 1000+ flowers: show this many and let search narrow it
 
-export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPaletteChange }: {
+export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPaletteChange, usedBlendIds = [] }: {
   projectId: string;
+  /** blends already filled on this page */
+  usedBlendIds?: string[];
   paletteId: string | null;
   entries: StashEntry[];
   brush: DropBrush | null;
@@ -64,8 +67,20 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
   const [newBlend, setNewBlend] = useState<string | null>(null);
   useEffect(() => {
     const b = newBlend && blends.find((x) => x.id === newBlend);
-    if (b) { setNewBlend(null); onPick({ hex: blendHex(b), label: b.name, blend: b }); }
+    if (b) { setNewBlend(null); keep(b.id!); onPick({ hex: blendHex(b), label: b.name, blend: b }); }
   }, [newBlend, blends, onPick]);
+  // the page's blends: the ones filled on it plus the ones picked for it here (kept per page in this browser)
+  const pageKey = `cg-page-blends-${projectId}`;
+  const [kept, setKept] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(pageKey) || '[]'); } catch { return []; } });
+  const keep = (id: string) => setKept((l) => { if (l.includes(id)) return l; const n = [...l, id]; try { localStorage.setItem(pageKey, JSON.stringify(n)); } catch {} return n; });
+  const unkeep = (id: string) => setKept((l) => { const n = l.filter((x) => x !== id); try { localStorage.setItem(pageKey, JSON.stringify(n)); } catch {} return n; });
+  const pageBlends = useMemo(() => blends.filter((b) => kept.includes(b.id!) || usedBlendIds.includes(b.id!)), [blends, kept, usedBlendIds]);
+  const [findOpen, setFindOpen] = useState(false);
+  const [bq, setBq] = useState('');
+  const foundBlends = useMemo(() => {
+    const t = bq.trim().toLowerCase();
+    return blends.filter((b) => !pageBlends.includes(b) && (!t || b.name.toLowerCase().includes(t) || b.colors.some((c) => (c.code || '').toLowerCase().startsWith(t) || (c.name || '').toLowerCase().includes(t))));
+  }, [blends, pageBlends, bq]);
   // which colors of each blend I last chose, so picking a blend again keeps them
   const [uses, setUses] = useState<Record<string, number[] | undefined>>({});
   function pickBlend(b: PinBlend) {
@@ -226,20 +241,43 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
       {blends.length > 0 && (
         <div className="grid gap-1 rounded-2xl p-2" style={{ border: '2px solid var(--ink)', background: 'var(--lav-soft)' }}>
           <span className="sub text-xs font-semibold">Blends</span>
+          {!pageBlends.length && <p className="sub text-sm">No blends selected</p>}
           <div className="grid max-h-[30dvh] grid-cols-2 gap-1 overflow-auto">
-            {blends.map((b) => {
+            {pageBlends.map((b) => {
               const on = !!b.id && brush?.blend?.id === b.id;
               return (
-                <button key={b.id} className="swatch-btn !justify-items-stretch !gap-1 !px-1.5" aria-pressed={on}
+                <button key={b.id} className="swatch-btn relative !justify-items-stretch !gap-1 !px-1.5" aria-pressed={on}
                   title={b.colors.map((c) => c.code || c.name).join(' → ')}
                   style={on ? { borderColor: 'var(--ink)', background: 'var(--card)' } : undefined}
                   onClick={() => pickBlend(b)}>
                   <span className="block h-4 rounded-full" style={{ background: blendCss(b.colors.map((c) => c.hex)), border: '2px solid var(--ink)' }} />
                   <small className="!text-[.8rem] font-semibold" style={{ color: 'var(--ink)' }}>{b.name}</small>
+                  {!usedBlendIds.includes(b.id!) && (
+                    <span role="button" tabIndex={0} aria-label={`Remove ${b.name}`} className="absolute top-0.5 right-1 opacity-60"
+                      onClick={(e) => { e.stopPropagation(); unkeep(b.id!); }}><X size={13} /></span>
+                  )}
                 </button>
               );
             })}
           </div>
+          <button type="button" className="filter justify-self-start" aria-expanded={findOpen} onClick={() => setFindOpen(!findOpen)}>
+            <Search size={14} /> Find a blend
+          </button>
+          {findOpen && (
+            <div className="grid gap-1">
+              <input className="input" type="search" placeholder="Blend name or code" value={bq} onChange={(e) => setBq(e.target.value)} />
+              <div className="grid max-h-[30dvh] grid-cols-2 gap-1 overflow-auto">
+                {foundBlends.map((b) => (
+                  <button key={b.id} className="swatch-btn !justify-items-stretch !gap-1 !px-1.5" title={b.colors.map((c) => c.code || c.name).join(' → ')}
+                    onClick={() => { keep(b.id!); pickBlend(b); setBq(''); setFindOpen(false); }}>
+                    <span className="block h-4 rounded-full" style={{ background: blendCss(b.colors.map((c) => c.hex)), border: '2px solid var(--ink)' }} />
+                    <small className="!text-[.8rem] font-semibold" style={{ color: 'var(--ink)' }}>{b.name}</small>
+                  </button>
+                ))}
+                {!foundBlends.length && <p className="sub col-span-2 text-sm">No blends</p>}
+              </div>
+            </div>
+          )}
           {brush?.blend && !brush.blend.pattern && (
             <div className="grid gap-1 border-t-2 pt-1.5" style={{ borderColor: 'var(--ink)' }}>
               <span className="sub text-xs"><b>{brush.blend.name}</b>: tap a color to leave it out of the next areas you fill.</span>
