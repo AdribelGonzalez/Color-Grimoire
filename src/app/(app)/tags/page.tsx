@@ -292,10 +292,15 @@ export default function TagsPage() {
   );
 }
 
+/** A result row scrolls sideways; past VIEW_ALL items it gets "View all", which wraps it into a grid. */
+const VIEW_ALL = 12;
 function Section({ icon, title, count, children }: { icon: React.ReactNode; title: string; count: number; children: React.ReactNode }) {
+  const [all, setAll] = useState(false);
   return (
-    <section className="card grid grid-cols-1 gap-3 [&>*]:min-w-0">
-      <h2 className="flex items-center gap-2 text-[1.6rem]">{icon}{title} <span className="sub text-base font-normal">{count}</span></h2>
+    <section className="card grid grid-cols-1 gap-3 [&>*]:min-w-0" data-all={all || undefined}>
+      <h2 className="flex items-center gap-2 text-[1.6rem]">{icon}{title} <span className="sub text-base font-normal">{count}</span>
+        {count > VIEW_ALL && <button type="button" className="link-btn ml-auto" onClick={() => setAll(!all)}>{all ? 'Show less' : 'View all'}</button>}
+      </h2>
       {children}
     </section>
   );

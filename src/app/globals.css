@@ -400,3 +400,7 @@ summary::-webkit-details-marker { display: none; }
 .seg-mini button { padding: 4px 9px; font-size: 0.8rem; font-weight: 700; color: var(--ink-soft); background: transparent; }
 .seg-mini button + button { border-left: 2px solid var(--ink); }
 .seg-mini button[aria-pressed="true"] { background: var(--lav); color: var(--ink); }
+
+/* "View all" on a long sideways row: a quiet text button, and the row wraps into a grid */
+.link-btn { background: none; border: 0; padding: 2px 4px; font-family: var(--font-body); font-size: .9rem; font-weight: 700; color: var(--lav-deep); text-decoration: underline; text-underline-offset: 3px; }
+[data-all] .scroll-x { flex-wrap: wrap; overflow: visible; }
