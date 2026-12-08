@@ -189,7 +189,7 @@ export default function TagsPage() {
                   {hit.patterns.map((p) => (
                     <Link key={p.id} href={`/patterns?tag=${encodeURIComponent(p.tags.find((t) => sel.includes(t.toLowerCase())) ?? sel[0])}`} className="grid w-[96px] shrink-0 gap-1 no-underline" style={{ color: 'var(--ink)' }}>
                       <div className="overflow-hidden rounded-xl" style={{ border: '2px solid var(--ink)' }}
-                        dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%">${patternSwatch(p.spec, photoUrl(p.image_path, () => setArt((v) => v + 1)), 0.5, 0.5, 119, 119, 9, false)}</svg>` }} />
+                        dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%">${patternSwatch(p.spec, photoUrl(p.image_path, () => setArt((v) => v + 1)), 0.5, 0.5, 119, 119, 9, false, true)}</svg>` }} />
                       <span className="line-clamp-2 text-xs leading-tight font-semibold">{p.name}</span>
                     </Link>
                   ))}

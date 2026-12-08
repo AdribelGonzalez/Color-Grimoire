@@ -137,7 +137,7 @@ function Preview({ i, bump }: { i: Item; bump: () => void }) {
   );
   if (i.kind === 'pattern') {
     const p = i.it;
-    return <div className="lb-thumb" dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">${patternSwatch(p.spec, photoUrl(p.image_path, bump), 0.5, 0.5, 119, 119, 9, false)}</svg>` }} />;
+    return <div className="lb-thumb" dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">${patternSwatch(p.spec, photoUrl(p.image_path, bump), 0.5, 0.5, 119, 119, 9, false, true)}</svg>` }} />;
   }
   return <><div className="lb-grad" style={{ background: gradCss(i.it.colors) }} /><Spots cols={i.it.colors} /></>;
 }

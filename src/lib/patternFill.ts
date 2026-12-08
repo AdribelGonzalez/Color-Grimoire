@@ -6,7 +6,7 @@ import { signedUrl } from './supabase';
 import { patternArt } from './templates/draw';
 
 const PAGE_PT = 612; // a letter page across, in the pattern's units (1/72 in)
-const PIC_PT = 122; // a picture pattern repeats at the size of its square on a pattern card
+const PIC_PT = 122; // a picture pattern repeats at the width of its box on a pattern card (square or wide, as cropped)
 
 const cache = new Map<string, Promise<Uint8ClampedArray | null>>();
 
@@ -38,8 +38,8 @@ async function texture(w: number, h: number, p: PatternLook): Promise<Uint8Clamp
     const img = await loadImg(src);
     const pat = g.createPattern(img, 'repeat');
     if (!pat) return null;
-    const side = PIC_PT * px;
-    pat.setTransform(new DOMMatrix().scale(side / img.naturalWidth, side / img.naturalHeight));
+    const k = (PIC_PT * px) / img.naturalWidth; // the same both ways, so a wide picture stays wide
+    pat.setTransform(new DOMMatrix().scale(k, k));
     g.fillStyle = pat;
     g.fillRect(0, 0, w, h);
   } else return null;

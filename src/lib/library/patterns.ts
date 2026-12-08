@@ -1,6 +1,6 @@
 'use client';
-// The pattern library: a picture of a pattern (cropped to a square and saved small, like the
-// Inspiration board) or one made here (dots, stripes, gingham, plaid, zigzag, waves, scales, or my shapes).
+// The pattern library: a picture of a pattern (cropped to the shape of the card it's for, a square for the
+// tall card or a wide box for the small one, and saved small, like the Inspiration board) or one made here (dots, stripes, gingham, plaid, zigzag, waves, scales, or my shapes).
 // A picture keeps the colors found in it, so it can be matched again to another marker set later.
 import { rgbToHex, rgbToLab, type Lab, type RGB } from '@/lib/color';
 import { currentUserId, removeImage, signedUrl, supabase, uploadImage } from '@/lib/supabase';
@@ -120,24 +120,31 @@ export function photoUrl(path: string | null, onReady: () => void): string | nul
 }
 
 // ------------------------------------------------------------------ a picture: crop to the pattern, find its colors, match them to my markers
-export interface Crop { cx: number; cy: number; side: number }
+/** The crop box: its middle, its height (side) and its shape (ar = width ÷ height: 1 for the tall card's
+ *  square, wider for the small card's box, so what's in the box is exactly what the card shows). */
+export interface Crop { cx: number; cy: number; side: number; ar: number }
 type Img = HTMLImageElement | ImageBitmap;
 export const dims = (img: Img) => ('naturalWidth' in img ? [img.naturalWidth, img.naturalHeight] : [img.width, img.height]);
+/** The crop, drawn with its longer side S pixels. */
 export function cropCanvas(img: Img, c: Crop, S = 640): HTMLCanvasElement {
   const cv = document.createElement('canvas');
-  cv.width = cv.height = S;
+  cv.width = Math.round(c.ar >= 1 ? S : S * c.ar);
+  cv.height = Math.round(c.ar >= 1 ? S / c.ar : S);
   const g = cv.getContext('2d')!;
   g.imageSmoothingQuality = 'high';
-  g.drawImage(img as CanvasImageSource, c.cx - c.side / 2, c.cy - c.side / 2, c.side, c.side, 0, 0, S, S);
+  const w = c.side * c.ar;
+  g.drawImage(img as CanvasImageSource, c.cx - w / 2, c.cy - c.side / 2, w, c.side, 0, 0, cv.width, cv.height);
   return cv;
 }
-export const wholeCrop = (img: Img, part = 0.7): Crop => { const [W, H] = dims(img), m = Math.min(W, H); return { cx: W / 2, cy: H / 2, side: m * part }; };
+/** The tallest crop of this shape that fits the picture. */
+export const maxSide = (img: Img, ar: number) => { const [W, H] = dims(img); return Math.min(H, W / ar); };
+export const wholeCrop = (img: Img, part = 0.7, ar = 1): Crop => { const [W, H] = dims(img); return { cx: W / 2, cy: H / 2, side: maxSide(img, ar) * part, ar }; };
 export function clampCrop(img: Img, c: Crop): Crop {
-  const [W, H] = dims(img), side = Math.min(c.side, W, H);
-  return { side, cx: Math.max(side / 2, Math.min(W - side / 2, c.cx)), cy: Math.max(side / 2, Math.min(H - side / 2, c.cy)) };
+  const [W, H] = dims(img), side = Math.min(c.side, maxSide(img, c.ar)), w = side * c.ar;
+  return { side, ar: c.ar, cx: Math.max(w / 2, Math.min(W - w / 2, c.cx)), cy: Math.max(side / 2, Math.min(H - side / 2, c.cy)) };
 }
-/** The cropped square, small (WebP, JPEG where WebP isn't there), ready to upload. */
-export function squareBlob(cv: HTMLCanvasElement): Promise<Blob> {
+/** The cropped picture, small (WebP, JPEG where WebP isn't there), ready to upload. */
+export function cropBlob(cv: HTMLCanvasElement): Promise<Blob> {
   const to = (type: string) => new Promise<Blob | null>((res) => cv.toBlob(res, type, 0.84));
   return to('image/webp').then((b) => (b && b.type === 'image/webp' ? b : to('image/jpeg'))).then((b) => { if (!b) throw new Error('Could not save the picture'); return b; });
 }

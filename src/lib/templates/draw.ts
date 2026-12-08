@@ -553,12 +553,14 @@ export function patternArt(sp: PatSpec, W: number, H: number, bw: boolean): stri
   }
   return `<defs>${defs}</defs>` + o;
 }
-/** The pattern, or the picture, in a rounded box. photo: the picture's URL (undefined while it loads). */
-export function patternSwatch(spec: PatSpec | null, photo: string | null | undefined, x: number, y: number, w: number, h: number, rx: number, bw: boolean): string {
+/** The pattern, or the picture, in a rounded box. photo: the picture's URL (undefined while it loads).
+ *  The picture fills the box (a card's box has the picture's own shape); whole: show all of it instead, on
+ *  white (for square thumbnails, where a wide picture would lose its sides). */
+export function patternSwatch(spec: PatSpec | null, photo: string | null | undefined, x: number, y: number, w: number, h: number, rx: number, bw: boolean, whole = false): string {
   const id = 'tgc' + hash(`${x},${y},${w},${h},${rx}`);
   let inner: string;
   if (!spec) {
-    inner = photo ? `<image href="${esc(photo)}" x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" preserveAspectRatio="xMidYMid slice"/>`
+    inner = photo ? `<image href="${esc(photo)}" x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" preserveAspectRatio="xMidYMid ${whole ? 'meet' : 'slice'}"/>`
       : `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f1edf6"/>` + T(x + w / 2, y + h / 2 + 3, photo === undefined ? 'loading…' : 'picture', 9, LABEL, { anchor: 'middle', fill: '#9a90aa' });
   } else {
     inner = (spec.bg && !bw ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${spec.bg.hex}"/>` : '') + `<g transform="translate(${x},${y})">${patternArt(spec, w, h, bw)}</g>`;
@@ -569,11 +571,13 @@ export function patternSwatch(spec: PatSpec | null, photo: string | null | undef
 export interface PatternSlot { name: string; spec: PatSpec | null; photo?: string | null; colors: (TColor | null)[]; blank?: boolean; foot?: string }
 /** How many color spots a pattern card has room for. */
 export const PATTERN_SPOTS = (tall: boolean) => (tall ? 10 : 6);
+/** The pattern's box on each card, in points: the small card's is wide, the tall card's is square (the picture crop matches it). */
+export const PATTERN_BOX = (tall: boolean) => ({ w: 122, h: tall ? 122 : 80 });
 /** Pattern card: small (1 square, up to 6 colors) or tall (2 squares, up to 10). B&W prints a made pattern as outlines to color in; a picture always prints in color. */
 export function patternCard(p: PatternSlot, tall: boolean, ctx: Ctx): string {
   const f = FONTS[ctx.font], w = 144, h = tall ? 378 : 189, bw = isBW(ctx.mode) && !!p.spec;
   // a small card with two rows of colors and a set footer: the pattern gives up a little height for the footer
-  const sh = tall ? 176 : p.foot && p.colors.length > 3 ? 72 : 80;
+  const sh = tall ? PATTERN_BOX(true).h : p.foot && p.colors.length > 3 ? 72 : PATTERN_BOX(false).h;
   let s = '';
   if (p.name) {
     const lx = 11 + ratio('Pattern', LABEL) * 7.8 + 5;
@@ -591,10 +595,11 @@ export function patternCard(p: PatternSlot, tall: boolean, ctx: Ctx): string {
   if (!tall) {
     if (p.foot) s += setFoot(w / 2, h - 8, p.foot, w - 22, 'middle').svg;
   } else {
+    // two columns of 5, spread over the room under the square
     cols.forEach((c, j) => {
-      const x0 = 11 + Math.floor(j / 5) * 61, cy = 28 + sh + 18 + (j % 5) * 27;
-      s += swatch(x0 + 9, cy, 17, c, j, ctx);
-      s += c ? codeName(x0 + 21, cy, 61 - 24, c, 8, 5.2, ctx) : dots(x0 + 21, cy + 4.6, x0 + 61 - 5, cy + 4.6);
+      const x0 = 11 + Math.floor(j / 5) * 61, cy = 28 + sh + 21 + (j % 5) * 36;
+      s += swatch(x0 + 10, cy, 19, c, j, ctx);
+      s += c ? codeName(x0 + 23, cy, 61 - 26, c, 8.4, 5.4, ctx) : dots(x0 + 23, cy + 4.8, x0 + 61 - 5, cy + 4.8);
     });
     s += notesRow(11, h - 11, w - 11, p.foot);
   }

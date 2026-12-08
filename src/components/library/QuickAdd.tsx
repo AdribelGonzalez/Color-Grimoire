@@ -59,7 +59,7 @@ export default function QuickAdd({ pal, onBlend, onPattern }: { pal?: string; on
       )}
       {open === 'pic' && m && (
         <PictureImport p={null} pal={pal} m={m} set={set} ctx={ctx} toast={toast} onClose={close} onDelete={nothing}
-          onSaved={(p, add) => { onPattern?.(p.id); done('pattern', p.id, p.name, add); }} />
+          onSaved={(p, add, tall) => { onPattern?.(p.id); done('pattern', p.id, p.name, add, tall); }} />
       )}
         {toastNode}
       </>, document.body)}

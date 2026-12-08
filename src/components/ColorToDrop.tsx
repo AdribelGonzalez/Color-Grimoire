@@ -209,7 +209,7 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
               <button className="swatch-btn !p-1" aria-pressed={!!patOn} aria-label="Fill with the pattern" onClick={() => pickPatternFill()}
                 style={patOn ? { borderColor: 'var(--ink)', background: 'var(--card)' } : undefined}>
                 <span className="block h-[104px] w-[104px] overflow-hidden rounded-xl" style={{ lineHeight: 0, border: '2px solid var(--ink)' }}
-                  dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 120 120" width="104" height="104" xmlns="http://www.w3.org/2000/svg">${patternSwatch(pattern.spec, patPhoto, 0.5, 0.5, 119, 119, 0, false)}</svg>` }} />
+                  dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 120 120" width="104" height="104" xmlns="http://www.w3.org/2000/svg">${patternSwatch(pattern.spec, patPhoto, 0.5, 0.5, 119, 119, 0, false, true)}</svg>` }} />
               </button>
               {patOn && (
                 <div className="flex gap-0.5">

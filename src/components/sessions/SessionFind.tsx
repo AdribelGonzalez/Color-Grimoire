@@ -190,7 +190,7 @@ export function SessionFind({ src, insp, using, paper, has, onAdd, onCard }: {
       if (ok(b.name, cs.map((c) => c.code), [b.card_label ?? ''])) out.push({ t: 'blend', id: b.id, name: b.name, kind: `Blend · ${cs.length} colors`, dots: cs.map((c) => c.hex) });
     }
     for (const p of src.patterns.values()) if (ok(p.name, p.colors.map((c) => c.code), p.tags)) out.push({ t: 'pattern', id: p.id, name: p.name, kind: `Pattern${p.colors.length ? ` · ${p.colors.length} colors` : ''}`, dots: p.colors.map((c) => c.hex),
-      thumb: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">${patternSwatch(p.spec, photoUrl(p.image_path, bumpArt), 0.5, 0.5, 119, 119, 9, false)}</svg>` });
+      thumb: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">${patternSwatch(p.spec, photoUrl(p.image_path, bumpArt), 0.5, 0.5, 119, 119, 9, false, true)}</svg>` });
     return out.slice(0, 20);
   }, [src, toks, art]); // eslint-disable-line react-hooks/exhaustive-deps
 

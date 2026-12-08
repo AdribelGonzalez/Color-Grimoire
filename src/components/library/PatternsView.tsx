@@ -1,5 +1,6 @@
 'use client';
-// Patterns: patterns I drew, saved from online or a book, or made here. A picture is cropped to a square,
+// Patterns: patterns I drew, saved from online or a book, or made here. A picture is cropped to the shape of
+// the card it's for (a square for the tall card, a wide box for the small one, room for two shapes side by side),
 // its main colors are found (leaving out the white paper and black lines) and matched to my closest
 // markers; the colors found are kept so it can be matched again to another set. The pattern maker
 // makes simple repeats (dots, stripes, gingham, plaid, zigzag, waves, scales, or my shapes) that can also
@@ -17,10 +18,10 @@ import { TagInput } from '@/components/TagInput';
 import { ViewToggle, useView } from '@/components/ViewToggle';
 import { tagKey } from '@/lib/tagMatch';
 import { savePalette } from '@/lib/palettes';
-import { SH, isBW, patternArt, patternCard, patternSwatch, shapePaths, type Ctx, type Mode } from '@/lib/templates/draw';
+import { PATTERN_BOX, SH, isBW, patternArt, patternCard, patternSwatch, shapePaths, type Ctx, type Mode } from '@/lib/templates/draw';
 import {
-  FROM, FROM_TXT, LAYOUTS, PTAGS, SIMPLE, clampCrop, copyPattern, loadFriendPatterns, cropCanvas, deletePattern, dims, forgetPicture, loadPatterns, matchAll, photoColors, photoUrl,
-  restorePattern, savePattern, setPatternColors, squareBlob, wholeCrop, type Crop, type Found, type PFrom, type PSpec, type Pattern, type Pick,
+  FROM, FROM_TXT, LAYOUTS, PTAGS, SIMPLE, clampCrop, copyPattern, loadFriendPatterns, cropBlob, cropCanvas, deletePattern, dims, forgetPicture, loadPatterns, matchAll, maxSide, photoColors, photoUrl,
+  restorePattern, savePattern, setPatternColors, wholeCrop, type Crop, type Found, type PFrom, type PSpec, type Pattern, type Pick,
 } from '@/lib/library/patterns';
 import { closeness, dE, labOf, loadMarkers, missingOf, plain, swapToSet, tableMissing, useColoringWith, type LColor, type Markers, type MSet } from '@/lib/library/markers';
 import type { Lab } from '@/lib/color';
@@ -195,7 +196,7 @@ function PatternTile({ p, set, photo, onTap, onEdit, onPalette, onSwap, onShared
   const miss = set ? missingOf(p.colors, set).length : 0;
   return (
     <div className={`lb-tile${miss ? ' dim' : ''}`} onClick={onTap}>
-      <div className="lb-thumb" dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">${patternSwatch(p.spec, photo, 0.5, 0.5, 119, 119, 9, false)}</svg>` }} />
+      <div className="lb-thumb" dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">${patternSwatch(p.spec, photo, 0.5, 0.5, 119, 119, 9, false, true)}</svg>` }} />
       <b>{p.name}</b>
       <small>{FROM_TXT[p.source]}{p.link ? ` · 🔗 ${shortLink(p.link)}` : ''}{p.tags.length ? ' · ' + p.tags.join(', ') : ''}</small>
       <Spots cols={p.colors} />
@@ -218,10 +219,14 @@ function PatternTile({ p, set, photo, onTap, onEdit, onPalette, onSwap, onShared
 // ------------------------------------------------------------------ a picture: crop to the pattern, find its colors, match them to my markers
 type Img = HTMLImageElement | ImageBitmap;
 type FoundL = Found & { lab: Lab };
+/** The crop box's shape (width ÷ height) for the small or the tall card: the same as the card's pattern box. */
+const arOf = (tall: boolean) => { const b = PATTERN_BOX(tall); return b.w / b.h; };
 export function PictureImport({ p, pal, m, set, ctx, toast, onClose, onSaved, onDelete }: {
-  p: Pattern | null; pal?: string; m: Markers; set: MSet | null; ctx: Ctx; toast: Toast; onClose: () => void; onSaved: (p: Pattern, add: boolean) => void; onDelete: (p: Pattern) => void;
+  p: Pattern | null; pal?: string; m: Markers; set: MSet | null; ctx: Ctx; toast: Toast; onClose: () => void; onSaved: (p: Pattern, add: boolean, tall: boolean) => void; onDelete: (p: Pattern) => void;
 }) {
   const [img, setImg] = useState<Img | null>(null);
+  // which card it's for: the tall card's pattern box is square, the small card's is wide (two shapes side by side)
+  const [tall, setTall] = useState(false);
   const [view, setView] = useState<string | null>(null);
   const [crop, setCrop] = useState<Crop | null>(null);
   const [k, setK] = useState(5);
@@ -267,13 +272,15 @@ export function PictureImport({ p, pal, m, set, ctx, toast, onClose, onSaved, on
   }, [stash.data, set]);
   const addTyped = (h: CodeHit) => setTyped((t) => (t.some((c) => c.key === h.entry.key) ? t : [...t, { key: h.entry.key, code: h.entry.code || h.entry.name || '', hex: h.entry.hex!, name: h.entry.name || '' }]));
 
-  // a picture to start from: a new file, or the saved square when editing
+  // a picture to start from: a new file, or the saved one when editing (a square one is for the tall card)
   async function open(blob: Blob, fileName = '', saved = false) {
     try {
       const bm = await loadBitmap(blob);
+      const [bw, bh] = dims(bm), t = saved ? bw / bh < 1.2 : tall;
+      if (saved) setTall(t);
       setImg(bm);
       setView(URL.createObjectURL(blob));
-      setCrop(wholeCrop(bm, saved ? 1 : 0.7));
+      setCrop(wholeCrop(bm, saved ? 1 : 0.7, arOf(t)));
       setNewPhoto(!saved);
       if (!name.trim() && fileName) setName(fileName);
     } catch { toast("That file didn't open as a picture. Try a JPG, PNG or HEIC photo.", undefined, true); }
@@ -329,16 +336,16 @@ export function PictureImport({ p, pal, m, set, ctx, toast, onClose, onSaved, on
     if (!img || !crop || busy) return;
     setBusy(true);
     try {
-      const blob = newPhoto ? await squareBlob(cropCanvas(img, crop, 640)) : null;
+      const blob = newPhoto ? await cropBlob(cropCanvas(img, crop, 640)) : null;
       const out = await savePattern({
         id: p?.id ?? null, name: finalName, source: from, link: from === 'online' || from === 'book' ? link.trim() || null : null, tags: [...tags],
         image_path: p?.image_path ?? null, found: kept.map((x) => ({ hex: found[x.i].hex, share: +found[x.i].share.toFixed(3) })), colors: [...kept.map((x) => plain(x.c)), ...typed.map(plain)], spec: null,
       }, blob);
-      onSaved(out, add);
+      onSaved(out, add, tall);
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not save it', undefined, true); setBusy(false); }
   }
 
-  // the square: drag it, or tap where it should go
+  // the crop box: drag it, or tap where it should go
   const [W, H] = img ? dims(img) : [1, 1];
   const scaleOf = () => W / Math.max(1, wrapRef.current?.querySelector('img')?.clientWidth ?? W);
   const onDown = (e: React.PointerEvent) => {
@@ -362,7 +369,15 @@ export function PictureImport({ p, pal, m, set, ctx, toast, onClose, onSaved, on
     setCrop(clampCrop(img, { ...crop, cx: d.cx + (e.clientX - d.x) * d.k, cy: d.cy + (e.clientY - d.y) * d.k }));
   };
   const onUp = () => { if (drag.current) { drag.current = null; setDragging(false); } };
-  const minSide = Math.min(W, H), pct = crop ? Math.round((crop.side / minSide) * 100) : 70;
+  const pct = img && crop ? Math.round((crop.side / maxSide(img, crop.ar)) * 100) : 70;
+  // switching cards changes the box's shape; it keeps its middle and its size on the slider
+  function pickCard(t: boolean) {
+    if (t === tall) return;
+    setTall(t);
+    if (!img || !crop) return;
+    setNewPhoto(true);
+    setCrop(clampCrop(img, { ...crop, ar: arOf(t), side: (pct / 100) * maxSide(img, arOf(t)) }));
+  }
 
   const main = !img ? (
     <>
@@ -378,15 +393,19 @@ export function PictureImport({ p, pal, m, set, ctx, toast, onClose, onSaved, on
   ) : (
     <>
       <h3>1. Crop</h3>
+      <div className="tp-chips"><span className="sub">For a:</span>
+        <button className="filter" aria-pressed={!tall} onClick={() => pickCard(false)}>Small card · wide box</button>
+        <button className="filter" aria-pressed={tall} onClick={() => pickCard(true)}>Tall card · square</button>
+      </div>
       <div className="lb-croparea">
         <div className="lb-cropwrap" ref={wrapRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {view && <img src={view} alt="Your picture" draggable={false} />}
-          {crop && <div className="lb-cbox" style={{ left: `${((crop.cx - crop.side / 2) / W) * 100}%`, top: `${((crop.cy - crop.side / 2) / H) * 100}%`, width: `${(crop.side / W) * 100}%`, height: `${(crop.side / H) * 100}%` }} />}
+          {crop && <div className="lb-cbox" style={{ left: `${((crop.cx - (crop.side * crop.ar) / 2) / W) * 100}%`, top: `${((crop.cy - crop.side / 2) / H) * 100}%`, width: `${((crop.side * crop.ar) / W) * 100}%`, height: `${(crop.side / H) * 100}%` }} />}
         </div>
       </div>
-      <label className="lb-rng"><span>Square size</span>
-        <input type="range" min={15} max={100} value={pct} onChange={(e) => { if (img && crop) { setNewPhoto(true); setCrop(clampCrop(img, { ...crop, side: (+e.target.value / 100) * minSide })); } }} />
+      <label className="lb-rng"><span>{tall ? 'Square size' : 'Box size'}</span>
+        <input type="range" min={15} max={100} value={pct} onChange={(e) => { if (img && crop) { setNewPhoto(true); setCrop(clampCrop(img, { ...crop, side: (+e.target.value / 100) * maxSide(img, crop.ar) })); } }} />
         <span>{pct}%</span></label>
       {!p && <div className="lb-row"><button className="btn small" onClick={() => { setImg(null); setView(null); setFound([]); setPicks([]); setShot(null); }}>Use a different picture</button></div>}
       <h3>2. Colors</h3>
@@ -457,7 +476,7 @@ export function PictureImport({ p, pal, m, set, ctx, toast, onClose, onSaved, on
       side={img ? <>
         <b>Your pattern card</b>
         <ModeChips mode={mode} setMode={setMode} />
-        <CardSvg w={144} h={189} body={patternCard({ name: finalName, spec: null, photo: shot, colors: cardColors }, false, { ...ctx, mode })} scale={1.6} />
+        <CardSvg w={144} h={tall ? 378 : 189} body={patternCard({ name: finalName, spec: null, photo: shot, colors: cardColors }, tall, { ...ctx, mode })} scale={tall ? 1.05 : 1.6} />
       </> : byPal && palName ? <><b>Palette</b><span className="sub">{palName}</span><Spots cols={typed} /></> : null}
       foot={<>
         <span>{p ? <button className="btn small lb-del" onClick={() => onDelete(p)}>🗑 Delete this pattern</button> : <span />}</span>
