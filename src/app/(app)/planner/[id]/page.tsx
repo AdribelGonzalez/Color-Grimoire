@@ -179,7 +179,8 @@ export default function PlannerPage() {
     return clampZoom(s, px - cx * s, py - cy * s);
   });
   const twoFinger = (e: React.PointerEvent) => {
-    if (e.pointerType !== 'touch') return;
+    // (presses on the line tools' bar under the page reach here through the app's structure: not a finger on the page)
+    if (e.pointerType !== 'touch' || !viewRef.current?.contains(e.target as Node)) return;
     const v = viewRef.current!.getBoundingClientRect();
     touches.current.set(e.pointerId, { x: e.clientX - v.left, y: e.clientY - v.top });
     if (touches.current.size === 2) {
@@ -614,7 +615,8 @@ export default function PlannerPage() {
                   className="stage"
                   style={{ transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`, transformOrigin: '0 0' }}
                   onPointerDown={(e) => {
-                    if (showDone || !mine || pinching.current) return;
+                    // only presses on the page itself: the line tools' bar is drawn under the page but passes its presses through here
+                    if (showDone || !mine || pinching.current || !e.currentTarget.contains(e.target as Node)) return;
                     const target = (e.target as HTMLElement).closest('[data-pin]') as HTMLElement | null;
                     e.currentTarget.setPointerCapture(e.pointerId);
                     const pin = target ? pins.find((q) => q.id === target.dataset.pin) : undefined;

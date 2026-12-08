@@ -362,8 +362,11 @@ export const LineLayer = forwardRef<LineLayerHandle, {
     : tool === 'pen'
       ? draft ? 'Tap to add points, drag to curve. Tap the first point to close the shape, the last one to finish.' : 'Tap to place points, drag to pull out a curve.'
       : sel ? 'Drag its points or handles to reshape it, or the line to move it. Tap a point to pick it.' : 'Tap a line to select it.';
+  // (the bar is shown under the page but belongs to this layer, inside the page: its presses must stop here)
+  const stop = (e: React.PointerEvent) => e.stopPropagation();
   const bar = tool && (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl px-2 py-1" style={{ border: '2.5px solid var(--ink)', background: 'var(--lav-soft)' }}>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl px-2 py-1" style={{ border: '2.5px solid var(--ink)', background: 'var(--lav-soft)' }}
+      onPointerDown={stop} onPointerUp={stop} onPointerMove={stop} onPointerCancel={stop}>
       <LineToolIcon tool={tool} />
       <b className="font-[family-name:var(--font-display)] text-lg leading-none">{LINE_TOOLS.find((t) => t.tool === tool)!.name}</b>
       <span className="sub min-w-0 flex-1 text-xs">{hint}</span>
