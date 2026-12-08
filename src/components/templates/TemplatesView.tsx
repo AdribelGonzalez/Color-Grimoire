@@ -9,7 +9,7 @@ import { Flower } from '@/components/Flower';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
 import { CardPicker, PrintSheet, RoomNote, SheetPreview, SheetPrintOut, SheetToast, usePrintSheet, type PickTab } from '@/components/templates/PrintSheet';
 import {
-  CARD_SIZES, FONTS, FONT_LOADS, MODES, PAGE_MODES, MY_SHAPES, PAPERS, PATTERN_SPOTS, PER_SHEET, SH, SIZES, assignShapes, assignTile, blankPage, blendCard,
+  CARD_SIZES, FONTS, FONT_LOADS, MODES, PAGE_MODES, cardMode, MY_SHAPES, PAPERS, PATTERN_SPOTS, PER_SHEET, SH, SIZES, assignShapes, assignTile, blankPage, blendCard,
   clearMeasure, inchOf, paletteCard, shapePaths, sizeFor, svgCard, type Ctx, type FontKey, type Mode, type PaperKey,
 } from '@/lib/templates/draw';
 import { loadSources, type Sources } from '@/lib/templates/sources';
@@ -189,7 +189,7 @@ export function TemplatesView({ data = REAL }: { data?: TemplateData }) {
                     {colors.map((c, i) => <figure key={i} title={`${c.code} · ${c.name}`}><Flower hex={c.hex} size={40} /><figcaption>{c.code || '·'}</figcaption></figure>)}
                   </div>
                 )}
-                <div className="tp-row mt-3"><b>Print as</b><div className="tp-opts">{(Object.entries(MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode" aria-pressed={style.mode === v} onClick={() => setStyle({ mode: v })}>{l}</button>)}</div></div>
+                <div className="tp-row mt-3"><b>Print as</b><div className="tp-opts">{(Object.entries(MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode" aria-pressed={cardMode(style.mode) === v} onClick={() => setStyle({ mode: v })}>{l}</button>)}</div></div>
                 <div className="tp-row"><b>Code font</b><div className="tp-opts">{(Object.keys(FONTS) as FontKey[]).map((k) => (
                   <button key={k} className="mode" aria-pressed={style.font === k} onClick={() => setStyle({ font: k })}><span style={{ fontFamily: `'${k}'`, fontWeight: FONTS[k].w }}>{sampleCode}</span> {k}</button>
                 ))}</div></div>
@@ -370,7 +370,7 @@ function SheetSharing({ onStyle, onBlanks }: { onStyle: (s: Style, paper: PaperK
             <div className="flex flex-wrap gap-1">
               {(st.set.length ? st.set : ['flower']).map((k) => <svg key={k} width="32" height="32" viewBox="0 0 24 24" aria-label={SH.labels[k]} dangerouslySetInnerHTML={{ __html: shapePaths(k, 'none', 1.4, 'currentColor') }} />)}
             </div>
-            <p className="sub text-sm">{MODES[st.mode]} · {st.font} font · {PAPERS[f.saved.paper].label} paper · {cards} card{cards === 1 ? '' : 's'} on their sheet{blanks.length ? `, ${blanks.length} blank` : ''}</p>
+            <p className="sub text-sm">{MODES[cardMode(st.mode)]} · {st.font} font · {PAPERS[f.saved.paper].label} paper · {cards} card{cards === 1 ? '' : 's'} on their sheet{blanks.length ? `, ${blanks.length} blank` : ''}</p>
             <div className="tp-opts">
               <button className="btn small primary" onClick={() => onStyle(st, f.saved.paper)}>Use their shapes &amp; style</button>
               {blanks.length > 0 && <button className="btn small" onClick={() => onBlanks(blanks)}>＋ Their {blanks.length} blank template{blanks.length === 1 ? '' : 's'} to my basket</button>}

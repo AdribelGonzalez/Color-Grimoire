@@ -5,7 +5,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
-  BLEND_MAX, BLEND_MIN, CARD_SIZES, GAP_CARDS, GAP_SIZE_TXT, MODES, PAGE_MODES, MODE_TXT, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SIZES, blendGroups, esc, gapSizeFor, gapSizesOf, inchOf, sheetSVG, sizeFor, thumbSVG,
+  BLEND_MAX, BLEND_MIN, CARD_SIZES, GAP_CARDS, GAP_SIZE_TXT, MODES, PAGE_MODES, MODE_TXT, cardMode, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SIZES, blendGroups, esc, gapSizeFor, gapSizesOf, inchOf, sheetSVG, sizeFor, thumbSVG,
   type Ctx, type GapFill, type GapKind, type GapSize, type Mode, type PaperKey,
 } from '@/lib/templates/draw';
 import type { Sources, TPalette, TPlan } from '@/lib/templates/sources';
@@ -395,7 +395,7 @@ export function PrintSheet({ api, paperToggle, savedNote }: { api: SheetApi; pap
         <div className="tp-selbar">
           <Thumb api={api} it={selIt} h={44} />
           <div className="who"><b>{api.info(selIt).label}</b><span>{api.info(selIt).what} · {selIt.pos ? `on Sheet ${selIt.pos.s + 1}` : 'in your basket'}</span></div>
-          <div className="tp-opts">{(Object.entries(selIt.kind === 'page' ? PAGE_MODES : MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode tp-mode-sm" aria-pressed={selIt.mode === v} onClick={() => api.act.setMode(v)}>{l}</button>)}</div>
+          <div className="tp-opts">{(Object.entries(selIt.kind === 'page' ? PAGE_MODES : MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode tp-mode-sm" aria-pressed={(selIt.kind === 'page' ? selIt.mode : cardMode(selIt.mode)) === v} onClick={() => api.act.setMode(v)}>{l}</button>)}</div>
           {selIt.n ? <div className="tp-opts"><BlendStep api={api} it={selIt} /></div> : null}
           {takesSet(selIt.kind) && !!env.src?.markers?.sets.length && (
             <label className="tp-setpick">🖍️ Markers
@@ -430,7 +430,7 @@ export function PrintSheet({ api, paperToggle, savedNote }: { api: SheetApi; pap
                     <div className="tp-thumb"><Thumb api={api} it={it} h={54} /></div>
                     <div>
                       <b>{inf.title}</b>
-                      <span><span className="tp-pill">{MODE_TXT[it.mode]}</span>{inf.what} · needs {SPOT(spanOf(it))}</span>
+                      <span><span className="tp-pill">{MODE_TXT[it.kind === 'page' ? it.mode : cardMode(it.mode)]}</span>{inf.what} · needs {SPOT(spanOf(it))}</span>
                       {it.n ? <span onClick={stop}><BlendStep api={api} it={it} /></span> : null}
                       <span className="acts" onClick={stop}>
                         <button className="tp-x eye" title="Preview and print just this one" onClick={() => api.act.only(it.id)}>just this</button>
@@ -847,7 +847,7 @@ export function CardPicker({ api }: { api: SheetApi }) {
                     <button className="mode tp-mode-sm" aria-pressed={!pk.pempty} onClick={() => up({ pempty: false })}>With its colors</button>
                     <button className="mode tp-mode-sm" aria-pressed={pk.pempty} onClick={() => up({ pempty: true })}>Empty, to swatch my own</button>
                   </div></div>}
-                  <div className="tp-row"><b>Print as</b><div className="tp-opts">{(Object.entries(MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode tp-mode-sm" aria-pressed={pk.mode === v} onClick={() => up({ mode: v })}>{l}</button>)}</div></div>
+                  <div className="tp-row"><b>Print as</b><div className="tp-opts">{(Object.entries(MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode tp-mode-sm" aria-pressed={cardMode(pk.mode) === v} onClick={() => up({ mode: v })}>{l}</button>)}</div></div>
                 </>
               );
             })() : tab === 'blank' ? (
@@ -897,7 +897,7 @@ export function CardPicker({ api }: { api: SheetApi }) {
                     <div className="tp-chips"><span className="sub">Size:</span>{okSizes.map((k) => <button key={k} className="filter" aria-pressed={pk.size === k} onClick={() => up({ size: k, tiles: { ...pk.tiles, card: true } })}>{k}{k === okSizes[0] ? ' ★' : ''}</button>)}</div>)}
                 </div>
                 {ownBlendsRow}
-                <div className="tp-row"><b>Print as</b><div className="tp-opts">{(Object.entries(MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode tp-mode-sm" aria-pressed={pk.mode === v} onClick={() => up({ mode: v })}>{l}</button>)}</div></div>
+                <div className="tp-row"><b>Print as</b><div className="tp-opts">{(Object.entries(MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode tp-mode-sm" aria-pressed={cardMode(pk.mode) === v} onClick={() => up({ mode: v })}>{l}</button>)}</div></div>
               </>
             ) : <p className="sub">{tab === 'plans' ? 'Pick a page plan on the left.' : 'Pick a palette on the left.'}</p>}
             <div className="tp-row"><b>Copies</b><div className="tp-stepper">

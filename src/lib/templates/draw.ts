@@ -27,10 +27,14 @@ export const SH = SHAPES as unknown as ShapeLib;
 export const MY_SHAPES = SH.order.slice(0, 6);
 export const DEFAULT_SET = ['flower', 'puffy', 'seashell', 'pinwheel', 'bear', 'bubble'];
 
-/** Print modes for every card; page cards also get PAGE_MODES (line = black & white with no codes on the page). */
-export const MODES: Partial<Record<Mode, string>> = { bw: 'Black & white + codes', fill: 'Filled', both: 'Filled + codes' };
+/** Every card keeps the marker code under each swatch, whatever the mode. So the modes only differ on a page
+ *  palette, where "codes" are the little code tags on the page itself (fill and line = the page without them).
+ *  Other cards get just MODES: there fill looks the same as both, and line the same as bw (see cardMode). */
+export const MODES: Partial<Record<Mode, string>> = { bw: 'Black & white + codes', both: 'Filled + codes' };
 export const PAGE_MODES: Record<Mode, string> = { bw: 'Black & white + codes', line: 'Black & white', fill: 'Filled', both: 'Filled + codes' };
 export const MODE_TXT: Record<Mode, string> = { bw: 'B&W + codes', line: 'B&W', fill: 'Filled', both: 'Filled + codes' };
+/** A mode as a card that isn't a page palette shows it: one of the MODES. */
+export const cardMode = (m: Mode): Mode => (m === 'fill' ? 'both' : m === 'line' ? 'bw' : m);
 export const FONTS: Record<FontKey, Font> = { Gaegu: { fam: 'Gaegu', w: 700 }, Fredoka: { fam: 'Fredoka', w: 600 }, Mali: { fam: 'Mali', w: 600 } };
 const LABEL: Font = { fam: 'Quicksand', w: 500 }, NAMEF: Font = { fam: 'Quicksand', w: 600 }, NUMF: Font = { fam: 'Quicksand', w: 700 };
 export const PAPERS: Record<PaperKey, { label: string; w: number; h: number }> = {
@@ -141,11 +145,11 @@ export function swatch(cx: number, cy: number, size: number, color: TColor | nul
 /** A filled swatch with its code under it, for the "which shape goes where" preview. */
 export const assignTile = (c: TColor, i: number, ctx: Ctx) =>
   `<svg width="62" height="74" viewBox="0 0 46 55" xmlns="http://www.w3.org/2000/svg">${swatch(23, 20, 34, c, i, ctx, 'fill')}${c.code ? T(23, 51, c.code, fit(c.code, 44, 9.5, FONTS[ctx.font]), FONTS[ctx.font], { anchor: 'middle' }) : ''}</svg>`;
-/** The code (bold, cute font) with the name under it. */
-function codeName(x: number, cy: number, maxW: number, c: TColor, codeSize: number, nameSize: number, ctx: Ctx, mode: Mode = ctx.mode, anchor = 'start', top = false) {
+/** The code (bold, cute font) with the name under it: on every card, in every mode. */
+function codeName(x: number, cy: number, maxW: number, c: TColor, codeSize: number, nameSize: number, ctx: Ctx, anchor = 'start', top = false) {
   const f = FONTS[ctx.font];
   let s = '';
-  const showCode = mode !== 'fill' && !!c.code;
+  const showCode = !!c.code;
   const nl = nameLines(c.name, maxW, nameSize);
   const cs = c.code ? fit(c.code, maxW, codeSize, f) : codeSize;
   const total = (showCode ? cs * 0.95 : 0) + nl.lines.length * nl.size * 1.15;
@@ -185,7 +189,7 @@ export function paletteCard(size: number, slot: { title: string; colors: (TColor
     if (under) {
       const cx = x0 + colW / 2, y0 = top + pitchY * row + 1, cy = y0 + sz / 2;
       s += swatch(cx, cy, sz, c, j, ctx);
-      if (c) s += codeName(cx, y0 + sz + 2.5, colW - 6, c, 9, 5.6, ctx, ctx.mode, 'middle', true);
+      if (c) s += codeName(cx, y0 + sz + 2.5, colW - 6, c, 9, 5.6, ctx, 'middle', true);
       else s += dots(cx - colW * 0.32, y0 + sz + 10, cx + colW * 0.32, y0 + sz + 10);
       continue;
     }
@@ -309,7 +313,7 @@ export function pagePalette(slot: PageSlot, ctx: Ctx, { w = 288, h = 378, perRow
   });
   for (const sg of segs) {
     const g = groups[sg.gi], { xa, xb } = sg, cy = cyOf(sg.r);
-    const ya = cy - sz / 2 - 4.5, yb = cy + sz / 2 + (mode === 'fill' ? 4 : 11);
+    const ya = cy - sz / 2 - 4.5, yb = cy + sz / 2 + 11;
     s += rect(xa, ya, xb - xa, yb - ya, 5, 0.6);
     // a short blend's name may run on past its outline, up to the next blend on the row (or the card's edge);
     // a name that still doesn't fit is shortened
@@ -337,7 +341,7 @@ export function pagePalette(slot: PageSlot, ctx: Ctx, { w = 288, h = 378, perRow
     const cx = cxOf(j), cy = cyOf(Math.floor(j / perRow)), c = cells[j]?.c;
     s += swatch(cx, cy, sz, c ?? null, j, ctx);
     if (!c) s += dots(cx - colW * 0.32, cy + sz / 2 + 8, cx + colW * 0.32, cy + sz / 2 + 8);
-    else if (mode !== 'fill' && c.code) s += T(cx, cy + sz / 2 + 8, c.code, fit(c.code, colW - 2, 7, f), f, { anchor: 'middle' });
+    else if (c.code) s += T(cx, cy + sz / 2 + 8, c.code, fit(c.code, colW - 2, 7, f), f, { anchor: 'middle' });
   }
   return s;
 }
@@ -402,7 +406,7 @@ export function blendCard(slot: { title: string; spots: (TColor | null)[]; pal: 
     const r = Math.floor(j / cols), i = j % cols, inRow = Math.min(cols, n - r * cols);
     const cx = 72 + (i - (inRow - 1) / 2) * colW, cy = cy0 + r * pitch;
     s += swatch(cx, cy, sz, c, j + (slot?.offset ?? 0), ctx) + T(cx - sz / 2 - 2.3, cy - sz / 4, String(j + 1), small ? 6.2 : 7.2, NUMF, { anchor: 'end' });
-    if (c) s += codeName(cx, cy + sz / 2 + 2.5, colW - 2, c, small ? 6.6 : 7.4, small ? 4.7 : 5.2, ctx, ctx.mode, 'middle', true);
+    if (c) s += codeName(cx, cy + sz / 2 + 2.5, colW - 2, c, small ? 6.6 : 7.4, small ? 4.7 : 5.2, ctx, 'middle', true);
     else s += dots(cx - colW / 2 + 4, cy + sz / 2 + 10, cx + colW / 2 - 4, cy + sz / 2 + 10);
   });
   const rows = Math.ceil(n / cols), boxTop = cy0 + (rows - 1) * pitch + sz / 2 + below + 8;
@@ -590,7 +594,7 @@ export function patternCard(p: PatternSlot, tall: boolean, ctx: Ctx): string {
     const row = Math.floor(j / 3), inRow = Math.min(3, n - row * 3), colW = 122 / 3;
     const cx = 11 + 61 + ((j % 3) - (inRow - 1) / 2) * colW, cy = 28 + sh + 12 + row * 33;
     s += swatch(cx, cy, 13, c, j, ctx);
-    s += c ? codeName(cx, cy + 8, colW - 4, c, 7, 4.6, ctx, ctx.mode, 'middle', true) : dots(cx - colW * 0.32, cy + 17, cx + colW * 0.32, cy + 17);
+    s += c ? codeName(cx, cy + 8, colW - 4, c, 7, 4.6, ctx, 'middle', true) : dots(cx - colW * 0.32, cy + 17, cx + colW * 0.32, cy + 17);
   });
   if (!tall) {
     if (p.foot) s += setFoot(w / 2, h - 8, p.foot, w - 22, 'middle').svg;

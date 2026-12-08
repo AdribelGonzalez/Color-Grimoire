@@ -11,7 +11,7 @@ import { Brush, Check, Flag, ChevronDown, ChevronLeft, ChevronRight, MapPin, Plu
 import { deleteSession, KINDS, loadSession, SESSIONS_UPDATE, updateSession, type ColoringSession, type SessionPatch, type SItem, type SKind } from '@/lib/sessions';
 import { loadSources, type Sources } from '@/lib/templates/sources';
 import { DEFAULT_STYLE, drawItem, loadSaved, type NewItem, type Style } from '@/lib/templates/sheet';
-import { assignShapes, CARD_SIZES, clearMeasure, FONT_LOADS, MATCH_FILL, MODES, PATTERN_SPOTS, sizeFor, svgCard, type Ctx, type Match, type Mode } from '@/lib/templates/draw';
+import { assignShapes, CARD_SIZES, clearMeasure, FONT_LOADS, MATCH_FILL, PAGE_MODES, PATTERN_SPOTS, sizeFor, svgCard, type Ctx, type Match, type Mode } from '@/lib/templates/draw';
 import { combineSets, type MSet } from '@/lib/library/markers';
 import { loadPaperPresets, PRESETS } from '@/lib/paper';
 import { MEDIA, mediumLabel } from '@/lib/data';
@@ -281,7 +281,7 @@ export function SessionView({ id }: { id: string }) {
             <div className="grid gap-1.5">
               <span className="label"><span>Cards show</span></span>
               <div className="flex flex-wrap gap-1.5">
-                {(['both', 'fill', 'bw'] as Mode[]).map((m) => <button key={m} className="mode tp-mode-sm" aria-pressed={mode === m} onClick={() => save({ prefs: { ...s.prefs, mode: m } })}>{MODES[m]}</button>)}
+                {(['both', 'fill', 'bw'] as Mode[]).map((m) => <button key={m} className="mode tp-mode-sm" aria-pressed={mode === m} onClick={() => save({ prefs: { ...s.prefs, mode: m } })}>{PAGE_MODES[m]}</button>)}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">

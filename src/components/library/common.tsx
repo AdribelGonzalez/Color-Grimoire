@@ -3,7 +3,7 @@
 // the maker window, a toast, and adding a card to the print sheet's basket.
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { FONT_LOADS, MODE_TXT, assignShapes, blendGroups, clearMeasure, svgCard, type Ctx, type Mode } from '@/lib/templates/draw';
+import { FONT_LOADS, MODES, MODE_TXT, assignShapes, cardMode, blendGroups, clearMeasure, svgCard, type Ctx, type Mode } from '@/lib/templates/draw';
 import { DEFAULT_STYLE, addToBasket, loadSaved, type NewItem, type Style } from '@/lib/templates/sheet';
 import { missingOf, type ColoringWith, type LColor, type Markers, type MSet } from '@/lib/library/markers';
 import '@/components/templates/templates.css';
@@ -124,7 +124,7 @@ export const ColBtn = ({ c, on, disabled, onClick }: { c: LColor; on: boolean; d
 );
 export const ModeChips = ({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) => (
   <div className="tp-chips" style={{ justifyContent: 'center' }}>
-    {(Object.keys(MODE_TXT) as Mode[]).filter((v) => v !== 'line').map((v) => <button key={v} className="filter" aria-pressed={mode === v} onClick={() => setMode(v)}>{MODE_TXT[v]}</button>)}
+    {(Object.keys(MODES) as Mode[]).map((v) => <button key={v} className="filter" aria-pressed={cardMode(mode) === v} onClick={() => setMode(v)}>{MODE_TXT[v]}</button>)}
   </div>
 );
 /** A card on paper, as it will print. */
