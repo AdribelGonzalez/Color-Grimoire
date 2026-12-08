@@ -1,6 +1,6 @@
 'use client';
-// The pattern library: a picture of a pattern (cropped to the shape of the card it's for, a square for the
-// tall card or a wide box for the small one, and saved small, like the Inspiration board) or one made here (dots, stripes, gingham, plaid, zigzag, waves, scales, or my shapes).
+// The pattern library: a picture of a pattern (cropped twice, a square for the tall card and a wide box for
+// the small one, so either card can be printed, and saved small, like the Inspiration board) or one made here (dots, stripes, gingham, plaid, zigzag, waves, scales, or my shapes).
 // A picture keeps the colors found in it, so it can be matched again to another marker set later.
 import { rgbToHex, rgbToLab, type Lab, type RGB } from '@/lib/color';
 import { currentUserId, removeImage, signedUrl, supabase, uploadImage } from '@/lib/supabase';
@@ -17,7 +17,10 @@ export interface Pattern {
   source: PFrom;
   link: string | null;
   tags: string[];
+  /** the square crop: the tall card, thumbnails, planner fills */
   image_path: string | null;
+  /** the wide crop, for the small card (update 034; none on older patterns, whose small card uses the middle of the square) */
+  wide_path?: string | null;
   found: Found[];
   colors: LColor[];
   spec: PSpec | null;
@@ -50,35 +53,59 @@ function fromRow(r: Pattern): Pattern {
   };
 }
 
+// update 034 adds wide_path (the small card's own crop); until it's run, patterns work as before without it
+let wideCol: boolean | null = null; // null: not known yet
+const noWideCol = (msg: string) => /wide_path/.test(msg);
+/** False once we know update 034 isn't in yet (the small card then uses the middle of the square). */
+export const canKeepWide = () => wideCol !== false;
+async function withWide<R extends { error: { message: string } | null }>(run: (extra: string) => PromiseLike<R>): Promise<R> {
+  if (wideCol === false) return run('');
+  const r = await run(', wide_path');
+  if (r.error && noWideCol(r.error.message)) { wideCol = false; return run(''); }
+  if (!r.error) wideCol = true;
+  return r;
+}
+
 export async function loadPatterns(): Promise<Pattern[]> {
   const me = await currentUserId();
-  const { data, error } = await tryShared((x) => supabase().from('patterns').select(COLS + x).eq('user_id', me).order('updated_at', { ascending: false }));
+  const { data, error } = await withWide((w) => tryShared((x) => supabase().from('patterns').select(COLS + w + x).eq('user_id', me).order('updated_at', { ascending: false })));
   if (error) throw new Error(error.message);
   return ((data ?? []) as unknown as Pattern[]).map(fromRow);
 }
 
 /** Patterns my friend shared with me. */
 export async function loadFriendPatterns(): Promise<FromFriend<Pattern>[]> {
-  return (await loadSharedWithMe<Pattern>('patterns', COLS, 'updated_at')).map((p) => ({ ...fromRow(p), user_id: p.user_id, owner_name: p.owner_name }));
+  const go = (w: string) => loadSharedWithMe<Pattern>('patterns', COLS + w, 'updated_at');
+  let rows: FromFriend<Pattern>[];
+  try { rows = await go(wideCol === false ? '' : ', wide_path'); }
+  catch (e) { if (!noWideCol(e instanceof Error ? e.message : String(e))) throw e; wideCol = false; rows = await go(''); }
+  return rows.map((p) => ({ ...fromRow(p), user_id: p.user_id, owner_name: p.owner_name }));
 }
-/** A friend's pattern, copied into my own library (with its own copy of the picture). */
+/** A friend's pattern, copied into my own library (with its own copy of the pictures). */
 export async function copyPattern(p: Pattern): Promise<Pattern> {
   const image_path = await copyPicture(p.image_path, 'patterns', 'pattern');
-  return savePattern({ id: null, name: p.name, source: p.source, link: p.link, tags: p.tags, image_path, found: p.found, colors: p.colors, spec: p.spec });
+  const wide_path = await copyPicture(p.wide_path, 'patterns', 'pattern');
+  return savePattern({ id: null, name: p.name, source: p.source, link: p.link, tags: p.tags, image_path, wide_path, found: p.found, colors: p.colors, spec: p.spec });
 }
 
-/** Save a pattern; a new picture (already cropped and made small) replaces the old one. */
-export async function savePattern(p: PatternDraft, photo?: Blob | null): Promise<Pattern> {
-  let image_path = p.image_path;
-  const old = photo ? p.image_path : null;
-  if (photo) image_path = await uploadImage(photo, 'patterns', 'pattern');
+/** Save a pattern; a new picture (already cropped and made small) replaces the old one: photo the square
+ *  crop, wide the small card's wide crop. */
+export async function savePattern(p: PatternDraft, photo?: Blob | null, wide?: Blob | null): Promise<Pattern> {
+  const oldSq = p.image_path, oldWide = p.wide_path ?? null;
+  const image_path = photo ? await uploadImage(photo, 'patterns', 'pattern') : oldSq;
+  let newWide = wide && canKeepWide() ? await uploadImage(wide, 'patterns', 'pattern') : null;
   const row = { name: p.name, source: p.source, link: p.link || null, tags: p.tags, image_path, found: p.found, colors: p.colors, spec: p.spec };
-  const sb = supabase();
-  const q = p.id ? sb.from('patterns').update(row).eq('id', p.id) : sb.from('patterns').insert({ user_id: await currentUserId(), ...row });
-  const { data, error } = await q.select(COLS).single();
-  if (error) { if (photo) await removeImage(image_path); throw new Error(error.message); }
-  if (old) await removeImage(old);
-  return fromRow(data as Pattern);
+  const sb = supabase(), me = p.id ? null : await currentUserId();
+  const { data, error } = await withWide((w) => {
+    const r = w ? { ...row, wide_path: newWide ?? oldWide } : row;
+    return (p.id ? sb.from('patterns').update(r).eq('id', p.id) : sb.from('patterns').insert({ user_id: me, ...r })).select(COLS + w).single();
+  });
+  // found out just now that update 034 isn't in: the wide picture has nowhere to go
+  if (newWide && !canKeepWide()) { await removeImage(newWide); newWide = null; }
+  if (error) { if (photo) await removeImage(image_path); if (newWide) await removeImage(newWide); throw new Error(error.message); }
+  if (photo && oldSq) await removeImage(oldSq);
+  if (newWide && oldWide) await removeImage(oldWide);
+  return fromRow(data as unknown as Pattern);
 }
 
 /** Only the colors change (e.g. "Match to Bobbie Goods 48", or its Undo). */
@@ -93,8 +120,8 @@ export async function deletePattern(id: string) {
 }
 /** Undo a delete: the same pattern back, with the same id. */
 export async function restorePattern(p: Pattern) {
-  const { id, name, source, link, tags, image_path, found, colors, spec } = p;
-  const { error } = await supabase().from('patterns').insert({ id, user_id: await currentUserId(), name, source, link, tags, image_path, found, colors, spec });
+  const { id, name, source, link, tags, image_path, wide_path, found, colors, spec } = p;
+  const { error } = await supabase().from('patterns').insert({ id, user_id: await currentUserId(), name, source, link, tags, image_path, found, colors, spec, ...(wide_path ? { wide_path } : {}) });
   if (error) throw new Error(error.message);
 }
 export const forgetPicture = (path: string | null) => removeImage(path);

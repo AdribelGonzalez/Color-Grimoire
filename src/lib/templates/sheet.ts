@@ -209,7 +209,9 @@ export function drawItem(it: Item, src: Sources | null, ctx: Ctx, onArt: () => v
       const to = new Map(p.colors.map((x, i) => [x?.hex.toLowerCase() ?? '', colors[i]]));
       const sw = <T extends { hex: string }>(x: T): T => (to.get(x.hex.toLowerCase()) as T | undefined) ?? (c.paper ? { ...x, hex: inkOn(x.hex, c.paper) } : x);
       const spec: PatSpec | null = p.spec && (it.set || c.paper) ? { ...p.spec, bg: p.spec.bg && sw(p.spec.bg), cols: p.spec.cols.map(sw) } : p.spec;
-      return patternCard({ name: p.name, spec, photo: photoUrl(p.image_path, onArt), colors: it.empty ? colors.map(() => null) : colors, foot: it.empty ? undefined : foot }, !!it.tall, c);
+      // a picture has a square crop for the tall card and a wide one for the small card (older ones: the square only)
+      const pic = !it.tall && p.wide_path ? p.wide_path : p.image_path;
+      return patternCard({ name: p.name, spec, photo: photoUrl(pic, onArt), colors: it.empty ? colors.map(() => null) : colors, foot: it.empty ? undefined : foot }, !!it.tall, c);
     }
     case 'blankPage':
       return blankPage(it.n ?? 16, c);

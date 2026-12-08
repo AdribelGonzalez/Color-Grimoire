@@ -127,3 +127,5 @@ p.lb-div { font-family: var(--font-body, inherit); font-weight: 400; font-size: 
 .lb-grid.one .lb-tile:has(> .lb-thumb) { grid-template-columns: 110px minmax(0, 1fr); column-gap: 12px; }
 .lb-grid.one .lb-tile > .lb-thumb { grid-row: 1 / span 8; align-self: start; }
 .lb-grid.one .lb-tile:has(> .lb-thumb) > :not(.lb-thumb) { grid-column: 2; }
+/* the other card's crop box, on the same picture: a dashed outline you can see but not grab */
+.lb-cbox.ghost { box-shadow: none; border: 2px dashed #fff; outline: 1.5px dashed var(--ink); pointer-events: none; opacity: .85; }
