@@ -1,5 +1,6 @@
 'use client';
-// Color matching, one color at a time: fix the chart color for everyone (from a photo), or my own screen tweak on top.
+// Color matching: the whole set as a grid of swatches; tap one to match it (then Next walks the set).
+// One color at a time: fix the chart color for everyone (from a photo), or my own screen tweak on top.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { loadChartEdits, loadStash, saveChartHex, saveMyHex, type StashEntry } from '@/lib/data';
@@ -7,7 +8,7 @@ import { isHex } from '@/lib/color';
 import { setsOf } from '@/components/SetChooser';
 import { ColorMatch } from '@/components/ColorMatch';
 import { ColorEditor } from '@/components/ColorEditor';
-import { ErrorNote, Loading, PageHead, useAsync, useToast } from '@/components/ui';
+import { ErrorNote, Loading, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
 
 const LAST = 'cg-calibrate-set';
 export default function CalibratePage() {
@@ -23,6 +24,7 @@ export default function CalibratePage() {
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<Record<string, string | null>>({});
+  const [open, setOpen] = useState(false);
 
   const sets = useMemo(() => [...new Set((data?.entries ?? []).filter((e) => e.status !== 'wishlist').flatMap(setsOf))].filter(Boolean).sort(), [data]);
   useEffect(() => {
@@ -74,7 +76,7 @@ export default function CalibratePage() {
       setSaved((s) => ({ ...s, [sk(entry)]: hex }));
       if (hex) {
         if (idx < list.length - 1) go(1);
-        else toast('Set done');
+        else { toast('Set done'); setOpen(false); }
       }
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not save');
@@ -107,32 +109,53 @@ export default function CalibratePage() {
           <span className="sub ml-auto text-sm">{done}/{all.length}</span>
         </div>
 
-        {!entry ? (
+        {!list.length ? (
           <p className="sub text-center">{all.length ? 'All matched' : 'No colors'}</p>
         ) : (
-          <section className="card grid gap-3">
-            <div className="flex items-center gap-2">
-              <button type="button" className="btn small ghost" aria-label="Previous" disabled={idx === 0} onClick={() => go(-1)}><ChevronLeft size={18} /></button>
-              <div className="min-w-0 flex-1 text-center">
-                <b style={{ fontFamily: 'var(--font-display)', fontSize: '1.4rem' }}>{entry.code}</b>
-                {entry.name && <span className="sub"> {entry.name}</span>}
-                <div className="sub text-xs">{Math.min(idx, list.length - 1) + 1} / {list.length}{mine(entry) ? ' · ✓' : ''}</div>
+          <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-x-1.5 gap-y-2 p-0">
+            {list.map((e, i) => {
+              const chart = chartOf(e), my = mode === 'screen' ? mine(e) : null, ok = !!mine(e);
+              return (
+                <li key={e.key}>
+                  <button type="button" className="grid w-full gap-0.5 text-center" onClick={() => { setIdx(i); setOpen(true); }} aria-label={`${e.code}${ok ? ', matched' : ''}`}>
+                    <span className="flex h-11 overflow-hidden rounded-md" style={{ border: '1.5px solid var(--ink)' }}>
+                      <span className="flex-1" style={{ background: chart ?? 'transparent' }} />
+                      {my && <span className="flex-1" style={{ background: my }} />}
+                    </span>
+                    <span className="text-xs leading-tight font-semibold">{e.code}{ok ? ' ✓' : ''}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {open && entry && (
+          <Sheet title={set ?? ''} onClose={() => setOpen(false)}>
+            <section className="grid gap-3">
+              <div className="flex items-center gap-2">
+                <button type="button" className="btn small ghost" aria-label="Previous" disabled={idx === 0} onClick={() => go(-1)}><ChevronLeft size={18} /></button>
+                <div className="min-w-0 flex-1 text-center">
+                  <b style={{ fontFamily: 'var(--font-display)', fontSize: '1.4rem' }}>{entry.code}</b>
+                  {entry.name && <span className="sub"> {entry.name}</span>}
+                  <div className="sub text-xs">{Math.min(idx, list.length - 1) + 1} / {list.length}{mine(entry) ? ' · ✓' : ''}</div>
+                </div>
+                <button type="button" className="btn small ghost" aria-label="Next" disabled={idx >= list.length - 1} onClick={() => go(1)}><ChevronRight size={18} /></button>
               </div>
-              <button type="button" className="btn small ghost" aria-label="Next" disabled={idx >= list.length - 1} onClick={() => go(1)}><ChevronRight size={18} /></button>
-            </div>
 
-            {mode === 'chart' ? (
-              <ColorMatch key={entry.key} draft={draft} current={current} onChange={setDraft} />
-            ) : (
-              <ColorEditor value={draft} compareTo={base} onChange={setDraft} rgb />
-            )}
+              {mode === 'chart' ? (
+                <ColorMatch key={entry.key} draft={draft} current={current} onChange={setDraft} />
+              ) : (
+                <ColorEditor value={draft} compareTo={base} onChange={setDraft} rgb />
+              )}
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="btn primary" disabled={busy || !isHex(draft)} onClick={() => save(draft)}><Check size={18} /> Save</button>
-              {current && draft !== current && <button type="button" className="btn small ghost" onClick={() => setDraft(current)}><RotateCcw size={16} /></button>}
-              {mode === 'screen' && mine(entry) && <button type="button" className="btn small ghost ml-auto" disabled={busy} onClick={() => save(null)}>Reset</button>}
-            </div>
-          </section>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className="btn primary" disabled={busy || !isHex(draft)} onClick={() => save(draft)}><Check size={18} /> Save</button>
+                {current && draft !== current && <button type="button" className="btn small ghost" onClick={() => setDraft(current)}><RotateCcw size={16} /></button>}
+                {mode === 'screen' && mine(entry) && <button type="button" className="btn small ghost ml-auto" disabled={busy} onClick={() => save(null)}>Reset</button>}
+              </div>
+            </section>
+          </Sheet>
         )}
       </main>
     </>
