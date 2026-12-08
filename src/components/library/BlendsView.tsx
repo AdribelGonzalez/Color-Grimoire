@@ -253,7 +253,8 @@ export function BlendMaker({ start, m, set, ctx, toast, onClose, onSaved, onDele
         )}
         <input className="lb-search" placeholder="🔍 Find a code or name" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="lb-colgrid">
-          {pool.length ? pool.map((c) => <ColBtn key={colId(c)} c={c} on={used.has(colId(c))} disabled={full || used.has(colId(c))} onClick={() => edit([...spots, plain(c)])} />)
+          {/* a color already in the blend stays tappable: a blend can pass through the same color twice (R26 → R22 → RV01) */}
+          {pool.length ? pool.map((c) => <ColBtn key={colId(c)} c={c} on={used.has(colId(c))} disabled={full} onClick={() => edit([...spots, plain(c)])} />)
             : <p className="sub">{q ? `No marker matches “${q}”.` : 'No colors here yet.'}</p>}
         </div>
       </>}

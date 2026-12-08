@@ -66,7 +66,7 @@ export function SetBar({ sets, cw, setCw, bare = false }: { sets: MSet[]; cw: Co
 export function SetBadge({ cols, set }: { cols: (LColor | null)[]; set: MSet | null }) {
   if (!set) return null;
   const miss = missingOf(cols, set), k = cols.filter(Boolean).length;
-  return miss.length ? <span className="lb-inset no">{k - miss.length} of {k} in {set.short} · missing {miss.map((c) => c.code || c.hex).join(', ')}</span>
+  return miss.length ? <span className="lb-inset no">{k - miss.length} of {k} in {set.short} · missing {[...new Set(miss.map((c) => c.code || c.hex))].join(', ')}</span>
     : <span className="lb-inset ok">✓ all in {set.short}</span>;
 }
 /** With a set picked: what you can make with it first, then the rest (or a note that they're hidden). */

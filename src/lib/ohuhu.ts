@@ -53,14 +53,15 @@ export function codeSteps(pool: Indexed[], self: StashEntry, blends: BlendLine[]
   const before = new Map<string, number>(), after = new Map<string, number>(), with_ = new Map<string, number>();
   const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
   for (const b of blends) {
-    const i = b.spots.findIndex(isSelf);
-    if (i < 0) continue;
+    // a blend can pass through this color more than once: look around every spot it's in
+    const at = b.spots.flatMap((s, j) => (isSelf(s) ? [j] : []));
+    if (!at.length) continue;
     b.spots.forEach((s, j) => {
-      const x = j !== i && find(s);
+      const x = !isSelf(s) && find(s);
       if (!x) return;
       bump(with_, x.e.key);
-      if (j === i - 1) bump(before, x.e.key);
-      if (j === i + 1) bump(after, x.e.key);
+      if (at.includes(j + 1)) bump(before, x.e.key);
+      if (at.includes(j - 1)) bump(after, x.e.key);
     });
   }
   // Lighter / darker: the closest color a visible step that way, nudged toward the same series and toward

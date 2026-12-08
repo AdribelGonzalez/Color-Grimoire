@@ -89,7 +89,11 @@ export function legendOf(pins: { label: string; hex: string; blend?: PinBlend | 
       if (it?.kind === 'blend') {
         it.count++;
         for (const c of usedColors(p.blend)) if (!it.colors.some((x) => colorKey(x) === colorKey(c))) it.colors.push(c);
-      } else out.set(key, { kind: 'blend', key, name: p.blend.name, colors: [...usedColors(p.blend)], count: 1, ...(p.blend.pattern ? { pattern: true } : {}) });
+      } else {
+        // each marker once, even when the blend passes through it twice
+        const colors = usedColors(p.blend).filter((c, i, a) => a.findIndex((x) => colorKey(x) === colorKey(c)) === i);
+        out.set(key, { kind: 'blend', key, name: p.blend.name, colors, count: 1, ...(p.blend.pattern ? { pattern: true } : {}) });
+      }
     } else {
       const key = 'c:' + p.label + p.hex;
       const it = out.get(key);
