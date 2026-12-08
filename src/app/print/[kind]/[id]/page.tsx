@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { withTextures } from '@/lib/patternFill';
 import { loadLineArt, renderFills } from '@/lib/fill';
+import { cleanLines, pathOf, withLines, type PlanLine } from '@/lib/drawnLines';
 import { Printer } from 'lucide-react';
 import { isDark } from '@/lib/color';
 import { blendCss, cleanBlend, fillSpec, legendOf, needsBlendUpdate, usedColors, type PinBlend } from '@/lib/pinBlend';
@@ -20,7 +21,7 @@ async function load(kind: string, id: string) {
     const { data, error } = await sb.from('book_pages').select('image_path, page_number, books(title)').eq('id', id).maybeSingle();
     if (error || !data) throw new Error(error?.message ?? 'Page not found');
     const d = data as unknown as { image_path: string; page_number: number | null; books: { title: string } | null };
-    return { title: `${d.books?.title ?? 'Page'}${d.page_number ? ` · p.${d.page_number}` : ''}`, img: await signedUrl(d.image_path), pins: [] as Pin[] };
+    return { title: `${d.books?.title ?? 'Page'}${d.page_number ? ` · p.${d.page_number}` : ''}`, img: await signedUrl(d.image_path), pins: [] as Pin[], lines: [] as PlanLine[] };
   }
   const { data, error } = await sb.from('projects').select('title, image_path').eq('id', id).maybeSingle();
   if (error || !data) throw new Error(error?.message ?? 'Page not found');
@@ -29,7 +30,10 @@ async function load(kind: string, id: string) {
   let res = await pinsOf('hex, label, x, y, fill, blend');
   if (res.error && needsBlendUpdate(res.error.message)) res = await pinsOf('hex, label, x, y, fill');
   const pins = (res.data ?? []) as unknown as Pin[];
-  return { title: data.title as string, img: await signedUrl(data.image_path as string | null), pins: pins.map((p) => ({ ...p, x: +p.x, y: +p.y, blend: cleanBlend(p.blend) })) };
+  // lines I drew on the page (update 033; none before it): they keep fills apart, as in the planner
+  const drawn = await sb.from('projects').select('lines').eq('id', id).maybeSingle();
+  const lines = drawn.error ? [] : cleanLines((drawn.data as { lines?: unknown } | null)?.lines);
+  return { title: data.title as string, img: await signedUrl(data.image_path as string | null), pins: pins.map((p) => ({ ...p, x: +p.x, y: +p.y, blend: cleanBlend(p.blend) })), lines };
 }
 
 /** A blend tag's edge: its colors in use, light to dark. */
@@ -42,15 +46,19 @@ export default function PrintPage() {
   const [legend, setLegend] = useState(true);
   const [size, setSize] = useState<'letter' | 'a4'>('letter');
   const [withFills, setWithFills] = useState(true);
+  // my drawn lines are left off the print unless asked for (then as light gray guides): on the sheet I color,
+  // a dark line through the water would end up in the finished piece
+  const [printLines, setPrintLines] = useState(false);
   const fillRef = useRef<HTMLCanvasElement>(null);
   const fills = (data?.pins ?? []).filter((p) => p.fill);
   useEffect(() => {
     if (!data?.img || !fills.length || !fillRef.current) return;
     const canvas = fillRef.current;
-    loadLineArt(data.img).then(async (art) => renderFills(art, await withTextures(art, fills.map((f) => fillSpec(f))), canvas)).catch(() => {});
+    loadLineArt(data.img).then(async (raw) => { const art = withLines(raw, data.lines); renderFills(art, await withTextures(art, fills.map((f) => fillSpec(f))), canvas); }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, withFills]);
   const hasPins = !!data?.pins.length;
+  const hasLines = !!data?.lines.length;
   const items = data ? legendOf(data.pins) : [];
   const legendRows = items.flatMap((l) => (l.kind === 'color' ? [l] : [])).sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
   const legendBlends = items.flatMap((l) => (l.kind === 'blend' ? [l] : []));
@@ -76,11 +84,12 @@ export default function PrintPage() {
           <button className="mode" aria-pressed={size === 'letter'} onClick={() => setSize('letter')}>Letter</button>
           <button className="mode" aria-pressed={size === 'a4'} onClick={() => setSize('a4')}>A4</button>
         </div>
-        {hasPins && (
+        {(hasPins || hasLines) && (
           <div className="flex flex-wrap gap-2">
             {fills.length > 0 && <label className="flex items-center gap-2"><input type="checkbox" checked={withFills} onChange={(e) => setWithFills(e.target.checked)} /> Show filled colors</label>}
-            <label className="flex items-center gap-2"><input type="checkbox" checked={withPins} onChange={(e) => setWithPins(e.target.checked)} /> Show color pins on the art</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={legend} onChange={(e) => setLegend(e.target.checked)} /> Add a legend page</label>
+            {hasPins && <label className="flex items-center gap-2"><input type="checkbox" checked={withPins} onChange={(e) => setWithPins(e.target.checked)} /> Show color pins on the art</label>}
+            {hasPins && <label className="flex items-center gap-2"><input type="checkbox" checked={legend} onChange={(e) => setLegend(e.target.checked)} /> Add a legend page</label>}
+            {hasLines && <label className="flex items-center gap-2"><input type="checkbox" checked={printLines} onChange={(e) => setPrintLines(e.target.checked)} /> Print my drawn lines (light gray)</label>}
           </div>
         )}
         {error && <ErrorNote error={error} />}
@@ -92,6 +101,13 @@ export default function PrintPage() {
             <img src={data.img} alt={data.title} />
             {fills.length > 0 && withFills && (
               <canvas ref={fillRef} className="pointer-events-none absolute inset-0" style={{ width: '100%', height: '100%', mixBlendMode: 'multiply', printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
+            )}
+            {printLines && hasLines && (
+              <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+                {data.lines.map((l) => (
+                  <path key={l.id} d={pathOf(l, 1, 1)} fill="none" stroke="#9a93a0" strokeWidth={1.3} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" style={PRINT_EXACT} />
+                ))}
+              </svg>
             )}
             {withPins && data.pins.filter((p) => p.x >= 0).map((p, i) => p.blend ? (
               // a blend: its name, then each marker its area uses, in a gradient edge

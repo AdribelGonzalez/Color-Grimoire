@@ -5,7 +5,9 @@
 import { hexToRgb } from './color';
 import type { PatSpec } from './templates/draw';
 
-export interface LineArt { w: number; h: number; wall: Uint8Array } // wall[i] = 1 where there's a line
+/** wall[i] = 1 where there's a line. drawn: the pixels that are walls only because of lines I drew on the page
+ *  (see drawnLines.ts); fills paint them in the color next to them, so no white gap shows where the line was. */
+export interface LineArt { w: number; h: number; wall: Uint8Array; drawn?: Int32Array }
 /** Which way a blend runs across its area: from its light end (x1, y1) to its dark end (x2, y2), each an
  *  offset from the pin in % of the image, so the aim moves with the pin. */
 export type Aim = [number, number, number, number];
@@ -193,6 +195,26 @@ export function renderFills(art: LineArt, fills: FillSpec[], canvas?: HTMLCanvas
       if (p >= w && A.id[p - w] !== a && px[(p - w) * 4 + 3] === 0) put((p - w) * 4, p - w);
       if (p + w < N && A.id[p + w] !== a && px[(p + w) * 4 + 3] === 0) put((p + w) * 4, p + w);
     }
+  }
+  // my drawn lines are walls, not ink: paint them in the color beside them, a pixel at a time from each side,
+  // so the areas they split meet edge to edge when the lines are hidden or left off the print
+  let todo = fills.length ? art.drawn : undefined;
+  for (let pass = 0; todo?.length && pass < 8; pass++) {
+    const left: number[] = [], from: number[] = [];
+    for (let j = 0; j < todo.length; j++) {
+      const p = todo[j];
+      if (px[p * 4 + 3]) continue;
+      const x = p % w;
+      const q = x > 0 && px[(p - 1) * 4 + 3] ? p - 1 : x < w - 1 && px[(p + 1) * 4 + 3] ? p + 1
+        : p >= w && px[(p - w) * 4 + 3] ? p - w : p + w < N && px[(p + w) * 4 + 3] ? p + w : -1;
+      if (q < 0) left.push(p); else from.push(p, q);
+    }
+    if (!from.length) break;
+    for (let j = 0; j < from.length; j += 2) {
+      const i = from[j] * 4, s = from[j + 1] * 4;
+      px[i] = px[s]; px[i + 1] = px[s + 1]; px[i + 2] = px[s + 2]; px[i + 3] = 255;
+    }
+    todo = Int32Array.from(left);
   }
   ctx.putImageData(out, 0, 0);
   return c;

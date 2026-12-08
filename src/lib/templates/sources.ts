@@ -8,6 +8,7 @@ import { loadStash, type StashEntry } from '@/lib/data';
 import { indexEntries, nearest } from '@/lib/match';
 import { loadLineArt, renderFills, type Aim, type PatternLook } from '@/lib/fill';
 import { withTextures } from '@/lib/patternFill';
+import { cleanLines, withLines, type PlanLine } from '@/lib/drawnLines';
 import { cleanBlend, legendOf, needsBlendUpdate, usedColors } from '@/lib/pinBlend';
 import { loadBlends, type Blend } from '@/lib/library/blends';
 import { loadPatterns, type Pattern } from '@/lib/library/patterns';
@@ -37,6 +38,8 @@ export interface TPlan {
   colors?: TColor[];
   /** the blends on the page, each with its colors */
   blends: TBlendGroup[];
+  /** lines I drew on the page (update 033): walls for its fills */
+  lines?: PlanLine[];
 }
 export interface Sources {
   palettes: TPalette[];
@@ -93,10 +96,13 @@ export async function loadSources(): Promise<Sources> {
   // the libraries are read alongside; if they can't be, everything else still works
   const lib = Promise.all([loadBlends(), loadPatterns()]).catch(() => null);
   const mks = loadMarkers(true).catch(() => null);
-  const [pals, projs, pins] = await Promise.all([
+  const [pals, projs, pins, drawn] = await Promise.all([
     sb.from('palettes').select('id, name, palette_colors(hex, label, position, source_key)').eq('user_id', me).order('updated_at', { ascending: false }),
     sb.from('projects').select('id, title, book_name, page_number, palette_id, image_path, books(title)').eq('user_id', me).order('updated_at', { ascending: false }),
     myPins(me),
+    // the lines drawn on my pages (none before update 033)
+    sb.from('projects').select('id, lines').eq('user_id', me).not('lines', 'is', null)
+      .then((r) => new Map((r.error ? [] : (r.data ?? []) as { id: string; lines: unknown }[]).map((x) => [x.id, cleanLines(x.lines)]))),
   ]);
   if (pals.error) throw new Error(pals.error.message);
   if (projs.error) throw new Error(projs.error.message);
@@ -155,7 +161,7 @@ export async function loadSources(): Promise<Sources> {
       ...(p.blend ? { blend: { id: p.blend.id, colors: usedColors(p.blend).map(tc), aim: p.blend.aim ?? null, ...(p.blend.pattern ? { pattern: p.blend.pattern } : {}) } } : {}),
     }));
     const blends = legendOf(pinRows).flatMap((l) => (l.kind === 'blend' ? [{ name: l.name, colors: l.colors.map(tc) }] : []));
-    return { id: r.id, name, sub, palKey, imagePath: r.image_path, pins, colors, blends };
+    return { id: r.id, name, sub, palKey, imagePath: r.image_path, pins, colors, blends, lines: drawn.get(r.id) };
   });
   const [libs, markers] = await Promise.all([lib, mks]);
   return {
@@ -198,7 +204,8 @@ const arts = new Map<string, TArt | null>();
 const loading = new Map<string, Promise<TArt | null>>();
 /** Plan id + its fills, so a changed plan gets a fresh picture. */
 const artKey = (p: TPlan) => p.id + '|' + p.imagePath + '|' + p.pins.filter((x) => x.fill)
-  .map((x) => `${x.x},${x.y},${x.hex}${x.blend ? `,${x.blend.colors.map((c) => c.hex).join('-')},${x.blend.aim ?? ''}${x.blend.pattern ? ',' + JSON.stringify(x.blend.pattern) : ''}` : ''}`).join(';');
+  .map((x) => `${x.x},${x.y},${x.hex}${x.blend ? `,${x.blend.colors.map((c) => c.hex).join('-')},${x.blend.aim ?? ''}${x.blend.pattern ? ',' + JSON.stringify(x.blend.pattern) : ''}` : ''}`).join(';')
+  + (p.lines?.length ? '|' + JSON.stringify(p.lines) : '');
 
 async function makeArt(p: TPlan): Promise<TArt | null> {
   // a stored picture gets a signed link; a full link (or a local one) is used as it is
@@ -213,7 +220,7 @@ async function makeArt(p: TPlan): Promise<TArt | null> {
   const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
   const fills = p.pins.filter((x) => x.fill);
   if (!fills.length) return { lineUrl, fillUrl: lineUrl, aspect };
-  const art = await loadLineArt(lineUrl);
+  const art = withLines(await loadLineArt(lineUrl), p.lines ?? []);
   const paint = renderFills(art, await withTextures(art, fills.map((f) => (f.blend?.pattern ? { x: f.x, y: f.y, hex: f.hex, pattern: f.blend.pattern } : { x: f.x, y: f.y, hex: f.hex, blend: f.blend ? { hexes: f.blend.colors.map((c) => c.hex), aim: f.blend.aim } : null }))));
   const c = document.createElement('canvas');
   c.width = art.w; c.height = art.h;

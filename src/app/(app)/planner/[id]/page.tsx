@@ -29,6 +29,8 @@ import { MiniSwitch } from '@/components/Share';
 import { BasketAdd } from '@/components/Basket';
 import { tagSuggestions } from '@/lib/tags';
 import { PagePhotoButton, PagePhotoSheet } from '@/components/PagePhoto';
+import { LineLayer, LINE_TOOLS, LineToolIcon, type LineLayerHandle, type LineTool } from '@/components/LineLayer';
+import { cleanLines, LINES_UPDATE_MSG, needsLinesUpdate, withLines, type PlanLine } from '@/lib/drawnLines';
 
 /** blend: a blend from my library instead of one marker (update 027); label is then the blend's name and hex its lightest color in use */
 interface Pin { id: string; stash_item_id: string | null; hex: string; label: string; x: number; y: number; note: string | null; fill: boolean; blend: PinBlend | null; created_at?: string }
@@ -42,9 +44,11 @@ type Edit =
   | { kind: 'add'; pin: Pin }
   | { kind: 'move'; id: string; label: string; from: { x: number; y: number } }
   | { kind: 'remove'; pin: Pin; index: number }
-  | { kind: 'blend'; id: string; label: string; what: 'aimed' | 'recolored' | 'resized'; from: PinBlend };
+  | { kind: 'blend'; id: string; label: string; what: 'aimed' | 'recolored' | 'resized'; from: PinBlend }
+  /** my drawn lines changed (what: "drew a line"…); from = all of them as they were */
+  | { kind: 'lines'; what: string; from: PlanLine[] };
 const MAX_UNDO = 50;
-const editPin = (e: Edit) => (e.kind === 'move' || e.kind === 'blend' ? e.id : e.pin.id);
+const editPin = (e: Edit) => (e.kind === 'lines' ? '' : e.kind === 'move' || e.kind === 'blend' ? e.id : e.pin.id);
 const xy = (p: { x: number; y: number }) => ({ x: +p.x.toFixed(3), y: +p.y.toFixed(3) });
 const r3 = (n: number) => +n.toFixed(3);
 /** A pin row as saved: the blend only when there is one, so plain pins still save before update 027 is run. */
@@ -67,8 +71,15 @@ async function load(id: string) {
     if (r.error && needsBlendUpdate(r.error.message)) return { ...(await pinsOf(PIN_BASE)), blends: false };
     return { ...r, blends: true };
   };
-  const [{ data: pins, blends: blendsReady }, stash, palette, img, done, me] = await Promise.all([
+  // my drawn lines (update 033); before it, none (and lines drawn aren't saved)
+  const linesOf = async () => {
+    const r = await sb.from('projects').select('lines').eq('id', id).maybeSingle();
+    if (r.error && !needsLinesUpdate(r.error.message)) throw new Error(r.error.message);
+    return { lines: r.error ? [] : cleanLines((r.data as { lines?: unknown } | null)?.lines), ready: !r.error };
+  };
+  const [{ data: pins, blends: blendsReady }, drawn, stash, palette, img, done, me] = await Promise.all([
     pinsWithBlends(),
+    linesOf(),
     loadStash(),
     p.palette_id ? loadPalette(p.palette_id) : Promise.resolve(null),
     signedUrl(p.image_path),
@@ -79,6 +90,8 @@ async function load(id: string) {
     project: p,
     pins: ((pins ?? []) as unknown as Pin[]).map((x) => ({ ...x, x: +x.x, y: +x.y, blend: cleanBlend(x.blend) })),
     blendsReady,
+    lines: drawn.lines,
+    linesReady: drawn.ready,
     entries: stash.entries.filter((e) => isHex(e.hex)).sort(sortEntries),
     palette,
     img,
@@ -114,9 +127,22 @@ export default function PlannerPage() {
     if (was && was.k === k && now - was.t < 900) { lastTap.current = null; return true; }
     return false;
   };
-  const [tool, setTool] = useState<'fill' | 'pin'>('fill');
+  const [tool, setToolRaw] = useState<'fill' | 'pin' | LineTool>('fill');
+  const lineTool = tool === 'pencil' || tool === 'pen' || tool === 'edit' ? tool : null;
   const [showColors, setShowColors] = useState(true);
-  const [art, setArt] = useState<LineArt | null>(null);
+  // my drawn lines: shown over the page, and walls for fills (art = the page's line art with them added)
+  const [lines, setLinesRaw] = useState<PlanLine[]>([]);
+  const linesRef = useRef<PlanLine[]>([]);
+  const setLines = (l: PlanLine[]) => { linesRef.current = l; setLinesRaw(l); };
+  const [showLines, setShowLinesRaw] = useState(true);
+  useEffect(() => { try { setShowLinesRaw(localStorage.getItem('cg-show-lines') !== 'off'); } catch {} }, []);
+  const setShowLines = (v: boolean) => { setShowLinesRaw(v); try { localStorage.setItem('cg-show-lines', v ? 'on' : 'off'); } catch {} };
+  const setTool = (t: 'fill' | 'pin' | LineTool) => { setToolRaw(t); if (t !== 'fill' && t !== 'pin' && !showLines) setShowLines(true); };
+  const layerRef = useRef<LineLayerHandle>(null);
+  const [drawingLine, setDrawingLine] = useState(false);
+  const [lineBar, setLineBar] = useState<HTMLDivElement | null>(null);
+  const [rawArt, setRawArt] = useState<LineArt | null>(null);
+  const art = useMemo(() => (rawArt ? withLines(rawArt, lines) : null), [rawArt, lines]);
   const fillRef = useRef<HTMLCanvasElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -165,7 +191,7 @@ export default function PlannerPage() {
     }
   };
 
-  useEffect(() => { if (data) setPins(data.pins); }, [data]);
+  useEffect(() => { if (data) { setPins(data.pins); setLines(data.lines); } }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Undo: the recent pin edits on this page, newest last ----
   const history = useRef<Edit[]>([]);
@@ -193,12 +219,36 @@ export default function PlannerPage() {
   };
   useEffect(() => { history.current = []; savedIds.current.clear(); setUndoCount(0); }, [id]);
 
+  /** Save my lines with the page. Before update 033 there's nowhere to keep them: they then last only on this screen. */
+  const linesWarned = useRef(false);
+  const saveLines = (l: PlanLine[]) => save(async (): Promise<{ error: { message: string } | null }> => {
+    if (!data?.linesReady) {
+      if (!linesWarned.current) { linesWarned.current = true; toast(LINES_UPDATE_MSG); }
+      return { error: null };
+    }
+    const r = await supabase().from('projects').update({ lines: l.length ? l : null }).eq('id', id);
+    return { error: r.error && needsLinesUpdate(r.error.message) ? { message: LINES_UPDATE_MSG } : r.error };
+  });
+  /** A change to my lines from the drawing tools: on screen at once (fills follow), saved, and undoable. */
+  function commitLines(next: PlanLine[], what: string) {
+    remember({ kind: 'lines', what, from: linesRef.current });
+    setLines(next);
+    saveLines(next).then(({ error }) => { if (error) toast(error.message); });
+  }
+
   async function undo() {
     if (drag.current) return; // let a drag finish first
     const e = history.current.pop();
     setUndoCount(history.current.length);
     if (!e) return;
     setSelected(null);
+    if (e.kind === 'lines') {
+      setLines(e.from);
+      const { error: le } = await saveLines(e.from);
+      if (le) { toast(`Could not undo: ${le.message}`); reload(); return; }
+      toast(`Undone: ${e.what}`);
+      return;
+    }
     const same = (q: Pin, pinId: string) => q.id === pinId || q.id === savedIds.current.get(pinId);
     const pins_ = () => supabase().from('project_pins');
     let error: { message: string } | null = null;
@@ -241,6 +291,8 @@ export default function PlannerPage() {
       if (!(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== 'z') return;
       const t = ev.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      // a Pen line still being drawn: take back its last point first
+      if (layerRef.current?.undoDraft()) { ev.preventDefault(); return; }
       if (!history.current.length) return;
       ev.preventDefault();
       undo();
@@ -248,11 +300,25 @@ export default function PlannerPage() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+  // N pencil, P pen, A edit lines (as in Illustrator)
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || !data?.mine || !data.img) return;
+      const t = ev.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      const next = LINE_TOOLS.find((x) => x.key === ev.key.toLowerCase());
+      if (!next) return;
+      ev.preventDefault();
+      setTool(next.tool);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   // line art for the paint-bucket fill (computed on this device)
   useEffect(() => {
-    setArt(null);
-    if (data?.img) loadLineArt(data.img).then(setArt).catch(() => setArt(null));
+    setRawArt(null);
+    if (data?.img) loadLineArt(data.img).then(setRawArt).catch(() => setRawArt(null));
   }, [data?.img]);
   useEffect(() => {
     if (!art || !fillRef.current) return;
@@ -457,7 +523,7 @@ export default function PlannerPage() {
             <button className="btn small" onClick={async () => {
               try {
                 toast('Copying…');
-                const newId = await copyToMine(project, pins);
+                const newId = await copyToMine(project, pins, lines);
                 router.push(`/planner/${newId}`);
               } catch (e) { toast(e instanceof Error ? e.message : 'Could not copy'); }
             }}><Copy size={14} /> Plan this page too</button>
@@ -483,11 +549,17 @@ export default function PlannerPage() {
                     <span className="view-toggle" role="group" aria-label="Tool">
                       <button type="button" aria-pressed={tool === 'fill'} aria-label="Fill" title="Fill" onClick={() => setTool('fill')}><PaintBucket size={16} /></button>
                       <button type="button" aria-pressed={tool === 'pin'} aria-label="Pin" title="Pin" onClick={() => setTool('pin')}><MapPin size={16} /></button>
+                      {LINE_TOOLS.map((t) => (
+                        <button key={t.tool} type="button" aria-pressed={tool === t.tool} aria-label={t.name} title={`${t.name} (${t.key.toUpperCase()})`} onClick={() => setTool(t.tool)}><LineToolIcon tool={t.tool} /></button>
+                      ))}
                     </span>
                   )}
-                  {mine && <button className="btn small icon" disabled={!undoCount} onClick={undo} aria-label="Undo" title="Undo (Ctrl+Z)"><Undo2 size={16} /></button>}
+                  {mine && <button className="btn small icon" disabled={!undoCount && !drawingLine} onClick={() => { if (!layerRef.current?.undoDraft()) undo(); }} aria-label="Undo" title="Undo (Ctrl+Z)"><Undo2 size={16} /></button>}
                   <button className="btn small tog" aria-pressed={show} onClick={() => setShow(!show)} title={show ? 'Hide pins' : 'Show pins'}>{show ? <Eye size={15} /> : <EyeOff size={15} />} Pins</button>
                   <button className="btn small tog" aria-pressed={showColors} onClick={() => setShowColors(!showColors)} title={showColors ? 'Hide colors' : 'Show colors'}>{showColors ? <Eye size={15} /> : <EyeOff size={15} />} Colors</button>
+                  {(lines.length > 0 || lineTool) && (
+                    <button className="btn small tog" aria-pressed={showLines} onClick={() => setShowLines(!showLines)} title={showLines ? 'Hide my lines (they still keep fills apart)' : 'Show my lines'}>{showLines ? <Eye size={15} /> : <EyeOff size={15} />} Lines</button>
+                  )}
                   {data.done && <button className="btn small tog" aria-pressed={showDone} onClick={() => setShowDone(!showDone)}><Trophy size={15} /> Finished</button>}
                   <span className="inline-flex items-center gap-1">
                     <button className="btn small icon" aria-label="Zoom out" disabled={zoom.s <= 1} onClick={() => { const v = viewRef.current; if (v) zoomAt(1 / 1.5, v.clientWidth / 2, v.clientHeight / 2); }}><ZoomOut size={16} /></button>
@@ -601,6 +673,10 @@ export default function PlannerPage() {
                       style={{ mixBlendMode: 'multiply', opacity: showColors ? 1 : 0, width: '100%', height: '100%' }}
                     />
                   )}
+                  {!showDone && aspect && (
+                    <LineLayer ref={layerRef} lines={lines} aspect={aspect} art={rawArt} tool={mine ? lineTool : null} show={showLines} zoom={zoom.s}
+                      pinching={pinching} barHost={lineBar} saved={data.linesReady} onChange={commitLines} onDraft={setDrawingLine} />
+                  )}
                   {aiming && (() => {
                     // the drag that aims a blend: a dotted line from its light end to its dark end
                     const used = (() => { const b = aiming.pin ? pins.find((q) => q.id === aiming.pin)?.blend : brush?.blend; return b ? usedColors(b) : []; })();
@@ -655,6 +731,7 @@ export default function PlannerPage() {
                   ))}
                 </div>
                 </div>
+                {mine && <div ref={setLineBar} className={lineTool ? '' : 'hidden'} />}
                 {!sel && mine && tool === 'fill' && brush?.blend && !brush.blend.pattern && (
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-2xl px-2 py-1" style={{ border: '2.5px solid var(--ink)', background: 'var(--lav-soft)' }}>
                     <span className="inline-block h-5 w-10 shrink-0 rounded-full" style={{ background: blendCss(usedColors(brush.blend).map((c) => c.hex), 180 + brushDeg), border: '2px solid var(--ink)' }} />
@@ -909,7 +986,7 @@ async function shareLink(title: string, toast: (m: string) => void) {
 }
 
 /** Copy a friend's shared page (image + pins) into my own pages. */
-async function copyToMine(project: Project, pins: Pin[]): Promise<string> {
+async function copyToMine(project: Project, pins: Pin[], lines: PlanLine[]): Promise<string> {
   let image_path: string | null = null;
   if (project.image_path) image_path = await uploadImage(await downloadImage(project.image_path), 'projects', 'page');
   const id = await createProject({
@@ -921,6 +998,8 @@ async function copyToMine(project: Project, pins: Pin[]): Promise<string> {
     const { error } = await supabase().from('project_pins').insert(pins.map((p) => ({ user_id, project_id: id, hex: p.hex, label: p.label, x: p.x, y: p.y, note: p.note, fill: p.fill, ...(p.blend ? { blend: p.blend } : {}) })));
     if (error) throw new Error(error.message);
   }
+  // the lines drawn on it too (skipped quietly before update 033)
+  if (lines.length) await supabase().from('projects').update({ lines }).eq('id', id);
   const sections = await loadSections(project.id).catch(() => null);
   if (sections?.length) await copySections(sections, id);
   return id;
