@@ -28,7 +28,7 @@ const gap = (a: number, b: number) => { const d = Math.abs(a - b) % 360; return 
 const wrap = (h: number) => ((h % 360) + 360) % 360;
 
 /** Below this chroma (CIELAB) a color is a gray, brown-gray or near-white: it has no real place on the wheel. */
-const GREY = 10;
+export const GREY = 10;
 
 export interface TheoryPick { id: string; label: string; step: Step | null }
 export const THEORY_HINTS: [string, string][] = [

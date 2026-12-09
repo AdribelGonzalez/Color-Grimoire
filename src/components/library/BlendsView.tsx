@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { TagsSheet } from '@/components/TagsSheet';
 import { Pencil, Tag } from 'lucide-react';
 import { BasketAdd } from '@/components/Basket';
+import { InspirationBoard } from '@/components/InspirationBoard';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
 import { BLEND_MAX, blendCard, type Mode } from '@/lib/templates/draw';
 import { copyBlend, deleteBlend, loadBlends, loadFriendBlends, restoreBlend, saveBlend, type Blend } from '@/lib/library/blends';
@@ -257,6 +258,7 @@ export function BlendMaker({ start, m, set, ctx, toast, onClose, onSaved, onDele
           {pool.length ? pool.map((c) => <ColBtn key={colId(c)} c={c} on={used.has(colId(c))} disabled={full} onClick={() => edit([...spots, plain(c)])} />)
             : <p className="sub">{q ? `No marker matches “${q}”.` : 'No colors here yet.'}</p>}
         </div>
+        {b?.id && <div className="mt-4"><InspirationBoard link={{ kind: 'blend', id: b.id }} /></div>}
       </>}
       side={<>
         <b>Your blend card</b>

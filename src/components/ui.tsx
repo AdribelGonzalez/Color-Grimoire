@@ -23,17 +23,26 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 /* ---------- sheet (drawer/dialog) ---------- */
+// open sheets, newest last: Escape closes only the top one (a sheet can open over another, like the color
+// wheel guide over a color's sheet)
+const openSheets: number[] = [];
+let sheetSeq = 0;
 export function Sheet({ title, onClose, children, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const id = ++sheetSeq;
+    openSheets.push(id);
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && openSheets[openSheets.length - 1] === id && close.current();
     window.addEventListener('keydown', k);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       window.removeEventListener('keydown', k);
+      openSheets.splice(openSheets.indexOf(id), 1);
       document.body.style.overflow = prev;
     };
-  }, [onClose]);
+  }, []);
   return (
     <div className="sheet-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet" role="dialog" aria-modal="true" style={wide ? { maxWidth: 900 } : undefined}>

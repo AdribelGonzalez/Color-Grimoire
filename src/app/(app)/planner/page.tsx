@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BookOpen, Check, Heart, ImagePlus, MapPin, Maximize2, Plus, Printer, Sparkles, Tag, Trophy, Users } from 'lucide-react';
+import { BookOpen, Check, Heart, ImagePlus, MapPin, Maximize2, Plus, Printer, Tag, Trophy, Users } from 'lucide-react';
 import { compressPage } from '@/lib/image';
 import { loadBookPages, loadFavoritePages, type BookPage, type FavoritePage } from '@/lib/books';
 import { createProject, loadProjects, STATUS, useProjectOptions, type Project } from '@/lib/projects';
@@ -10,7 +10,6 @@ import { uploadImage } from '@/lib/supabase';
 import { Thumb } from '@/components/Thumb';
 import { Lightbox } from '@/components/Lightbox';
 import { HeartButton } from '@/components/HeartButton';
-import { InspirationBoard } from '@/components/InspirationBoard';
 import { TagsSheet } from '@/components/TagsSheet';
 import { colorOnFor, ProjectFields, type ProjectLinks } from '@/components/ProjectFields';
 import { ErrorNote, Loading, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
@@ -19,7 +18,7 @@ import { useView } from '@/components/ViewToggle';
 import { BasketAdd } from '@/components/Basket';
 import { PagePhotoSheet } from '@/components/PagePhoto';
 
-type Tab = 'pages' | 'favorites' | 'inspiration';
+type Tab = 'pages' | 'favorites';
 type Status = 'planning' | 'in_progress' | 'finished';
 
 export default function PlannerPage() {
@@ -30,13 +29,15 @@ export default function PlannerPage() {
   const [menu, setMenu] = useState(false);
   const [view, setView] = useView('planner', 'grid');
   const [creating, setCreating] = useState(false);
-  const [inspCount, setInspCount] = useState<number | null>(null);
   const favs = useAsync(loadFavoritePages);
-  // links from Home: /planner?tab=favorites|inspiration|shared|planning|in_progress|finished, /planner?new=1
+  const router = useRouter();
+  // links from Home: /planner?tab=favorites|shared|planning|in_progress|finished, /planner?new=1
+  // (Inspiration has its own tab now: old links to ?tab=inspiration go there)
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const t = q.get('tab');
-    if (t === 'favorites' || t === 'inspiration') setTab(t);
+    if (t === 'inspiration') return router.replace('/inspiration');
+    if (t === 'favorites') setTab(t);
     else if (t === 'shared') setShared(true);
     else if (t === 'planning' || t === 'in_progress' || t === 'finished') setStatus(t);
     if (q.get('new')) setCreating(true);
@@ -51,12 +52,10 @@ export default function PlannerPage() {
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="View">
             <button role="tab" className="mode" aria-selected={tab === 'pages'} onClick={() => setTab('pages')}><MapPin size={15} className="mr-1 inline" />Pages</button>
             <button role="tab" className="mode" aria-selected={tab === 'favorites'} onClick={() => setTab('favorites')}><Heart size={15} className="mr-1 inline" />Favorites{favs.data?.length ? ` · ${favs.data.length}` : ''}</button>
-            <button role="tab" className="mode" aria-selected={tab === 'inspiration'} onClick={() => setTab('inspiration')}><Sparkles size={15} className="mr-1 inline" />Inspiration{inspCount ? ` · ${inspCount}` : ''}</button>
           </div>
         } />
       <main className="wrap">
         {tab === 'favorites' && <FavoritesGrid pages={favs.data} loading={favs.loading} reload={favs.reload} />}
-        {tab === 'inspiration' && <InspirationBoard onCount={setInspCount} />}
         {tab === 'pages' && (
           <section className="card grid gap-0">
             <ListHead title="My pages">

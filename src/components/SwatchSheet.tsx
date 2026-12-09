@@ -7,12 +7,16 @@ import type { Indexed } from '@/lib/match';
 import { nearest, valueSteps, type Step } from '@/lib/match';
 import { theoryPicks } from '@/lib/theory';
 import { codeSteps, isOhuhuMarker, type BlendLine } from '@/lib/ohuhu';
-import { loadBlends } from '@/lib/library/blends';
-import { loadToneEdits, saveTone, TEMPS, toneCost, toneOf, UNDERTONES, type Temp, type Tone, type Undertone } from '@/lib/undertone';
+import { blendLines } from '@/lib/shading';
+import { leanCost, loadToneEdits, saveTone, TEMPS, toneCost, toneOf, UNDERTONES, type Temp, type Tone, type Undertone } from '@/lib/undertone';
 import { addPairNote, deletePairNote, loadNotesFor, updatePairNote, type PairNote } from '@/lib/pairNotes';
 import { currentUserId } from '@/lib/supabase';
 import { ColorEditor } from './ColorEditor';
 import { ColorMatch } from './ColorMatch';
+import { ColorTheory } from './ColorTheory';
+import { ColorWheelGuide } from './ColorWheelGuide';
+import { PaletteActions } from './PaletteActions';
+import { Sparkle } from './ColorWheel';
 import { Flower } from './Flower';
 import { MatchRow } from './Matches';
 import { MediumIcon } from './MediumIcon';
@@ -100,16 +104,7 @@ export function SwatchSheet({
   const [toneEdits, setToneEdits] = useState<Map<string, Tone>>(new Map());
   useEffect(() => { loadToneEdits().then(setToneEdits).catch(() => {}); }, [entry]);
   const tone = useMemo(() => toneOf(entry, toneEdits), [entry, toneEdits]);
-  const costTo = useMemo(() => {
-    const rank = { cool: 0, neutral: 1, warm: 2 } as const;
-    return (e: StashEntry, dir: -1 | 1 = -1) => {
-      const t = toneOf(e, toneEdits);
-      let c = toneCost(tone, { ...t, temp: null });
-      // shadows may go cooler but not warmer; highlights may go warmer but not cooler
-      if (tone.temp && t.temp && t.temp !== tone.temp) c += (rank[t.temp] - rank[tone.temp]) * dir < 0 ? 4 : 1;
-      return c;
-    };
-  }, [tone, toneEdits]);
+  const costTo = useMemo(() => leanCost(tone, toneEdits), [tone, toneEdits]);
   const coded = useMemo(() => codeSteps(pool, entry, blends, (e) => toneCost(tone, toneOf(e, toneEdits))), [pool, entry, blends, tone, toneEdits]);
   const steps = useMemo(() => {
     const byColor = isHex(entry.hex) ? valueSteps(pool, entry.hex, entry.key, sameSet) : null;
@@ -120,6 +115,7 @@ export function SwatchSheet({
   const [toneDraft, setToneDraft] = useState<{ temp: Temp | null; under: Undertone | null }>({ temp: null, under: null });
   useEffect(() => setToneDraft({ temp: tone.temp, under: tone.under }), [tone]);
   const toggle = (what: Exclude<Editing, null>) => setEditing(editing === what ? null : what);
+  const [guide, setGuide] = useState(false);
 
   return (
     <Sheet title={<MediumIcon medium={entry.medium} size={26} />} onClose={onClose}>
@@ -142,6 +138,7 @@ export function SwatchSheet({
         {entry.status !== 'owned' && <p className="sub text-sm">Status: {entry.status}</p>}
         {entry.notes && <p className="text-sm whitespace-pre-wrap"><span className="sub text-xs">My note: </span>{entry.notes}</p>}
       </div>
+      {isHex(entry.hex) && <PaletteActions entry={entry} />}
 
       {use && theory && (
         <div className="mb-4 flex flex-wrap justify-center gap-2">
@@ -170,10 +167,13 @@ export function SwatchSheet({
       {/* color theory (open) and the closest colors in my other sets (closed): each folds away */}
       {theory && (
         <Fold title="Color theory" open>
-          <ul className="m-0 flex list-none flex-wrap justify-center gap-x-1.5 gap-y-3 p-0">
-            {theory.picks.map((p) => <li key={p.id} className="w-[92px] min-w-0"><TheoryTile label={p.label} step={p.step} onOpen={onOpen} /></li>)}
-          </ul>
+          <ColorTheory hex={entry.hex!} label={entry.code || entry.name || 'This color'} theory={theory} onOpen={onOpen} onGuide={() => setGuide(true)} />
         </Fold>
+      )}
+      {guide && (
+        <Sheet wide title={<span className="inline-flex items-center gap-2">Color wheel <Sparkle size={22} /></span>} onClose={() => setGuide(false)}>
+          <ColorWheelGuide hex={entry.hex} label={entry.code || entry.name} markerKey={entry.key} />
+        </Sheet>
       )}
 
       {(closest.length > 0 || otherNotes.length > 0) && (
@@ -282,17 +282,6 @@ export function SwatchSheet({
   );
 }
 
-/** My blends as code lists (loaded once a minute at most, shared by every color sheet). */
-let blendCache: { at: number; p: Promise<BlendLine[]> } | null = null;
-function blendLines(): Promise<BlendLine[]> {
-  if (!blendCache || Date.now() - blendCache.at > 60_000) {
-    const p = loadBlends().then((bs) => bs.map((b) => ({ name: b.name, spots: b.colors.filter((c) => !!c).map((c) => ({ key: c!.key ?? null, code: c!.code })) })));
-    p.catch(() => { blendCache = null; });
-    blendCache = { at: Date.now(), p };
-  }
-  return blendCache.p;
-}
-
 /** A row of small colors in order (light to dark); this color is ringed. Tap one to open it. */
 function Strip({ list, self, onOpen }: { list: StashEntry[]; self: string; onOpen: (e: StashEntry) => void }) {
   return (
@@ -336,28 +325,6 @@ function Fold({ title, open, note, children }: { title: string; open?: boolean; 
       </summary>
       <div className="mt-2 grid gap-2">{children}</div>
     </details>
-  );
-}
-
-/** One color theory pick: what it is, the color, its code. Tap it to open that color. */
-function TheoryTile({ label, step, onOpen }: { label: string; step: Step | null; onOpen: (e: StashEntry) => void }) {
-  if (!step) {
-    return (
-      <div className="grid justify-items-center gap-1 text-center">
-        <span className="sw-tlabel">{label}</span>
-        <span className="inline-block h-[54px] w-[54px] rounded-full" style={{ border: '2.5px dashed var(--ink)', opacity: 0.35 }} aria-hidden />
-        <span className="sw-tset">No match</span>
-      </div>
-    );
-  }
-  const e = step.e;
-  return (
-    <button type="button" className="grid w-full min-w-0 justify-items-center gap-1 text-center" onClick={() => onOpen(e)} title={`${label}: ${e.label}${e.name ? ' · ' + e.name : ''}`} aria-label={`${label}: ${e.label}`}>
-      <span className="sw-tlabel">{label}</span>
-      <Flower hex={e.hex} size={58} stroke={3} tilt={e.key} />
-      <b className="text-sm leading-tight">{e.code || e.name}</b>
-      <span className="sw-tset">{e.line || e.brand}</span>
-    </button>
   );
 }
 

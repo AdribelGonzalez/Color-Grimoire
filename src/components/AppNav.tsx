@@ -2,21 +2,23 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Palette, Sparkles, MapPin, BookOpen, Menu, Home, Blend, Shapes, Paintbrush, Printer } from 'lucide-react';
+import { Palette, Sparkles, MapPin, BookOpen, Menu, Home, Blend, Shapes, Paintbrush, Printer, Lightbulb } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
 
-// Templates, Blends and Sessions sit in the side rail on wide screens; the phone's bottom bar has no room for
+// Patterns, Templates, Blends and Sessions sit in the side rail on wide screens; the phone's bottom bar has no room for
 // them, so there they're reached from More (and Sessions from Home too). On the phone, More shows as the
 // current tab while they're open.
-const LIB = (p: string) => p.startsWith('/templates') || p.startsWith('/blends') || p.startsWith('/sessions');
-const TABS: { href: string; label: string; icon: typeof Home; match?: (p: string, wide: boolean) => boolean; wideOnly?: boolean }[] = [
+const LIB = (p: string) => p.startsWith('/templates') || p.startsWith('/blends') || p.startsWith('/sessions') || p.startsWith('/patterns');
+// short: the label on the phone's bottom bar, when the full one doesn't fit
+const TABS: { href: string; label: string; short?: string; icon: typeof Home; match?: (p: string, wide: boolean) => boolean; wideOnly?: boolean }[] = [
   { href: '/', label: 'Home', icon: Home, match: (p: string) => p === '/' },
   { href: '/stash', label: 'Stash', icon: Sparkles, match: (p: string) => p.startsWith('/stash') || p.startsWith('/catalog') },
   { href: '/palettes', label: 'Palettes', icon: Palette },
   { href: '/planner', label: 'Planner', icon: MapPin, match: (p: string) => p.startsWith('/planner') || p.startsWith('/finished') },
   { href: '/books', label: 'Books', icon: BookOpen },
-  { href: '/patterns', label: 'Patterns', icon: Shapes },
+  { href: '/inspiration', label: 'Inspiration', short: 'Inspo', icon: Lightbulb, match: (p: string) => p.startsWith('/inspiration') || p.startsWith('/share') },
+  { href: '/patterns', label: 'Patterns', icon: Shapes, wideOnly: true },
   { href: '/blends', label: 'Blends', icon: Blend, wideOnly: true },
   { href: '/sessions', label: 'Sessions', icon: Paintbrush, wideOnly: true },
   { href: '/templates', label: 'Templates', icon: Printer, wideOnly: true },
@@ -54,12 +56,12 @@ export function AppNav() {
   }, []);
   return (
     <nav className="tabbar" aria-label="Main">
-      {TABS.map(({ href, label, icon: Icon, match, wideOnly }) => {
+      {TABS.map(({ href, label, short, icon: Icon, match, wideOnly }) => {
         const active = match ? match(path, wide) : path.startsWith(href);
         return (
           <Link key={href} href={href} className={wideOnly ? 'tab wide-only' : 'tab'} aria-current={active ? 'page' : undefined}>
             <Icon size={24} strokeWidth={2.4} />
-            <span>{label}</span>
+            <span>{wide || !short ? label : short}</span>
           </Link>
         );
       })}

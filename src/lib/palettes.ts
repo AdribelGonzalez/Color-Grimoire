@@ -99,6 +99,18 @@ export async function savePalette(id: string | null, fields: PaletteFields, colo
   return pid!;
 }
 
+/** One color added to the end of a palette (from a color's sheet: "Add to a palette"). */
+export async function addToPalette(paletteId: string, c: DraftColor) {
+  const sb = supabase();
+  const last = await sb.from('palette_colors').select('position').eq('palette_id', paletteId).order('position', { ascending: false }).limit(1);
+  if (last.error) throw new Error(last.error.message);
+  const position = ((last.data?.[0] as { position: number } | undefined)?.position ?? -1) + 1;
+  const { error } = await sb.from('palette_colors').insert({ user_id: await currentUserId(), palette_id: paletteId, hex: c.hex, label: c.label, source_key: c.source_key, position });
+  if (error) throw new Error(error.message);
+  // so it comes first in my palettes (the trigger stamps updated_at)
+  await sb.from('palettes').update({ updated_at: new Date().toISOString() }).eq('id', paletteId);
+}
+
 /** Copy a friend's shared palette (colors, notes, picture) into my own palettes. */
 export async function copyPalette(p: Palette, from?: string): Promise<string> {
   const source_image_path = await copyPicture(p.source_image_path, 'palettes', 'palette');

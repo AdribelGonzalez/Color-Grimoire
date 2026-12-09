@@ -8,6 +8,7 @@
 import { useRouter } from 'next/navigation';
 import { Palette as PaletteIcon, Pencil } from 'lucide-react';
 import { BasketAdd } from '@/components/Basket';
+import { InspirationBoard } from '@/components/InspirationBoard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
 import { loadBitmap } from '@/lib/image';
@@ -17,7 +18,6 @@ import { CodePad } from '@/components/CodePad';
 import { TagInput } from '@/components/TagInput';
 import { ViewToggle, useView } from '@/components/ViewToggle';
 import { tagKey } from '@/lib/tagMatch';
-import { savePalette } from '@/lib/palettes';
 import { PATTERN_BOX, SH, isBW, patternArt, patternCard, patternSwatch, shapePaths, type Ctx, type Mode } from '@/lib/templates/draw';
 import {
   FROM, FROM_TXT, LAYOUTS, PTAGS, SIMPLE, clampCrop, copyPattern, loadFriendPatterns, cropBlob, cropCanvas, deletePattern, dims, forgetPicture, loadPatterns, matchAll, maxSide, photoColors, photoUrl,
@@ -101,13 +101,8 @@ export function PatternsView() {
       });
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not change it', undefined, true); }
   }
-  async function toPalette(p: Pattern) {
-    try {
-      const id = await savePalette(null, { name: p.name, tags: [], notes: `From the pattern “${p.name}”`, source_url: p.link && /^https?:/.test(p.link) ? p.link : null, source_image_path: null },
-        p.colors.map((c) => ({ hex: c.hex, label: c.key ? c.code : null, source_key: c.key })));
-      router.push(`/palettes/${id}/edit`);
-    } catch (e) { toast(e instanceof Error ? e.message : 'Could not make the palette', undefined, true); }
-  }
+  // opens the palette maker filled in with the pattern's colors; nothing is saved until I press Save there
+  const toPalette = (p: Pattern) => router.push(`/palettes/new?pattern=${p.id}`);
 
   const tagList = [...new Map((list ?? []).flatMap((p) => p.tags).map((t) => [tagKey(t), t] as [string, string])).values()].sort((a, b) => a.localeCompare(b));
   const hasTags = (p: Pattern) => ft.every((t) => p.tags.some((x) => tagKey(x) === tagKey(t)));
@@ -132,7 +127,7 @@ export function PatternsView() {
           {whose === 'shared' ? (
             !friends.length ? <p className="sub">Nothing shared yet</p> : (
               <div className="lb-grid one">
-                {friends.map((p) => <PatternTile key={p.id} p={p} set={set} photo={photoUrl(p.image_path, bump)} friend={p.owner_name} onCopy={() => copy(p)} />)}
+                {friends.map((p) => <PatternTile key={p.id} p={p} set={set} photo={photoUrl(p.image_path, bump)} friend={p.owner_name} onCopy={() => copy(p)} onPalette={() => toPalette(p)} />)}
               </div>
             )
           ) : missingTable ? <NeedsUpdate what="Patterns" /> : err ? <ErrorNote error={err} /> : !list || !m ? <Loading what="your patterns" /> : (
@@ -202,7 +197,7 @@ function PatternTile({ p, set, photo, onTap, onEdit, onPalette, onSwap, onShared
       <Spots cols={p.colors} />
       <SetBadge cols={p.colors} set={set} />
       {friend ? (
-        <div className="tp-opts"><FromTag name={friend} /><button className="btn primary small" onClick={onCopy}>Copy to mine</button></div>
+        <div className="tp-opts"><FromTag name={friend} /><button className="btn primary small" onClick={onCopy}>Copy to mine</button>{onPalette && <button className="btn small icon plus-badge" aria-label="Make a palette" title="Make a palette" onClick={onPalette}><PaletteIcon size={15} /><i aria-hidden>+</i></button>}</div>
       ) : (
         <div className="tp-opts">
           <button className="btn small icon" aria-label="Edit" title="Edit" onClick={onEdit}><Pencil size={15} /></button>
@@ -477,6 +472,7 @@ export function PictureImport({ p, pal, m, set, ctx, toast, onClose, onSaved, on
           <input value={link} placeholder={from === 'online' ? 'Paste the link' : 'Book, page'} onChange={(e) => setLink(e.target.value)} /></label>
       )}
       <div className="lb-field">Tags<TagInput value={[...tags]} onChange={(v) => setTags(new Set(v))} suggestions={PTAGS} /></div>
+      {p?.id && <div className="mt-4"><InspirationBoard link={{ kind: 'pattern', id: p.id }} /></div>}
     </>
   );
 
@@ -605,6 +601,7 @@ export function PatternMaker({ start, m, set, ctx, toast, onClose, onSaved, onDe
             onClick={() => (slot === -1 ? up({ bg: plain(c) }) : up({ cols: spec.cols.map((x, i) => (i === slot ? plain(c) : x)) }))} />)}
         </div>
         <div className="lb-field">Tags<TagInput value={[...tags]} onChange={(v) => setTags(new Set(v))} suggestions={PTAGS} /></div>
+        {p?.id && <div className="mt-4"><InspirationBoard link={{ kind: 'pattern', id: p.id }} /></div>}
       </>}
       side={<>
         <b>Your pattern</b>

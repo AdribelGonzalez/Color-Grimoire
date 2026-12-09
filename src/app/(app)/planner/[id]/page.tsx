@@ -2,10 +2,10 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowDown, ArrowUpDown, ChevronDown, Copy, Eye, EyeOff, GripVertical, ImagePlus, MapPin, PaintBucket, Paintbrush, Printer, Send, Trash2, Trophy, Undo2, Users, Wand2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDown, ArrowUpDown, ChevronDown, Copy, Eye, EyeOff, GripVertical, ImagePlus, MapPin, PaintBucket, Paintbrush, Palette as PaletteIcon, Printer, Send, Trash2, Trophy, Undo2, Users, Wand2, ZoomIn, ZoomOut } from 'lucide-react';
 import { PlanSearch } from '@/components/PlanSearch';
 import { SwatchSheet } from '@/components/SwatchSheet';
-import { setInspirationProject } from '@/lib/inspiration';
+import { linkInspiration } from '@/lib/inspiration';
 import type { StashEntry } from '@/lib/data';
 import { isDark, isHex } from '@/lib/color';
 import { loadStash, sortEntries } from '@/lib/data';
@@ -486,6 +486,7 @@ export default function PlannerPage() {
         title={project.title}
       >
         <a className="btn small icon" href={`/print/project/${project.id}`} aria-label="Print" title="Print"><Printer size={16} /></a>
+        {legend.length > 0 && <Link className="btn small icon plus-badge" href={`/palettes/new?page=${project.id}`} aria-label="Make a palette from this page" title="Make a palette from this page"><PaletteIcon size={15} /><i aria-hidden>+</i></Link>}
         {mine && <BasketAdd item={{ t: 'page', id: project.id, name: project.title, img: project.image_path }} />}
         {mine && <Link className="btn small" href={`/sessions?page=${project.id}`}><Paintbrush size={16} /> Session</Link>}
         {mine && <PencilButton label="Edit page" onClick={() => setEditing(true)} />}
@@ -787,7 +788,7 @@ export default function PlannerPage() {
                     onColor={(e) => setBrush({ hex: e.hex!, label: e.code || e.name })}
                     onBlend={(b) => setBrush({ hex: blendHex(b), label: b.name, blend: b })}
                     onPalette={async (pid) => { const { error } = await supabase().from('projects').update({ palette_id: pid }).eq('id', project.id); if (error) toast(error.message); else { toast('Palette set'); reload(); } }}
-                    onInspiration={async (iid) => { try { await setInspirationProject(iid, project.id); toast('Added to this page'); setInspKey((k) => k + 1); } catch (e) { toast(e instanceof Error ? e.message : 'Could not add'); } }}
+                    onInspiration={async (iid) => { try { await linkInspiration(iid, { kind: 'page', id: project.id }); toast('Added to this page'); setInspKey((k) => k + 1); } catch (e) { toast(e instanceof Error ? e.message : 'Could not add'); } }}
                   />
                 ) : null,
                 colors: mine ? (
@@ -797,7 +798,10 @@ export default function PlannerPage() {
                 ) : null,
                 legend: (
                   <section className="card grid gap-2 !p-3">
-                    <h3 className="text-[1.4rem]">Legend</h3>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-[1.4rem]">Legend</h3>
+                      {legend.length > 0 && <Link className="btn small" href={`/palettes/new?page=${project.id}`}><PaletteIcon size={15} /> Make a palette from this page</Link>}
+                    </div>
                     {legend.length === 0 ? <p className="sub">None yet</p> : (
                       <ul className="m-0 grid list-none gap-1 p-0">
                         {[...shownLegend, ...orphans].map((l) => l.kind === 'blend' ? (

@@ -217,11 +217,11 @@ export default function HomePage() {
               <section className="card grid grid-cols-1 gap-3 [&>*]:min-w-0">
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <h2 className="text-[1.7rem]"><Sparkles size={20} className="mr-1 inline" />Inspiration</h2>
-                  <Link href="/planner?tab=inspiration" className="btn small">Board <ArrowRight size={14} /></Link>
+                  <Link href="/inspiration" className="btn small">Board <ArrowRight size={14} /></Link>
                 </div>
                 <div className="scroll-x !gap-3">
                   {data.inspiration.map((it) => (
-                    <Link key={it.id} href={it.project_id ? `/planner/${it.project_id}` : '/planner?tab=inspiration'} className="w-[92px] shrink-0">
+                    <Link key={it.id} href={it.project_id ? `/planner/${it.project_id}` : '/inspiration'} className="w-[92px] shrink-0">
                       <Thumb path={it.thumb_path ?? it.image_path} ratio="aspect-[3/4]" />
                     </Link>
                   ))}

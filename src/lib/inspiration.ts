@@ -100,3 +100,78 @@ export async function deleteInspiration(it: Inspiration) {
 }
 
 export const kb = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`);
+
+// ------------------------------------------------------------------ links (update 035): one screenshot ↔ any number
+// of planned pages, blends, patterns and palettes. Before that update a screenshot sits on one page (project_id),
+// which keeps working; a page shows both.
+export type LinkKind = 'page' | 'blend' | 'pattern' | 'palette';
+export interface LinkTarget { kind: LinkKind; id: string }
+export interface InspLink extends LinkTarget { inspiration_id: string }
+export const KIND_NAME: Record<LinkKind, string> = { page: 'page', blend: 'blend', pattern: 'pattern', palette: 'palette' };
+export const LINKS_UPDATE_MSG = 'Linking inspiration to blends, patterns and palettes needs update 035 (supabase/migrations/035_inspiration_links.sql), run once in Supabase.';
+const linksMissing = (msg: string) => /inspiration_links/i.test(msg) && /(does not exist|schema cache|not find)/i.test(msg);
+
+/** Inspiration linked to one thing; `ready` is false before update 035 (then only pages have any). */
+export async function loadLinkedTo(t: LinkTarget): Promise<{ items: Inspiration[]; ready: boolean }> {
+  const sb = supabase();
+  const r = await sb.from('inspiration_links').select('inspiration_id').eq('kind', t.kind).eq('target_id', t.id);
+  if (r.error && !linksMissing(r.error.message)) throw new Error(r.error.message);
+  const ready = !r.error;
+  const ids = ((r.data ?? []) as { inspiration_id: string }[]).map((x) => x.inspiration_id);
+  if (t.kind !== 'page' && !ids.length) return { items: [], ready };
+  const { data, error } = await tryShared((x) => {
+    let q = sb.from('inspirations').select(COLS + x);
+    q = t.kind !== 'page' ? q.in('id', ids) : ids.length ? q.or(`project_id.eq.${t.id},id.in.(${ids.join(',')})`) : q.eq('project_id', t.id);
+    return q.order('created_at', { ascending: false });
+  });
+  if (error) throw new Error(error.message);
+  return { items: (data ?? []) as unknown as Inspiration[], ready };
+}
+
+/** Every link of the inspiration I can see; null before update 035. */
+export async function loadLinks(): Promise<InspLink[] | null> {
+  const { data, error } = await supabase().from('inspiration_links').select('inspiration_id, kind, target_id');
+  if (error) { if (linksMissing(error.message)) return null; throw new Error(error.message); }
+  return ((data ?? []) as { inspiration_id: string; kind: LinkKind; target_id: string }[]).map((x) => ({ inspiration_id: x.inspiration_id, kind: x.kind, id: x.target_id }));
+}
+
+/** Link a screenshot to a page, blend, pattern or palette (before update 035: pages only, one each). */
+export async function linkInspiration(inspId: string, t: LinkTarget) {
+  const { error } = await supabase().from('inspiration_links').insert({ inspiration_id: inspId, kind: t.kind, target_id: t.id });
+  if (!error || /duplicate key|23505/i.test(error.message)) return;
+  if (linksMissing(error.message)) {
+    if (t.kind === 'page') return setInspirationProject(inspId, t.id);
+    throw new Error(LINKS_UPDATE_MSG);
+  }
+  throw new Error(error.message);
+}
+
+/** Take a screenshot off a page, blend, pattern or palette (it stays on my board). */
+export async function unlinkInspiration(it: Pick<Inspiration, 'id' | 'project_id'>, t: LinkTarget) {
+  const { error } = await supabase().from('inspiration_links').delete().eq('inspiration_id', it.id).eq('kind', t.kind).eq('target_id', t.id);
+  if (error && !linksMissing(error.message)) throw new Error(error.message);
+  if (t.kind === 'page' && it.project_id === t.id) await setInspirationProject(it.id, null);
+}
+
+/** Names of the things inspiration can be linked to (mine), for showing and picking links. */
+export interface LinkOption extends LinkTarget { name: string; img?: string | null; hexes?: string[] }
+export async function loadLinkOptions(): Promise<LinkOption[]> {
+  const sb = supabase();
+  const me = await currentUserId();
+  const [pages, blends, patterns, palettes] = await Promise.all([
+    sb.from('projects').select('id, title, image_path, finished_image_path').eq('user_id', me).order('updated_at', { ascending: false }),
+    sb.from('blends').select('id, name, colors').eq('user_id', me).order('updated_at', { ascending: false }),
+    sb.from('patterns').select('id, name, colors').eq('user_id', me).order('updated_at', { ascending: false }),
+    sb.from('palettes').select('id, name, palette_colors(hex, position)').eq('user_id', me).order('updated_at', { ascending: false }),
+  ]);
+  const hexes = (cs: unknown) => (Array.isArray(cs) ? cs : []).map((c) => (c && typeof c === 'object' && 'hex' in c ? String((c as { hex: unknown }).hex) : '')).filter((h) => /^#[0-9a-f]{6}$/i.test(h)).slice(0, 8);
+  type Row = Record<string, unknown>;
+  const rows = (r: { data: unknown }) => (r.data ?? []) as Row[];
+  return [
+    ...rows(pages).map((p) => ({ kind: 'page' as const, id: String(p.id), name: String(p.title ?? ''), img: (p.finished_image_path ?? p.image_path ?? null) as string | null })),
+    ...rows(blends).map((b) => ({ kind: 'blend' as const, id: String(b.id), name: String(b.name ?? ''), hexes: hexes(b.colors) })),
+    ...rows(patterns).map((b) => ({ kind: 'pattern' as const, id: String(b.id), name: String(b.name ?? ''), hexes: hexes(b.colors) })),
+    ...rows(palettes).map((b) => ({ kind: 'palette' as const, id: String(b.id), name: String(b.name ?? ''),
+      hexes: hexes([...((b.palette_colors ?? []) as { hex: string; position: number }[])].sort((x, y) => x.position - y.position)) })),
+  ];
+}

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Pipette, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { Check, ChevronDown, Palette as PaletteIcon, Pipette, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { CodePad } from '@/components/CodePad';
 import { buildCodeIndex } from '@/lib/codes';
 import { FAMILIES, familyLabel, isHex, normalizeHex } from '@/lib/color';
@@ -29,6 +29,15 @@ export default function StashPage() {
   const [open, setOpen] = useState<StashEntry | null>(null);
   const [adding, setAdding] = useState(false);
   const [target, setTarget] = useState('');
+  // Select mode: tap colors to pick them (in the order tapped), then make a palette from them
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const tapSwatch = (e: StashEntry) => {
+    if (!picking) return setOpen(e);
+    if (!isHex(e.hex)) return;
+    setPicked((p) => (p.includes(e.key) ? p.filter((k) => k !== e.key) : [...p, e.key]));
+  };
+  const byKey = useMemo(() => new Map((data?.entries ?? []).map((e) => [e.key, e])), [data]);
   // swatch book display options (remembered on this device)
   const [view, setView] = useState<{ icon: boolean; set: boolean; group: 'family' | 'set' }>({ icon: true, set: false, group: 'family' });
   useEffect(() => {
@@ -162,8 +171,26 @@ export default function StashPage() {
           <section className="card">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <h2>Swatch book</h2>
-              <span className="sub">{shown.length} of {entries.length}</span>
+              <span className="flex items-center gap-2">
+                <span className="sub">{shown.length} of {entries.length}</span>
+                <button className="btn small" aria-pressed={picking} onClick={() => { setPicking(!picking); setPicked([]); }}>
+                  {picking ? <><X size={15} /> Done</> : <><Check size={15} /> Select</>}
+                </button>
+              </span>
             </div>
+            {picking && (
+              <div className="sticky top-2 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-2xl p-2" style={{ border: '2px solid var(--ink)', background: 'var(--lav-soft)' }}>
+                {picked.length ? (
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+                    {picked.map((k) => <Flower key={k} hex={byKey.get(k)?.hex ?? null} size={24} stroke={2} />)}
+                    <b className="ml-1 font-[family-name:var(--font-display)]">{picked.length} picked</b>
+                  </span>
+                ) : <span className="sub min-w-0 flex-1 text-sm">Tap colors to pick them for a palette.</span>}
+                {picked.length > 0 && <button className="btn small ghost" onClick={() => setPicked([])}>Clear</button>}
+                <Link className={`btn small primary${picked.length ? '' : ' pointer-events-none opacity-50'}`} aria-disabled={!picked.length}
+                  href={`/palettes/new?keys=${picked.map(encodeURIComponent).join(',')}`}><PaletteIcon size={15} /> Make a palette</Link>
+              </div>
+            )}
             <div className="grid gap-2.5">
               <label className="relative block max-w-[360px]">
                 <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
@@ -224,8 +251,11 @@ export default function StashPage() {
                 </h3>
                 <div className="swatch-grid mt-2">
                   {list.map((e) => (
-                    <button key={e.key} className="swatch-btn" onClick={() => setOpen(e)} title={`${e.label}${e.name ? ' · ' + e.name : ''}`}>
+                    <button key={e.key} className="swatch-btn" onClick={() => tapSwatch(e)} title={`${e.label}${e.name ? ' · ' + e.name : ''}`}
+                      aria-pressed={picking ? picked.includes(e.key) : undefined} disabled={picking && !isHex(e.hex)}
+                      style={picking && picked.includes(e.key) ? { background: 'var(--lav-soft)', outline: '2.5px solid var(--ink)', borderRadius: 16 } : undefined}>
                       <span className="relative">
+                        {picking && picked.includes(e.key) && <span className="shade-check" style={{ top: -4, left: -4, right: 'auto', zIndex: 1, fontSize: 10, fontWeight: 800, lineHeight: 1 }}>{picked.indexOf(e.key) + 1}</span>}
                         <Flower hex={e.hex} size={46} stroke={2.5} tilt={e.key} />
                         {view.icon && <span className="absolute -right-1.5 -bottom-1"><MediumIcon medium={e.medium} size={19} /></span>}
                       </span>

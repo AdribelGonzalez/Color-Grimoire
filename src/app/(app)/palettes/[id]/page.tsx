@@ -17,6 +17,7 @@ import { Legend, MatchRow } from '@/components/Matches';
 import { SwatchSheet } from '@/components/SwatchSheet';
 import { SetChooser, inSet, useMatchSets } from '@/components/SetChooser';
 import { ErrorNote, Loading, PageHead, useAsync, useToast } from '@/components/ui';
+import { InspirationBoard } from '@/components/InspirationBoard';
 
 async function load(id: string) {
   const [palette, stash, me] = await Promise.all([loadPalette(id), loadStash(), currentUserId()]);
@@ -250,6 +251,7 @@ export default function PalettePage() {
             </>
           )}
         </section>
+        <InspirationBoard link={{ kind: 'palette', id: p.id }} readOnly={!data.mine} />
         {swatch && <SwatchSheet key={swatch.key} entry={swatch} index={index} allTags={allTags} onClose={() => setSwatch(null)} onOpen={setSwatch} onSaved={() => { setSwatch(null); reload(); }} />}
         {card && <ScreenshotView title={p.name} eyebrow="Palette swatch card" sections={cardSections} onClose={() => setCard(false)} />}
         {data.mine && <button className="btn small ghost justify-self-start" onClick={deletePalette}><Trash2 size={16} /> Delete palette</button>}

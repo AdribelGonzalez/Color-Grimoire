@@ -3,19 +3,22 @@
 // right = name, tags, the palette itself, reference image and source. Two columns in landscape.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowDown, ArrowUp, Check, Crop, Dices, Hand, ImagePlus, Keyboard, Link2, Lock, LockOpen, Package, Pipette, Search, Sparkles, Trash2, Wand2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Contrast, Crop, Dices, Hand, ImagePlus, Keyboard, Link2, Lock, LockOpen, Package, Pipette, Search, Sparkles, Trash2, Wand2, X } from 'lucide-react';
 import { FAMILIES, isHex } from '@/lib/color';
 import { loadStash, sortEntries, type StashEntry } from '@/lib/data';
 import { compressImage, dominantColors } from '@/lib/image';
 import { savePalette, type DraftColor, type Palette } from '@/lib/palettes';
-import { generatePalette, HARMONIES, VIBES, type Harmony, type Vibe } from '@/lib/harmony';
+import type { PaletteDraft } from '@/lib/paletteFrom';
+import { generateSlots, HARMONIES, VIBES, type Harmony, type Vibe } from '@/lib/harmony';
 import { indexEntries, nearest } from '@/lib/match';
-import { buildCodeIndex, resolveCode, resolveName, type CodeHit } from '@/lib/codes';
+import { buildCodeIndex, resolveCode, resolveName, type CodeHit, type CodeIndex } from '@/lib/codes';
 import { CodePad } from './CodePad';
 import { CropReader } from './CropReader';
 import { SetChooser, setsOf, useMatchSets } from './SetChooser';
 import { downloadImage, removeImage, signedUrl, uploadImage } from '@/lib/supabase';
 import { ColorEditor } from './ColorEditor';
+import { ShadingStrip } from './ShadingStrip';
+import { RuleBar } from './ColorWheel';
 import { Flower } from './Flower';
 import { SwatchSheet } from './SwatchSheet';
 import { ImageSampler } from './ImageSampler';
@@ -28,17 +31,23 @@ const PALETTE_TAGS = ['cozy', 'autumn', 'spooky', 'spring', 'pastel', 'kitchen',
 type Mode = 'shot' | 'codes' | 'stash' | 'gen' | 'pick';
 type ShotTool = 'tap' | 'crop' | 'codes';
 
-export function PaletteEditor({ initial, startMode = 'shot', startImage }: { initial?: Palette | null; startMode?: Mode; startImage?: { path: string; name?: string } | null }) {
+/** startGen: open the generator on this main color (a marker by key, else a hex) and harmony */
+export function PaletteEditor({ initial, startMode = 'shot', startImage, startGen, startDraft }: {
+  initial?: Palette | null; startMode?: Mode; startImage?: { path: string; name?: string } | null;
+  startGen?: { key?: string | null; hex?: string | null; harmony?: Harmony | null } | null;
+  /** a new palette that starts filled in (e.g. from a planned page), unsaved */
+  startDraft?: PaletteDraft | null;
+}) {
   const router = useRouter();
   const toast = useToast();
   const stash = useAsync(loadStash);
   const [mode, setMode] = useState<Mode>(startMode);
-  const [name, setName] = useState(initial?.name ?? '');
+  const [name, setName] = useState(initial?.name ?? startDraft?.name ?? '');
   const [tags, setTags] = useState<string[]>(initial?.tags ?? []);
-  const [notes, setNotes] = useState(initial?.notes ?? '');
-  const [sourceUrl, setSourceUrl] = useState(initial?.source_url ?? '');
+  const [notes, setNotes] = useState(initial?.notes ?? startDraft?.notes ?? '');
+  const [sourceUrl, setSourceUrl] = useState(initial?.source_url ?? startDraft?.source_url ?? '');
   const [colors, setColors] = useState<DraftColor[]>(
-    initial?.palette_colors.map((c) => ({ hex: c.hex, label: c.label, source_key: c.source_key })) ?? [],
+    initial?.palette_colors.map((c) => ({ hex: c.hex, label: c.label, source_key: c.source_key })) ?? startDraft?.colors ?? [],
   );
   // reference image: keep existing path, or a new file, or removed
   const [refPath, setRefPath] = useState<string | null>(initial?.source_image_path ?? null);
@@ -68,15 +77,26 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
   const entryFor = (c: DraftColor) => (c.source_key && entryByKey.get(c.source_key)) || (allIdx.length ? nearest(allIdx, c.hex, 1)[0]?.e : undefined);
   const addHit = (h: CodeHit) => add({ hex: h.entry.hex!, label: h.entry.code || h.entry.name, source_key: h.entry.key });
 
-  /** A color from a screenshot or the generator: snapped to the closest marker in the chosen sets, or kept as hex. */
-  const toDraft = (hex: string): DraftColor => {
+  /** A color from a screenshot or the generator: snapped to the closest marker in the chosen sets, or kept as hex.
+   *  avoid: markers already taken (keys and codes, so the same code in another set counts too): the closest
+   *  one not taken wins, and a taken one only if every near one is. */
+  const toDraft = (hex: string, avoid?: Set<string>): DraftColor => {
     if (snap && snapIndex.length) {
-      const best = nearest(snapIndex, hex, 1)[0];
+      const near = nearest(snapIndex, hex, avoid?.size ? 12 : 1);
+      const best = near.find((x) => !avoid?.has(x.e.key) && !avoid?.has(x.e.code || x.e.name)) ?? near[0];
       if (best) return { hex: best.e.hex!, label: best.e.code || best.e.name, source_key: best.e.key };
     }
     return { hex, label: null, source_key: null };
   };
   const addSampled = (hex: string) => add(toDraft(hex));
+  // the generator's starting main color: that marker, or the closest one to the color (once the stash is in)
+  const genMain = useMemo((): DraftColor | null => {
+    if (!startGen || !stash.data) return null;
+    const e = startGen.key ? entryByKey.get(startGen.key) : undefined;
+    if (e && isHex(e.hex)) return { hex: e.hex, label: e.code || e.name, source_key: e.key };
+    return isHex(startGen.hex) ? toDraft(startGen.hex) : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startGen?.key, startGen?.hex, stash.data, snapIndex]);
 
   async function readWithClaude() {
     if (!shotFile) return;
@@ -128,6 +148,34 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
     const c: DraftColor = { hex: e.hex!, label: e.code || e.name, source_key: e.key };
     setColors((cs) => (cs.some((x) => x.source_key === e.key) ? cs.filter((x) => x.source_key !== e.key) : [...cs, c]));
   };
+  // shading: the color whose lighter / darker strip is open (by marker, else hex)
+  const [shadeOf, setShadeOf] = useState<string | null>(null);
+  const idOf = (c: DraftColor) => c.source_key ?? c.hex;
+  const isColor = (c: DraftColor) => (x: DraftColor) => (c.source_key ? x.source_key === c.source_key : !x.source_key && x.hex === c.hex);
+  /** What to shade a color with: my colors of the same kind from the same set (all of that kind if the set is
+   *  small); for a color that's only a hex, the chosen sets. */
+  const shadePool = (c: DraftColor) => {
+    const self = (c.source_key && entryByKey.get(c.source_key)) || null;
+    if (!self) return { self, pool: snapIndex.length ? snapIndex : allIdx };
+    const mine = setsOf(self), kind = allIdx.filter((x) => x.e.medium === self.medium);
+    const same = kind.filter((x) => setsOf(x.e).some((k) => mine.includes(k)));
+    return { self, pool: same.length >= 12 ? same : kind, prefer: (e: StashEntry) => setsOf(e).some((k) => mine.includes(k)) };
+  };
+  const inPalette = (e: StashEntry) => colors.some((x) => x.source_key === e.key || (!!x.label && x.label === (e.code || e.name)));
+  /** Add shades right after their color, light to dark (after the ones of it already there). */
+  const addShades = (parent: DraftColor, es: StashEntry[], order: string[]) => setColors((cs) => {
+    const next = [...cs];
+    for (const e of es) {
+      if (!isHex(e.hex) || next.some((x) => x.source_key === e.key)) continue;
+      const p = next.findIndex(isColor(parent));
+      if (p < 0) break;
+      const rank = order.indexOf(e.key);
+      let j = p + 1;
+      while (j < next.length && order.includes(next[j].source_key ?? '') && order.indexOf(next[j].source_key!) < rank) j++;
+      next.splice(j, 0, { hex: e.hex, label: e.code || e.name, source_key: e.key });
+    }
+    return next;
+  });
   const move = (i: number, d: number) => setColors((cs) => {
     const j = i + d;
     if (j < 0 || j >= cs.length) return cs;
@@ -238,6 +286,9 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
             snap={snap}
             setSnap={setSnap}
             toDraft={toDraft}
+            codeIdx={codeIdx}
+            startMain={genMain}
+            startHarmony={startGen?.harmony ?? null}
             onApply={(next) => setColors(next)}
           />
         )}
@@ -260,7 +311,7 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
           {colors.length === 0 ? <p className="sub text-sm">None yet</p> : (
             <ul className="m-0 grid list-none gap-1.5 p-0">
               {colors.map((c, i) => (
-                <li key={(c.source_key ?? c.hex) + i} className="flex min-w-0 items-center gap-2 rounded-2xl py-0.5 pr-1 pl-1.5" style={{ border: '2px solid var(--ink)', background: 'var(--field)' }}>
+                <li key={(c.source_key ?? c.hex) + i} className="flex min-w-0 flex-wrap items-center gap-x-2 rounded-2xl py-0.5 pr-1 pl-1.5" style={{ border: '2px solid var(--ink)', background: 'var(--field)' }}>
                   <button type="button" className="shrink-0" aria-label={`Open ${c.label ?? c.hex}`} onClick={() => { const e = entryFor(c); if (e) setSwatch(e); }}><Flower hex={c.hex} size={28} stroke={2} tilt={c.hex} /></button>
                   <span className="grid min-w-0 flex-1 leading-tight">
                     <b className="truncate font-[family-name:var(--font-display)] text-[1rem]">{c.label ?? c.hex}</b>
@@ -270,10 +321,16 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage }: { ini
                     </span>
                   </span>
                   <span className="row-acts">
+                    <button aria-label={`Shading for ${c.label ?? c.hex}`} title="Shading: lighter and darker colors" aria-expanded={shadeOf === idOf(c)} disabled={!allIdx.length}
+                      className={shadeOf === idOf(c) ? 'row-on' : undefined} onClick={() => setShadeOf(shadeOf === idOf(c) ? null : idOf(c))}><Contrast size={16} /></button>
                     <button aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={16} /></button>
                     <button aria-label="Move down" disabled={i === colors.length - 1} onClick={() => move(i, 1)}><ArrowDown size={16} /></button>
                     <button aria-label="Remove" onClick={() => setColors((cs) => cs.filter((_, j) => j !== i))}><X size={16} /></button>
                   </span>
+                  {shadeOf === idOf(c) && (() => {
+                    const { self, pool, prefer } = shadePool(c);
+                    return <ShadingStrip key={idOf(c)} hex={c.hex} label={c.label ?? c.hex} self={self} pool={pool} prefer={prefer} has={inPalette} onAdd={(es, order) => addShades(c, es, order)} />;
+                  })()}
                 </li>
               ))}
             </ul>
@@ -352,49 +409,101 @@ function SupplyPicker({ entries, selected, onToggle }: { entries: StashEntry[] |
   );
 }
 
-function Generator({ current, sets, snap, setSnap, toDraft, onApply }: {
+const RULE_KEY = 'cg-gen-6030';
+/** The markers these colors use, by key and by code (the same code in another set is the same marker). */
+const takenBy = (cs: DraftColor[], into = new Set<string>()) => {
+  for (const c of cs) { if (c.source_key) into.add(c.source_key); if (c.label) into.add(c.label); }
+  return into;
+};
+const sameColor = (a: DraftColor, b: DraftColor) => (a.source_key || b.source_key ? a.source_key === b.source_key : a.hex === b.hex);
+
+function Generator({ current, sets, snap, setSnap, toDraft, codeIdx, startMain, startHarmony, onApply }: {
   current: DraftColor[];
   sets: ReturnType<typeof useMatchSets>;
   snap: boolean;
   setSnap: (v: boolean) => void;
-  toDraft: (hex: string) => DraftColor;
+  toDraft: (hex: string, avoid?: Set<string>) => DraftColor;
+  codeIdx: CodeIndex;
+  startMain: DraftColor | null;
+  startHarmony: Harmony | null;
   onApply: (c: DraftColor[]) => void;
 }) {
-  const [harmony, setHarmony] = useState<Harmony>('analogous');
+  const [harmony, setHarmony] = useState<Harmony>(startHarmony ?? 'analogous');
   const [vibe, setVibe] = useState<Vibe>('muted');
   const [count, setCount] = useState(Math.max(5, current.length || 5));
-  const [locked, setLocked] = useState<string[]>(() => current.slice(0, 1).map((c) => c.hex));
-  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e6));
-  const [base, setBase] = useState<string | null>(current[0]?.hex ?? '#a7c4a0');
-  const preview = useMemo(
-    () => generatePalette({ locked, count, harmony, vibe, seed }).map((hex, i) => (i < locked.length ? { hex, label: null, source_key: null } : toDraft(hex))),
+  /** locked colors by their place in the palette; the first place is the main color the harmony turns around */
+  const [locks, setLocks] = useState<Record<number, DraftColor>>(() => (current[0] ? { 0: current[0] } : {}) as Record<number, DraftColor>);
+  // the first roll happens in the browser: a random seed on the server wouldn't match the page it sends
+  const [seed, setSeed] = useState(0);
+  useEffect(() => { setSeed(Math.floor(Math.random() * 1e6)); }, []);
+  const [pick, setPick] = useState(current[0]?.hex ?? '#a7c4a0');
+  const [typing, setTyping] = useState(false);
+  const [rule, setRule] = useState(false);
+  useEffect(() => { setRule(localStorage.getItem(RULE_KEY) === '1'); }, []);
+  const toggleRule = () => { localStorage.setItem(RULE_KEY, rule ? '0' : '1'); setRule(!rule); };
+  // opened with a main color: lock it in first place, once it's known
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !startMain) return;
+    started.current = true;
+    setLocks({ 0: startMain });
+  }, [startMain]);
+
+  const top = Math.max(-1, ...Object.keys(locks).map(Number));
+  const n = Math.max(count, top + 1);
+  const preview = useMemo(() => {
+    const hexes = generateSlots({ slots: Array.from({ length: n }, (_, i) => locks[i]?.hex ?? null), harmony, vibe, seed });
+    // each open place takes the closest marker not already in the palette (locked ones first, then left to right)
+    const taken = takenBy(Object.values(locks));
+    return hexes.map((hex, i) => {
+      if (locks[i]) return locks[i];
+      const d = toDraft(hex, taken);
+      takenBy([d], taken);
+      return d;
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [locked, count, harmony, vibe, seed, snap, sets.chosen],
-  );
-  const lockedDrafts = (hexes: string[]) => hexes.map((h) => current.find((c) => c.hex === h) ?? { hex: h, label: null, source_key: null });
-  const toggleLock = (hex: string) => setLocked((l) => (l.includes(hex) ? l.filter((x) => x !== hex) : [...l, hex]));
+  }, [locks, n, harmony, vibe, seed, snap, sets.chosen]);
+  const isLocked = (c: DraftColor) => Object.values(locks).some((x) => sameColor(x, c));
+  /** lock or unlock the color in place i, keeping its marker */
+  const toggleAt = (i: number) => setLocks((l) => {
+    const next = { ...l };
+    if (next[i]) delete next[i]; else next[i] = preview[i];
+    return next;
+  });
+  /** lock a color from elsewhere into the first open place (so the first one locked is the main color) */
+  const lockIn = (c: DraftColor) => setLocks((l) => {
+    if (Object.values(l).some((x) => sameColor(x, c))) return l;
+    let i = 0;
+    while (l[i]) i++;
+    return { ...l, [i]: c };
+  });
+  const mine = current.filter((c) => !isLocked(c)).slice(0, 12);
+
   return (
     <div className="grid gap-3">
       <div className="grid gap-1.5">
-        <span className="sub text-xs font-semibold">Locked</span>
+        <span className="sub text-xs font-semibold">Lock a color of your own</span>
+        {mine.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1">
+            {mine.map((c) => (
+              <button key={c.hex + c.source_key} type="button" className="swatch-btn" onClick={() => lockIn(c)} title="Lock this color">
+                <span className="relative"><Flower hex={c.hex} size={32} stroke={2} /><LockOpen size={12} className="absolute -right-1 -bottom-1" /></span>
+                <small>{c.label ?? c.hex}</small>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
-          {locked.map((h) => (
-            <button key={h} type="button" className="swatch-btn" onClick={() => toggleLock(h)} title="Unlock">
-              <span className="relative"><Flower hex={h} size={40} stroke={2.5} /><Lock size={14} className="absolute -right-1 -bottom-1" /></span>
-              <small>{h}</small>
-            </button>
-          ))}
-          {current.filter((c) => !locked.includes(c.hex)).slice(0, 8).map((c) => (
-            <button key={c.hex + c.source_key} type="button" className="swatch-btn opacity-60" onClick={() => toggleLock(c.hex)} title="Lock this color">
-              <span className="relative"><Flower hex={c.hex} size={32} stroke={2} /><LockOpen size={12} className="absolute -right-1 -bottom-1" /></span>
-              <small>{c.label ?? c.hex}</small>
-            </button>
-          ))}
+          <button type="button" className="btn small" aria-pressed={typing} onClick={() => setTyping(!typing)}><Keyboard size={14} /> Type a code</button>
+          <span className="inline-flex items-center gap-1.5">
+            <input type="color" value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Color to lock" style={{ width: 40, height: 34, border: '2px solid var(--ink)', borderRadius: 10, padding: 0 }} />
+            <button type="button" className="btn small" onClick={() => lockIn(toDraft(pick, takenBy(Object.values(locks))))}><Lock size={14} /> {snap ? 'Lock my closest marker' : 'Lock this color'}</button>
+          </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <input type="color" value={base ?? '#a7c4a0'} onChange={(e) => setBase(e.target.value)} aria-label="Color to lock" style={{ width: 40, height: 34, border: '2px solid var(--ink)', borderRadius: 10, padding: 0 }} />
-          <button type="button" className="btn small" onClick={() => base && !locked.includes(base) && setLocked([...locked, base])}><Lock size={14} /> Lock this color</button>
-        </div>
+        {typing && (
+          <CodePad idx={codeIdx} lean addLabel="Lock" addedKeys={new Set(Object.values(locks).map((c) => c.source_key).filter(Boolean) as string[])}
+            onAdd={(h) => lockIn({ hex: h.entry.hex!, label: h.entry.code || h.entry.name, source_key: h.entry.key })} />
+        )}
       </div>
       <div className="grid gap-1">
         <span className="sub text-xs font-semibold">Harmony</span>
@@ -408,25 +517,36 @@ function Generator({ current, sets, snap, setSnap, toDraft, onApply }: {
           {(Object.keys(VIBES) as Vibe[]).map((v) => <button key={v} type="button" className="filter" aria-pressed={vibe === v} onClick={() => setVibe(v)}>{VIBES[v].label}</button>)}
         </div>
       </div>
-      <label className="label max-w-[240px]"><span>How many colors: {count}</span>
-        <input type="range" min={Math.max(2, locked.length)} max={12} value={count} onChange={(e) => setCount(+e.target.value)} />
+      <label className="label max-w-[240px]"><span>How many colors: {n}</span>
+        <input type="range" min={Math.max(2, top + 1)} max={12} value={n} onChange={(e) => setCount(+e.target.value)} />
       </label>
       <SetChooser sets={sets.sets} chosen={sets.chosen} onChange={sets.setChosen} label="Turn generated colors into markers from" />
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} /> Use my closest markers</label>
-      <div className="flex flex-wrap gap-2 rounded-2xl p-3" style={{ border: '2.5px dashed var(--ink)', background: 'var(--lav-soft)' }}>
-        {preview.map((c, i) => (
-          <div key={i} className="grid justify-items-center gap-0.5">
-            <span className="relative">
-              <Flower hex={c.hex} size={52} face={i === 0} tilt={c.hex + i} />
-              {i < locked.length && <Lock size={14} className="absolute -right-1 -bottom-1" />}
-            </span>
-            <small className="text-xs">{c.label ?? c.hex}</small>
-          </div>
-        ))}
+      <div className="grid gap-2 rounded-2xl p-3" style={{ border: '2.5px dashed var(--ink)', background: 'var(--lav-soft)' }}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="sub text-xs font-semibold">Tap a color to lock it: it keeps its marker code.</span>
+          <MiniSwitch on={rule} onClick={toggleRule} label="60-30-10" />
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {preview.map((c, i) => (
+            <button key={i} type="button" className="swatch-btn gen-slot" aria-pressed={!!locks[i]} onClick={() => toggleAt(i)}
+              aria-label={`${locks[i] ? 'Unlock' : 'Lock'} ${c.label ?? c.hex}${i === 0 ? ' (main color)' : ''}`}>
+              <span className="relative">
+                <Flower hex={c.hex} size={52} face={i === 0} tilt={c.hex + i} />
+                <span className="gen-lock">{locks[i] ? <Lock size={12} strokeWidth={2.6} /> : <LockOpen size={12} />}</span>
+              </span>
+              <b className="text-[.95rem]">{c.label ?? c.hex}</b>
+              {i === 0 && <small>main</small>}
+            </button>
+          ))}
+        </div>
+        {rule && preview.length >= 2 && (
+          <RuleBar colors={preview.slice(0, 3).map((c) => c.hex)} names={preview.slice(0, 3).map((c) => c.label)} extras={preview.slice(3).map((c) => c.hex)} />
+        )}
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" onClick={() => setSeed(Math.floor(Math.random() * 1e6))}><Dices size={18} /> Roll again</button>
-        <button type="button" className="btn primary" onClick={() => onApply([...lockedDrafts(locked), ...preview.slice(locked.length)])}>Use this palette</button>
+        <button type="button" className="btn primary" onClick={() => onApply(preview)}>Use this palette</button>
       </div>
     </div>
   );

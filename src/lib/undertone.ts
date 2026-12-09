@@ -67,6 +67,18 @@ export function toneCost(a: Tone, b: Tone): number {
   return c;
 }
 
+/** A penalty for shading picks that lean differently from a color of this tone. dir -1 = darker / shadow,
+ *  1 = lighter / highlight: shadows may go cooler but not warmer, highlights warmer but not cooler. */
+export function leanCost(tone: Tone, edits: Map<string, Tone>) {
+  const rank = { cool: 0, neutral: 1, warm: 2 } as const;
+  return (e: Pick<StashEntry, 'catalogColorId' | 'brandFamily'>, dir: -1 | 1 = -1) => {
+    const t = toneOf(e, edits);
+    let c = toneCost(tone, { ...t, temp: null });
+    if (tone.temp && t.temp && t.temp !== tone.temp) c += (rank[t.temp] - rank[tone.temp]) * dir < 0 ? 4 : 1;
+    return c;
+  };
+}
+
 export async function saveTone(catalogColorId: string, t: { temp: Temp | null; under: Undertone | null }) {
   const { error } = await supabase().from('catalog_colors').update({ temperature: t.temp, undertone: t.under }).eq('id', catalogColorId);
   if (error) throw new Error(/column|schema cache/i.test(error.message) ? 'Run update 031 first' : error.message);

@@ -65,27 +65,31 @@ function rng(seed: number) {
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
 }
 
+/** A random stream of its own for each slot of a roll, so one slot's color doesn't depend on the others. */
+const slotRng = (seed: number, i: number) => {
+  const r = rng((((Math.imul(seed + 1, 2654435761) ^ Math.imul(i + 1, 40503)) >>> 0) % 2147483646) + 1);
+  r(); r(); // let nearby seeds drift apart
+  return r;
+};
+
 /**
- * Keeps every locked color and fills the palette up to `count` with colors whose hues follow the
- * harmony around the first locked color (or a random hue), using the vibe's lightness/chroma ranges.
- * Lightness is spread across the palette so there are lights and darks to shade with.
+ * Fills the open slots of a palette (null) and keeps the locked ones. Hues follow the harmony around the
+ * first slot, the main color (locked, or a random hue); each open slot depends only on its position, so
+ * locking a color doesn't reshuffle the rest. Lightness runs light → dark along the palette, within the
+ * vibe's range, so there are lights and darks to shade with.
  */
-export function generatePalette({ locked, count, harmony, vibe, seed }: { locked: string[]; count: number; harmony: Harmony; vibe: Vibe; seed: number }): string[] {
-  const rand = rng(seed);
-  const v = VIBES[vibe];
-  const baseHue = locked.length ? hexToOklch(locked[0])[2] : rand() * 360;
+export function generateSlots({ slots, harmony, vibe, seed }: { slots: (string | null)[]; harmony: Harmony; vibe: Vibe; seed: number }): string[] {
+  const v = VIBES[vibe], n = slots.length;
+  const baseHue = slots[0] ? hexToOklch(slots[0])[2] : rng(seed)() * 360;
   const offsets = HARMONIES[harmony].offsets;
-  const need = Math.max(0, count - locked.length);
-  const out: string[] = [];
-  for (let i = 0; i < need; i++) {
-    const slot = offsets[(i + (locked.length ? 1 : 0)) % offsets.length];
-    const jitter = (rand() - 0.5) * (harmony === 'mono' ? 8 : 16);
-    const h = (baseHue + slot + jitter + 360) % 360;
-    // spread lightness across the range (light → dark), with a little randomness
-    const t = need === 1 ? rand() : (i + rand() * 0.6) / (need - 1 + 0.6);
+  return slots.map((hex, i) => {
+    if (hex) return hex;
+    const rand = slotRng(seed, i);
+    const jitter = i ? (rand() - 0.5) * (harmony === 'mono' ? 8 : 16) : 0;
+    const h = (baseHue + offsets[i % offsets.length] + jitter + 360) % 360;
+    const t = n === 1 ? rand() : (i + rand() * 0.6) / (n - 1 + 0.6);
     const L = v.L[1] - t * (v.L[1] - v.L[0]);
     const C = v.C[0] + rand() * (v.C[1] - v.C[0]);
-    out.push(oklchToHex([L, C, h]));
-  }
-  return [...locked, ...out];
+    return oklchToHex([L, C, h]);
+  });
 }
