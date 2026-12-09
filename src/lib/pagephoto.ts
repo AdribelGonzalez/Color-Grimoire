@@ -453,6 +453,7 @@ export interface Prepared {
   rgb: Uint8ClampedArray; // the straightened photo
   n: Float32Array; // brightness relative to the paper under it: ~1 = paper, ~0 = ink (shadows removed)
   paper: [number, number, number]; // average paper color (for the color mode's white balance)
+  smooth?: Float32Array; // n, smoothed a little more, for the black-and-white outline (made on first use)
 }
 
 /**
@@ -521,12 +522,12 @@ export function render(p: Prepared, mode: CleanMode, strength: number, out?: Ima
     return img;
   }
   if (mode === 'lines') {
-    const lo = t - 0.09, hi = t + 0.03;
+    // only pure black and pure white. The cut follows a lightly smoothed copy of the page, so the outline
+    // is smooth instead of tracing paper grain, camera noise and JPEG blocks (which made the edges ragged)
+    const s = (p.smooth ??= boxBlur(boxBlur(boxBlur(n, w, h, 1), w, h, 1), w, h, 1));
+    const cut = t - 0.03;
     const v = new Uint8ClampedArray(w * h);
-    for (let i = 0; i < n.length; i++) {
-      const x = (n[i] - lo) / (hi - lo);
-      v[i] = x <= 0 ? 0 : x >= 1 ? 255 : 255 * x * x * (3 - 2 * x);
-    }
+    for (let i = 0; i < s.length; i++) v[i] = s[i] < cut ? 0 : 255;
     despeckle(v, w, h, Math.max(4, Math.round((Math.max(w, h) / 1000) ** 2 * 5)));
     for (let i = 0, j = 0; i < v.length; i++, j += 4) { o[j] = o[j + 1] = o[j + 2] = v[i]; o[j + 3] = 255; }
     return img;
