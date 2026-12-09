@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { signedUrl } from '@/lib/supabase';
+import { lockScroll } from './ui';
 
 export interface LightboxItem { id: string; path: string; caption: string }
 
@@ -34,9 +35,8 @@ export function Lightbox({ items, index, onIndex, onClose, actions }: {
       if (e.key === 'ArrowRight') go(1);
     };
     window.addEventListener('keydown', k);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', k); document.body.style.overflow = prev; };
+    const unlock = lockScroll();
+    return () => { window.removeEventListener('keydown', k); unlock(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 

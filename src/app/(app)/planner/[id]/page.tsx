@@ -2,7 +2,7 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowDown, ArrowUpDown, ChevronDown, Copy, Eye, EyeOff, GripVertical, ImagePlus, MapPin, PaintBucket, Paintbrush, Palette as PaletteIcon, Printer, Send, Trash2, Trophy, Undo2, Users, Wand2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDown, ArrowUpDown, BookOpen, ChevronDown, Copy, Eye, EyeOff, GripVertical, ImagePlus, MapPin, PaintBucket, Paintbrush, Palette as PaletteIcon, Printer, Send, Trash2, Trophy, Undo2, Users, Wand2, ZoomIn, ZoomOut } from 'lucide-react';
 import { PlanSearch } from '@/components/PlanSearch';
 import { SwatchSheet } from '@/components/SwatchSheet';
 import { linkInspiration } from '@/lib/inspiration';
@@ -29,6 +29,7 @@ import { MiniSwitch } from '@/components/Share';
 import { BasketAdd } from '@/components/Basket';
 import { tagSuggestions } from '@/lib/tags';
 import { PagePhotoButton, PagePhotoSheet } from '@/components/PagePhoto';
+import { addPlannedToBook } from '@/lib/books';
 import { LineLayer, LINE_TOOLS, LineToolIcon, type LineLayerHandle, type LineTool } from '@/components/LineLayer';
 import { cleanLines, LINES_UPDATE_MSG, needsLinesUpdate, withLines, type PlanLine } from '@/lib/drawnLines';
 
@@ -919,6 +920,15 @@ function EditProject({ project, onClose, onSaved, onDeleted, onAddFinished }: { 
     toast('Photo saved');
     onSaved();
   }
+  // a page photographed before planner photos went into their book: put it there now
+  const canAddToBook = !!project.book_id && !project.book_page_id && !!project.image_path;
+  async function addToBook() {
+    try {
+      await addPlannedToBook({ id: project.id, book_id: project.book_id!, image_path: project.image_path!, page_number: project.page_number ?? null, title: project.title });
+      toast('Added to the book’s pages ✓');
+      onSaved();
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not add it'); }
+  }
   async function remove() {
     if (!confirm(`Delete “${project.title}” and its pins? Its finished photos stay in Finished pages.`)) return;
     if (ownsImage) await removeImage(project.image_path);
@@ -940,6 +950,7 @@ function EditProject({ project, onClose, onSaved, onDeleted, onAddFinished }: { 
             }}><Wand2 size={18} /> Straighten &amp; clean this image</button>
           )}
           <button className="btn" type="button" onClick={onAddFinished}><Trophy size={18} /> Add finished photo</button>
+          {canAddToBook && <button className="btn" type="button" onClick={addToBook}><BookOpen size={18} /> Add to the book&apos;s pages</button>}
         </div>
         {recleaning && <PagePhotoSheet file={recleaning} onClose={() => setRecleaning(null)} onUse={async (b) => { await replace(b); setRecleaning(null); }} />}
         <div className="flex flex-wrap gap-2">

@@ -18,7 +18,7 @@ import { MEDIA, mediumLabel } from '@/lib/data';
 import { loadInspirations, type Inspiration } from '@/lib/inspiration';
 import { Lightbox } from '@/components/Lightbox';
 import { Thumb } from '@/components/Thumb';
-import { ErrorNote, Loading, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
+import { ErrorNote, Loading, lockScroll, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
 import { SessionFind } from './SessionFind';
 import { FinishedSheet } from '@/components/FinishedSheet';
 import { supabase } from '@/lib/supabase';
@@ -447,9 +447,8 @@ function CardViewer({ cards, index, onIndex, onClose, svg }: { cards: Card[]; in
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); };
     window.addEventListener('keydown', k);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', k); document.body.style.overflow = prev; };
+    const unlock = lockScroll();
+    return () => { window.removeEventListener('keydown', k); unlock(); };
   }, [go, onClose]);
   return (
     <div className="ss-viewer" role="dialog" aria-modal="true" aria-label={c.name}

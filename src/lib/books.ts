@@ -1,7 +1,7 @@
 'use client';
 import { compressImage, compressPage } from './image';
 import { encodePage, extFor, lossyBlob } from './pageimage';
-import { currentUserId, supabase, uploadAt } from './supabase';
+import { currentUserId, removeImage, supabase, uploadAt } from './supabase';
 
 export type BookFormat = 'physical' | 'scanned' | 'digital';
 export const FORMATS: [BookFormat, string][] = [['physical', 'Physical'], ['scanned', 'Scanned'], ['digital', 'Digital']];
@@ -24,7 +24,11 @@ export interface MyBook {
 export const myFormats = (m: Pick<MyBook, 'format' | 'formats'>): BookFormat[] =>
   m.formats?.length ? FORMATS.map(([f]) => f).filter((f) => m.formats!.includes(f)) : [m.format];
 export const MY_BOOK_COLS = 'id, book_id, status, format, formats, drive_url, notes';
-export interface BookPage { id: string; book_id: string | null; page_number: number | null; title: string | null; image_path: string; source: 'pdf' | 'photo'; created_at: string; favorite: boolean }
+export interface BookPage {
+  id: string; book_id: string | null; page_number: number | null; title: string | null; image_path: string; source: 'pdf' | 'photo'; created_at: string; favorite: boolean;
+  /** whose page it is: my friend's shared pages show up in the same book (update 037) */
+  user_id?: string;
+}
 
 /** The seed used to put a "guessed from a file name" warning in paper_notes; it's not a real note, so hide it. */
 const GUESSED_NOTE = /^Artist\/title guessed from a file name/i;
@@ -62,7 +66,7 @@ export async function setMyBook(bookId: string, status: MyBook['status'] | null,
 export async function loadBookPages(bookId: string): Promise<BookPage[]> {
   const { data, error } = await supabase()
     .from('book_pages')
-    .select('id, book_id, page_number, title, image_path, source, created_at, favorite')
+    .select('id, user_id, book_id, page_number, title, image_path, source, created_at, favorite')
     .eq('book_id', bookId)
     .order('page_number', { nullsFirst: false })
     .order('created_at');
@@ -86,6 +90,36 @@ async function storePage(bookId: string, blob: Blob, page: number | null, source
     .single();
   if (error) throw new Error(error.message);
   return data.id as string;
+}
+
+/** Add a page to a book's pages, shared with my friend so she sees it when she opens the book (update 037; before
+ *  it, the page is still added, just not shared). */
+async function insertSharedPage(row: { user_id: string; book_id: string; page_number: number | null; image_path: string; source: 'photo'; title: string | null }) {
+  const sb = supabase();
+  let r = await sb.from('book_pages').insert({ ...row, shared: true }).select('id').single();
+  if (r.error && /shared/i.test(r.error.message)) r = await sb.from('book_pages').insert(row).select('id').single();
+  if (r.error) throw new Error(r.error.message);
+  return r.data.id as string;
+}
+
+/** A page photographed or uploaded in the planner: it goes into the book's pages too. Returns the new page, whose
+ *  picture the planned page uses (stored once). */
+export async function addPlannedPage(bookId: string, blob: Blob, page: number | null, title: string | null): Promise<{ id: string; image_path: string }> {
+  const uid = await currentUserId();
+  const path = `${uid}/books/${bookId}/${page != null ? `p${String(page).padStart(3, '0')}` : 'photo'}-${Date.now()}.${extFor(blob)}`;
+  await uploadAt(path, blob);
+  try {
+    return { id: await insertSharedPage({ user_id: uid, book_id: bookId, page_number: page, image_path: path, source: 'photo', title }), image_path: path };
+  } catch (e) { await removeImage(path); throw e; }
+}
+
+/** A planned page made from a photo before this existed: put it in its book's pages now (same picture, not copied). */
+export async function addPlannedToBook(project: { id: string; book_id: string; image_path: string; page_number: number | null; title: string }) {
+  const uid = await currentUserId();
+  const id = await insertSharedPage({ user_id: uid, book_id: project.book_id, page_number: project.page_number, image_path: project.image_path, source: 'photo', title: project.title });
+  const { error } = await supabase().from('projects').update({ book_page_id: id }).eq('id', project.id);
+  if (error) throw new Error(error.message);
+  return id;
 }
 
 /* ---------------- PDF (rendered on this device with PDF.js) ---------------- */

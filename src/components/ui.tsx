@@ -25,6 +25,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 /* ---------- sheet (drawer/dialog) ---------- */
 // open sheets, newest last: Escape closes only the top one (a sheet can open over another, like the color
 // wheel guide over a color's sheet)
+/** Stop the page behind a pop-up from scrolling; the returned function lets go. Counted, so the page scrolls again
+ *  only once every pop-up has closed, whatever order they close in (a sheet inside a sheet closing together used to
+ *  leave the page stuck). */
+let scrollLocks = 0;
+export function lockScroll(): () => void {
+  if (scrollLocks++ === 0) document.body.style.overflow = 'hidden';
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    if (--scrollLocks === 0) document.body.style.overflow = '';
+  };
+}
+
 const openSheets: number[] = [];
 let sheetSeq = 0;
 export function Sheet({ title, onClose, children, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean }) {
@@ -35,12 +49,11 @@ export function Sheet({ title, onClose, children, wide }: { title: ReactNode; on
     openSheets.push(id);
     const k = (e: KeyboardEvent) => e.key === 'Escape' && openSheets[openSheets.length - 1] === id && close.current();
     window.addEventListener('keydown', k);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlock = lockScroll();
     return () => {
       window.removeEventListener('keydown', k);
       openSheets.splice(openSheets.indexOf(id), 1);
-      document.body.style.overflow = prev;
+      unlock();
     };
   }, []);
   return (

@@ -7,7 +7,8 @@ import {
   type Book, type BookPage, type MyBook,
 } from '@/lib/books';
 import { createProject } from '@/lib/projects';
-import { removeImage, supabase } from '@/lib/supabase';
+import { currentUserId, removeImage, supabase } from '@/lib/supabase';
+import { ownerNames } from '@/lib/sharing';
 import { BookSheet, Cover, FormatBadge, PublisherBadge, ShelfButtons } from '@/components/BookBits';
 import { Thumb } from '@/components/Thumb';
 import { autoClean, PagePhotoSheet } from '@/components/PagePhoto';
@@ -22,11 +23,14 @@ import Link from 'next/link';
 
 async function load(id: string) {
   const sb = supabase();
-  const [{ data: book, error }, { data: mine }, pages] = await Promise.all([
+  const [{ data: book, error }, { data: mine }, pages, me] = await Promise.all([
     sb.from('books').select(BOOK_COLS).eq('id', id).maybeSingle(),
     sb.from('my_books').select(MY_BOOK_COLS).eq('book_id', id).maybeSingle(),
     loadBookPages(id),
+    currentUserId(),
   ]);
+  // my friend's pages she shared in this book (added from her planner): shown with her name, read-only
+  const owners = await ownerNames(pages.filter((p) => p.user_id && p.user_id !== me).map((p) => p.user_id!));
   if (error) throw new Error(error.message);
   // the paper the printed book is made of, for "Printed on"
   const paperId = (book as Book | null)?.paper_id;
@@ -37,7 +41,7 @@ async function load(id: string) {
   const bookTags = ((t as { tags?: string[] } | null)?.tags ?? []) as string[];
   const { data: pt } = await sb.from('book_pages').select('id, tags').eq('book_id', id);
   const pageTags = new Map(((pt ?? []) as { id: string; tags: string[] | null }[]).map((r) => [r.id, r.tags ?? []]));
-  return { book: book as Book | null, mine: (mine as MyBook | null) ?? null, pages, paperName, bookTags, pageTags };
+  return { book: book as Book | null, mine: (mine as MyBook | null) ?? null, pages, paperName, bookTags, pageTags, me, owners };
 }
 
 export default function BookPage() {
@@ -55,7 +59,8 @@ export default function BookPage() {
   if (loading && !data) return <main className="wrap"><Loading what="this book" /></main>;
   if (error) return <main className="wrap"><ErrorNote error={error} /></main>;
   if (!data?.book) return <main className="wrap"><p className="empty">Book not found.</p></main>;
-  const { book, mine, pages, paperName, bookTags, pageTags } = data;
+  const { book, mine, pages, paperName, bookTags, pageTags, me, owners } = data;
+  const theirs = (p: BookPage) => !!p.user_id && p.user_id !== me;
 
   async function plan(p: BookPage) {
     try {
@@ -125,15 +130,16 @@ export default function BookPage() {
                     <button type="button" className="block w-full" onClick={() => setLb(pages.indexOf(p))} aria-label={`View page ${p.page_number ?? ''} bigger`}>
                       <Thumb path={p.image_path} ratio="aspect-[3/4]" />
                     </button>
-                    <button className="btn small icon absolute top-1.5 right-1.5" aria-label="Delete page" onClick={() => removePage(p)}><X size={13} /></button>
-                    <span className="absolute top-1.5 left-1.5"><HeartButton key={`${p.id}-${p.favorite}`} pageId={p.id} initial={p.favorite} onChange={() => reload()} /></span>
+                    {!theirs(p) && <button className="btn small icon absolute top-1.5 right-1.5" aria-label="Delete page" onClick={() => removePage(p)}><X size={13} /></button>}
+                    {!theirs(p) && <span className="absolute top-1.5 left-1.5"><HeartButton key={`${p.id}-${p.favorite}`} pageId={p.id} initial={p.favorite} onChange={() => reload()} /></span>}
                   </div>
                   <span className="text-sm font-semibold">{p.page_number ? `Page ${p.page_number}` : 'Photo'}{p.source === 'photo' && p.page_number ? ' · photo' : ''}</span>
+                  {theirs(p) && <span className="sub -mt-1 text-xs">From {owners.get(p.user_id!) ?? 'a friend'}</span>}
                   {(pageTags.get(p.id) ?? []).length > 0 && <button type="button" className="share-txt" onClick={() => setTagging(p.id)}>{pageTags.get(p.id)!.map((t) => `#${t}`).join(' ')}</button>}
                   <div className="flex flex-wrap gap-1.5">
                     <button className="btn small icon plus-badge" aria-label="Plan this page" title="Plan this page" onClick={() => plan(p)}><MapPin size={15} /><i aria-hidden>+</i></button>
                     <a className="btn small icon" href={`/print/page/${p.id}`} aria-label="Print" title="Print"><Printer size={15} /></a>
-                    <button className="btn small icon" aria-label="Tags" title="Tags" onClick={() => setTagging(p.id)}><Tag size={15} /></button>
+                    {!theirs(p) && <button className="btn small icon" aria-label="Tags" title="Tags" onClick={() => setTagging(p.id)}><Tag size={15} /></button>}
                   </div>
                 </div>
               ))}

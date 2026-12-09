@@ -8,6 +8,7 @@ import { DEFAULT_STYLE, addToBasket, loadSaved, type NewItem, type Style } from 
 import { missingOf, type ColoringWith, type LColor, type Markers, type MSet } from '@/lib/library/markers';
 import '@/components/templates/templates.css';
 import './library.css';
+import { lockScroll } from '@/components/ui';
 
 /** My template style (shapes, code font, print mode) from the Templates tab, so cards here look like they'll print. */
 export function useCardStyle(): { ctx: Ctx; mode: Mode; ready: boolean } {
@@ -139,8 +140,8 @@ export function LibModal({ title, onClose, main, side, foot, mainRef }: { title:
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close.current(); } };
     document.addEventListener('keydown', k);
-    document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', k); document.body.style.overflow = ''; };
+    const unlock = lockScroll();
+    return () => { document.removeEventListener('keydown', k); unlock(); };
   }, []);
   return (
     <div className="tp-modal" role="dialog" aria-label={title} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>

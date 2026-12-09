@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BookOpen, Check, Heart, ImagePlus, MapPin, Maximize2, Plus, Printer, Tag, Trophy, Users } from 'lucide-react';
 import { compressPage } from '@/lib/image';
-import { loadBookPages, loadFavoritePages, type BookPage, type FavoritePage } from '@/lib/books';
+import { addPlannedPage, loadBookPages, loadFavoritePages, type BookPage, type FavoritePage } from '@/lib/books';
 import { createProject, loadProjects, STATUS, useProjectOptions, type Project } from '@/lib/projects';
 import { uploadImage } from '@/lib/supabase';
 import { Thumb } from '@/components/Thumb';
@@ -117,6 +117,8 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
   const [cleaning, setCleaning] = useState(false);
   const [ready, setReady] = useState<{ blob: Blob; url: string } | null>(null); // the page after cleanup (or the photo as it is)
   const [page, setPage] = useState<BookPage | null>(null);
+  // a photo of a book's page goes into the book too; its page number there (optional)
+  const [pageNo, setPageNo] = useState('');
   const [lb, setLb] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const pages = useAsync(() => (links.bookId ? loadBookPages(links.bookId) : Promise.resolve([] as BookPage[])), [links.bookId]);
@@ -124,14 +126,27 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const book = opts?.books.find((b) => b.id === links.bookId);
-    const name = title.trim() || (page && book ? `${book.title} p.${page.page_number ?? ''}`.trim() : '');
+    const num = /^\d+$/.test(pageNo.trim()) ? Number(pageNo.trim()) : null;
+    const name = title.trim()
+      || (from === 'book' && page && book ? `${book.title} p.${page.page_number ?? ''}`.trim() : '')
+      || (from === 'photo' && book && num != null ? `${book.title} p.${num}` : '');
     if (!name) return toast('Give the page a title');
     setBusy(true);
     try {
-      const image_path = from === 'book' ? page?.image_path ?? null : ready ? await uploadImage(ready.blob, 'projects', 'page') : file ? await uploadImage(await compressPage(file), 'projects', 'page') : null;
+      let image_path: string | null = null, book_page_id: string | null = null, page_number: number | null = null;
+      if (from === 'book') {
+        image_path = page?.image_path ?? null; book_page_id = page?.id ?? null; page_number = page?.page_number ?? null;
+      } else {
+        const blob = ready ? ready.blob : file ? await compressPage(file) : null;
+        if (blob && book) {
+          // into the book's pages as well (shared, so my friend sees it in the book); the planned page uses that picture
+          const bp = await addPlannedPage(book.id, blob, num, title.trim() || null);
+          image_path = bp.image_path; book_page_id = bp.id; page_number = num;
+        } else if (blob) image_path = await uploadImage(blob, 'projects', 'page');
+      }
       const id = await createProject({
         title: name, book_id: links.bookId || null, palette_id: links.paletteId || null, paper_id: links.paperId || null,
-        color_on: colorOnFor(links, opts), image_path, book_page_id: from === 'book' ? page?.id ?? null : null, page_number: from === 'book' ? page?.page_number ?? null : null,
+        color_on: colorOnFor(links, opts), image_path, book_page_id, page_number,
       });
       router.push(`/planner/${id}`);
     } catch (err) {
@@ -179,6 +194,14 @@ function NewProjectSheet({ onClose }: { onClose: () => void }) {
               <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ''; setFile(f); setReady(null); if (f) setCleaning(true); }} />
             </label>
             {file && <button type="button" className="btn small" onClick={() => setCleaning(true)}>Adjust cleanup</button>}
+          </div>
+        )}
+        {from === 'photo' && links.bookId && (
+          <div className="grid gap-1.5">
+            <label className="label"><span>Page number in the book <span className="sub">(optional)</span></span>
+              <input className="input" inputMode="numeric" value={pageNo} onChange={(e) => setPageNo(e.target.value.replace(/\D/g, ''))} placeholder="24" style={{ maxWidth: 140 }} />
+            </label>
+            <p className="sub text-sm">The page goes into this book&apos;s pages too, so it&apos;s in the book for your friend as well.</p>
           </div>
         )}
         {cleaning && file && (
