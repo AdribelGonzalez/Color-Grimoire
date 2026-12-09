@@ -9,6 +9,7 @@ import { missingOf, type ColoringWith, type LColor, type Markers, type MSet } fr
 import '@/components/templates/templates.css';
 import './library.css';
 import { lockScroll } from '@/components/ui';
+import { Picker } from '@/components/Picker';
 
 /** My template style (shapes, code font, print mode) from the Templates tab, so cards here look like they'll print. */
 export function useCardStyle(): { ctx: Ctx; mode: Mode; ready: boolean } {
@@ -107,15 +108,23 @@ export const srcName = (m: Markers, src: string) =>
 export const familiesOf = (m: Markers, src: string) => (src === 'all' ? [] : blendGroups({ name: srcName(m, src), colors: poolOf(m, src) }).filter((g) => g.colors.length >= 2));
 export const colId = (c: LColor) => c.key ?? c.code + c.hex;
 
-export function SrcChips({ m, cur, onPick }: { m: Markers; cur: string; onPick: (v: string) => void }) {
+/** compact: the palettes sit in one searchable dropdown instead of a chip each (the planner's quick makers) */
+export function SrcChips({ m, cur, onPick, compact = false }: { m: Markers; cur: string; onPick: (v: string) => void; compact?: boolean }) {
   return (
-    <div className="tp-chips">
-      <span className="sub">From:</span>
-      <button className="filter" aria-pressed={cur === 'all'} onClick={() => onPick('all')}>All my {m.what} · {m.pool.length}</button>
-      {m.sets.map((s) => <button key={s.id} className="filter" aria-pressed={cur === 's:' + s.id} title={s.name} onClick={() => onPick('s:' + s.id)}>🖍️ {s.short}</button>)}
-      {m.palettes.length > 0 && <span className="sub">· palettes:</span>}
-      {m.palettes.map((p) => <button key={p.id} className="filter" aria-pressed={cur === 'p:' + p.id} onClick={() => onPick('p:' + p.id)}>{p.name}</button>)}
-    </div>
+    <>
+      <div className="tp-chips">
+        <span className="sub">From:</span>
+        <button className="filter" aria-pressed={cur === 'all'} onClick={() => onPick('all')}>All my {m.what} · {m.pool.length}</button>
+        {m.sets.map((s) => <button key={s.id} className="filter" aria-pressed={cur === 's:' + s.id} title={s.name} onClick={() => onPick('s:' + s.id)}>🖍️ {s.short}</button>)}
+        {!compact && m.palettes.length > 0 && <span className="sub">· palettes:</span>}
+        {!compact && m.palettes.map((p) => <button key={p.id} className="filter" aria-pressed={cur === 'p:' + p.id} onClick={() => onPick('p:' + p.id)}>{p.name}</button>)}
+      </div>
+      {compact && m.palettes.length > 0 && (
+        <Picker title="Colors from a palette" none="Or one of your palettes…" threshold={0} className="!py-1 text-sm"
+          value={cur.startsWith('p:') ? cur.slice(2) : ''} onChange={(id) => onPick(id ? 'p:' + id : 'all')}
+          options={m.palettes.map((p) => ({ value: p.id, label: p.name, hint: `${p.colors.length} colors` }))} />
+      )}
+    </>
   );
 }
 export const ColBtn = ({ c, on, disabled, onClick }: { c: LColor; on: boolean; disabled?: boolean; onClick: () => void }) => (

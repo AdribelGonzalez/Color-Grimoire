@@ -11,7 +11,8 @@ import { addCard, useCardStyle, useToastBar } from './common';
 
 type Open = 'blend' | 'pic' | 'make' | null;
 
-export default function QuickAdd({ pal, onBlend, onPattern }: { pal?: string; onBlend: (b: Blend) => void; onPattern?: (id: string) => void }) {
+/** blendOnly: the button's label, and it opens the blend maker straight away (no menu) */
+export default function QuickAdd({ pal, onBlend, onPattern, blendOnly }: { pal?: string; onBlend: (b: Blend) => void; onPattern?: (id: string) => void; blendOnly?: React.ReactNode }) {
   const [menu, setMenu] = useState(false);
   const [open, setOpen] = useState<Open>(null);
   const markers = useAsync(() => (open ? loadMarkers() : Promise.resolve(null)), [!!open]);
@@ -40,7 +41,9 @@ export default function QuickAdd({ pal, onBlend, onPattern }: { pal?: string; on
 
   return (
     <div ref={ref} className="relative">
-      <button className="btn small" aria-label="Add" aria-expanded={menu} onClick={() => setMenu(!menu)}>＋</button>
+      {blendOnly
+        ? <button type="button" className="btn small" onClick={() => go('blend')}>{blendOnly}</button>
+        : <button className="btn small" aria-label="Make a blend or pattern" title="Make a blend or pattern" aria-expanded={menu} onClick={() => setMenu(!menu)}>＋</button>}
       {menu && (
         <div className="card absolute right-0 top-full z-20 mt-1 grid w-max gap-1 !p-1.5">
           <button className="btn small" onClick={() => go('blend')}>Blend</button>
@@ -50,7 +53,7 @@ export default function QuickAdd({ pal, onBlend, onPattern }: { pal?: string; on
       )}
       {createPortal(<>
       {open === 'blend' && m && (
-        <BlendMaker start={{ blend: null, ...(pal ? { src: 'p:' + pal } : {}) }} m={m} set={set} ctx={ctx} toast={toast} onClose={close} onDelete={nothing}
+        <BlendMaker compact start={{ blend: null, ...(pal ? { src: 'p:' + pal } : {}) }} m={m} set={set} ctx={ctx} toast={toast} onClose={close} onDelete={nothing}
           onSaved={(b, add) => { onBlend(b); done('myBlend', b.id, b.name, add); }} />
       )}
       {open === 'make' && m && (

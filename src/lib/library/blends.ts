@@ -18,7 +18,7 @@ export interface Blend {
   updated_at: string;
   /** shared with my friend (update 021; undefined before it) */
   shared?: boolean;
-  /** only loaded for friends' blends (update 023) */
+  /** update 023 (loaded by loadBlends and loadFriendBlends, not by saveBlend) */
   tags?: string[];
 }
 export type BlendDraft = Omit<Blend, 'id' | 'updated_at' | 'shared'> & { id: string | null };
@@ -31,9 +31,12 @@ const fromRow = (r: Blend): Blend => ({ ...r, colors: cleanCols(r.colors) });
 
 export async function loadBlends(): Promise<Blend[]> {
   const me = await currentUserId();
-  const { data, error } = await tryShared((x) => supabase().from('blends').select(COLS + x).eq('user_id', me).order('updated_at', { ascending: false }));
+  const run = (cols: string) => tryShared((x) => supabase().from('blends').select(cols + x).eq('user_id', me).order('updated_at', { ascending: false }));
+  // tags came with update 023: without it, load them without tags
+  let { data, error } = await run(COLS + ', tags');
+  if (error && /tags/.test(error.message)) ({ data, error } = await run(COLS));
   if (error) throw new Error(error.message);
-  return ((data ?? []) as unknown as Blend[]).map(fromRow);
+  return ((data ?? []) as unknown as Blend[]).map((b) => ({ ...fromRow(b), tags: Array.isArray(b.tags) ? b.tags : [] }));
 }
 
 /** Blends my friend shared with me. */

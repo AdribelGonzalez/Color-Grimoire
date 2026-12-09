@@ -156,9 +156,10 @@ function BlendTile({ b, m, set, onTap, onEdit, onSwap, onShared, friend, onCopy 
 }
 
 // ------------------------------------------------------------------ the blend maker
-export function BlendMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete }: {
+/** compact: made in a hurry from the planner, so the palettes are one dropdown instead of a chip each */
+export function BlendMaker({ start, m, set, ctx, toast, onClose, onSaved, onDelete, compact = false }: {
   start: Start; m: Markers; set: MSet | null; ctx: import('@/lib/templates/draw').Ctx; toast: Toast;
-  onClose: () => void; onSaved: (b: Blend, add: boolean) => void; onDelete: (b: Blend) => void;
+  onClose: () => void; onSaved: (b: Blend, add: boolean) => void; onDelete: (b: Blend) => void; compact?: boolean;
 }) {
   const b = start.blend;
   const [spots, setSpots] = useState<(LColor | null)[]>(start.spots ?? b?.colors ?? []);
@@ -240,7 +241,7 @@ export function BlendMaker({ start, m, set, ctx, toast, onClose, onSaved, onDele
         </div>
         {full && <p className="lb-note">Max 12</p>}
         <h3>Add colors </h3>
-        <SrcChips m={m} cur={src} onPick={setSrc} />
+        <SrcChips m={m} cur={src} onPick={setSrc} compact={compact} />
         {fams.length > 0 && (
           <div className="tp-chips"><span className="sub">Start from a family:</span>
             {fams.map((g) => <button key={g.title} className="filter" onClick={() => {

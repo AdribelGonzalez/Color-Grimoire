@@ -3,7 +3,6 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowDown, ArrowUpDown, BookOpen, ChevronDown, Copy, Eye, EyeOff, GripVertical, ImagePlus, MapPin, PaintBucket, Paintbrush, Palette as PaletteIcon, Printer, Send, Trash2, Trophy, Undo2, Users, Wand2, ZoomIn, ZoomOut } from 'lucide-react';
-import { PlanSearch } from '@/components/PlanSearch';
 import { SwatchSheet } from '@/components/SwatchSheet';
 import { linkInspiration } from '@/lib/inspiration';
 import type { StashEntry } from '@/lib/data';
@@ -784,18 +783,11 @@ export default function PlannerPage() {
           <aside className="plan-side">
             {mods.order.map((id) => {
               const body: Record<ModId, React.ReactNode> = {
-                search: mine ? (
-                  <PlanSearch
-                    onColor={(e) => setBrush({ hex: e.hex!, label: e.code || e.name })}
-                    onBlend={(b) => setBrush({ hex: blendHex(b), label: b.name, blend: b })}
-                    onPalette={async (pid) => { const { error } = await supabase().from('projects').update({ palette_id: pid }).eq('id', project.id); if (error) toast(error.message); else { toast('Palette set'); reload(); } }}
-                    onInspiration={async (iid) => { try { await linkInspiration(iid, { kind: 'page', id: project.id }); toast('Added to this page'); setInspKey((k) => k + 1); } catch (e) { toast(e instanceof Error ? e.message : 'Could not add'); } }}
-                  />
-                ) : null,
                 colors: mine ? (
                   <ColorToDrop projectId={project.id} paletteId={project.palette_id} entries={data.entries} brush={brush} onPaletteChange={reload}
                     usedBlendIds={pins.flatMap((p) => (p.blend?.id && !p.blend.pattern ? [p.blend.id] : []))}
-                    onPick={(b) => { setBrush(b); if (!b.blend && tappedTwice('c:' + b.label + b.hex)) { const e = findEntry(b.label, b.hex); if (e) setColorSheet(e); } }} />
+                    onPick={(b) => { setBrush(b); if (!b.blend && tappedTwice('c:' + b.label + b.hex)) { const e = findEntry(b.label, b.hex); if (e) setColorSheet(e); } }}
+                    onInspiration={async (iid) => { try { await linkInspiration(iid, { kind: 'page', id: project.id }); toast('Added to this page'); setInspKey((k) => k + 1); } catch (e) { toast(e instanceof Error ? e.message : 'Could not add'); } }} />
                 ) : null,
                 legend: (
                   <section className="card grid gap-2 !p-3">
@@ -1022,12 +1014,12 @@ async function copyToMine(project: Project, pins: Pin[], lines: PlanLine[]): Pro
   return id;
 }
 
-/* ---------- the side modules: search, colors, legend, colors used, inspiration ----------
+/* ---------- the side modules: colors (with its search), legend, colors used, inspiration ----------
    On a laptop they sit beside the page; drag one by its handle to reorder, fold any of them away.
    Remembered on this device. */
-type ModId = 'search' | 'colors' | 'legend' | 'sections' | 'inspiration';
-const MOD_IDS: ModId[] = ['legend', 'search', 'colors', 'sections', 'inspiration'];
-const MOD_NAME: Record<ModId, string> = { search: 'Search', colors: 'Colors', legend: 'Legend', sections: 'Colors used', inspiration: 'Inspiration' };
+type ModId = 'colors' | 'legend' | 'sections' | 'inspiration';
+const MOD_IDS: ModId[] = ['legend', 'colors', 'sections', 'inspiration'];
+const MOD_NAME: Record<ModId, string> = { colors: 'Colors', legend: 'Legend', sections: 'Colors used', inspiration: 'Inspiration' };
 interface Mods { order: ModId[]; folded: ModId[]; v?: number }
 function useModules(): [Mods, (m: Mods) => void] {
   const [m, setM] = useState<Mods>({ order: MOD_IDS, folded: [] });
