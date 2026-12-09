@@ -1,30 +1,32 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { Blend, BookOpen, Camera, Download, Layers, LogOut, Moon, Paintbrush, Palette, Printer, Shapes, Sparkles, Sun, SunMoon, Tag, Trophy, Users } from 'lucide-react';
+import { Download, LogOut, Pin } from 'lucide-react';
 import { buildBackup, download, stashCsv } from '@/lib/backup';
 import { storageUsage, supabase } from '@/lib/supabase';
 import { shrinkBookPages, type ShrinkProgress } from '@/lib/shrink';
-import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
 import { Flower } from '@/components/Flower';
 import { PageHead, useAsync, useToast } from '@/components/ui';
+import { TabsEditor } from '@/components/TabsEditor';
+import { ThemeSection } from '@/components/Themes';
+import { NAV_TABS, usePins } from '@/lib/navTabs';
 
 interface HistoryRow { id: number; table_name: string; row_id: string; action: string; old_row: Record<string, unknown>; changed_by: string | null; changed_at: string }
 
 export default function MorePage() {
   const toast = useToast();
-  const [theme, setTheme] = useState<ThemePref>('system');
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const [editTabs, setEditTabs] = useState(false);
+  const pins = usePins();
   const history = useAsync(async () => {
     const { data } = await supabase().from('catalog_history').select('*').order('changed_at', { ascending: false }).limit(25);
     return (data ?? []) as HistoryRow[];
   });
 
   useEffect(() => {
-    setTheme(currentPref());
     supabase().auth.getUser().then(async ({ data }) => {
       setEmail(data.user?.email ?? '');
       if (!data.user) return;
@@ -32,13 +34,6 @@ export default function MorePage() {
       setDisplayName(prof?.display_name ?? '');
     });
   }, []);
-
-  async function pickTheme(t: ThemePref) {
-    setTheme(t);
-    applyTheme(t);
-    const { data } = await supabase().auth.getUser();
-    if (data.user) await supabase().from('profiles').upsert({ id: data.user.id, theme: t });
-  }
 
   async function exportJson() {
     setBusy('json');
@@ -78,29 +73,17 @@ export default function MorePage() {
     <>
       <PageHead eyebrow="Settings" title="More" />
       <main className="wrap">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="sub text-sm">Not on your bottom bar</p>
+          <button className="btn small" onClick={() => setEditTabs(true)}><Pin size={15} /> Edit tabs</button>
+        </div>
         <nav className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="More places">
-          <Link href="/shared" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Users size={26} /><b>Shared</b></Link>
-          <Link href="/sessions" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Paintbrush size={26} /><b>Sessions</b></Link>
-          <Link href="/blends" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Blend size={26} /><b>Blends</b></Link>
-          <Link href="/patterns" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Shapes size={26} /><b>Patterns</b></Link>
-          <Link href="/tags" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Tag size={26} /><b>Moods</b></Link>
-          <Link href="/templates" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Printer size={26} /><b>Templates</b></Link>
-          <Link href="/paper" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Layers size={26} /><b>Paper lab</b></Link>
-          <Link href="/calibrate" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Camera size={26} /><b>Color matching</b></Link>
-          <Link href="/color-wheel" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Palette size={26} /><b>Color wheel</b></Link>
-          <Link href="/catalog" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Sparkles size={26} /><b>My sets</b></Link>
-          <Link href="/finished" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Trophy size={26} /><b>Finished pages</b></Link>
-          <Link href="/books" className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><BookOpen size={26} /><b>Books</b></Link>
+          {NAV_TABS.filter((t) => !pins.includes(t.id)).map(({ id, href, label, icon: Icon }) => (
+            <Link key={id} href={href} className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Icon size={26} /><b>{label}</b></Link>
+          ))}
         </nav>
-        <section className="card grid gap-3">
-          <h2>Theme</h2>
-          <div className="flex flex-wrap gap-2">
-            <button className="mode" aria-pressed={theme === 'day'} onClick={() => pickTheme('day')}><Sun size={18} className="mr-1 inline" />Day</button>
-            <button className="mode" aria-pressed={theme === 'night'} onClick={() => pickTheme('night')}><Moon size={18} className="mr-1 inline" />Grimoire night</button>
-            <button className="mode" aria-pressed={theme === 'system'} onClick={() => pickTheme('system')}><SunMoon size={18} className="mr-1 inline" />Match device</button>
-          </div>
-          <div className="flex gap-1">{['#ff97b4', '#ffe2aa', '#8ee3e0', '#b0c571', '#cdbcff'].map((c) => <Flower key={c} hex={c} size={34} face tilt={c} />)}</div>
-        </section>
+        {editTabs && <TabsEditor onClose={() => setEditTabs(false)} />}
+        <ThemeSection />
 
         <StorageCard />
 

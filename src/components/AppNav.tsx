@@ -1,33 +1,23 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { Palette, Sparkles, MapPin, BookOpen, Menu, Home, Blend, Shapes, Paintbrush, Printer, Lightbulb } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Menu } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
+import { activeTab, NAV_TABS, pinsFromAccount, tabById, usePins } from '@/lib/navTabs';
+import { lookFromAccount } from '@/lib/themes';
 
-// Patterns, Templates, Blends and Sessions sit in the side rail on wide screens; the phone's bottom bar has no room for
-// them, so there they're reached from More (and Sessions from Home too). On the phone, More shows as the
-// current tab while they're open.
-const LIB = (p: string) => p.startsWith('/templates') || p.startsWith('/blends') || p.startsWith('/sessions') || p.startsWith('/patterns');
-// short: the label on the phone's bottom bar, when the full one doesn't fit
-const TABS: { href: string; label: string; short?: string; icon: typeof Home; match?: (p: string, wide: boolean) => boolean; wideOnly?: boolean }[] = [
-  { href: '/', label: 'Home', icon: Home, match: (p: string) => p === '/' },
-  { href: '/stash', label: 'Stash', icon: Sparkles, match: (p: string) => p.startsWith('/stash') || p.startsWith('/catalog') },
-  { href: '/palettes', label: 'Palettes', icon: Palette },
-  { href: '/planner', label: 'Planner', icon: MapPin, match: (p: string) => p.startsWith('/planner') || p.startsWith('/finished') },
-  { href: '/books', label: 'Books', icon: BookOpen },
-  { href: '/inspiration', label: 'Inspiration', short: 'Inspo', icon: Lightbulb, match: (p: string) => p.startsWith('/inspiration') || p.startsWith('/share') },
-  { href: '/patterns', label: 'Patterns', icon: Shapes, wideOnly: true },
-  { href: '/blends', label: 'Blends', icon: Blend, wideOnly: true },
-  { href: '/sessions', label: 'Sessions', icon: Paintbrush, wideOnly: true },
-  { href: '/templates', label: 'Templates', icon: Printer, wideOnly: true },
-  { href: '/more', label: 'More', icon: Menu, match: (p: string, wide: boolean) => p.startsWith('/more') || p.startsWith('/shared') || p.startsWith('/paper') || p.startsWith('/tags') || (!wide && LIB(p)) },
-];
-
+// The phone's bottom bar shows the tabs I pinned (More → Edit tabs), in my order, with More last. On a wide screen
+// the side rail shows them first, then fills in the other tabs, as many as fit, and More holds the rest. A page
+// whose tab isn't on the bar shows More as the current tab.
 export function AppNav() {
   const path = usePathname();
+  const pins = usePins();
   const [wide, setWide] = useState(false);
+  const nav = useRef<HTMLElement>(null);
+  // how many tabs fit in the side rail above More
+  const [room, setRoom] = useState(NAV_TABS.length);
   useEffect(() => {
     const mq = matchMedia('(min-width: 900px)');
     const fn = () => setWide(mq.matches);
@@ -35,36 +25,58 @@ export function AppNav() {
     mq.addEventListener('change', fn);
     return () => mq.removeEventListener('change', fn);
   }, []);
+  useLayoutEffect(() => {
+    const el = nav.current;
+    if (!wide || !el) return;
+    const fit = () => {
+      const more = el.querySelector<HTMLElement>('.tab-more');
+      if (!more) return;
+      const cs = getComputedStyle(el);
+      const gap = parseFloat(cs.rowGap) || 6;
+      const h = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      setRoom(Math.max(0, Math.floor((h + gap) / (more.offsetHeight + gap)) - 1));
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [wide]);
   // count in-app page changes so Back buttons know whether there's a previous view
   useEffect(() => {
     try { sessionStorage.setItem('cg-depth', String(+(sessionStorage.getItem('cg-depth') || 0) + 1)); } catch {}
   }, [path]);
-  // Pull the theme saved on my account so it follows me across devices.
+  // Pull the theme, color theme and tabs saved on my account so they follow me across devices.
   useEffect(() => {
-    supabase()
-      .from('profiles')
-      .select('theme')
-      .maybeSingle()
-      .then(({ data }) => {
-        const t = data?.theme as ThemePref | undefined;
-        if (t && t !== currentPref()) applyTheme(t);
-      });
+    supabase().auth.getSession().then(async ({ data: s }) => {
+      const me = s.session?.user.id;
+      if (!me) return;
+      // my own row: my friend's profile is readable too (for her name)
+      const { data } = await supabase().from('profiles').select('*').eq('id', me).maybeSingle();
+      const t = data?.theme as ThemePref | undefined;
+      if (t && t !== currentPref()) applyTheme(t);
+      pinsFromAccount(data?.tabs);
+      lookFromAccount(data ? data.look : undefined).catch(() => {});
+    });
     const mq = matchMedia('(prefers-color-scheme: dark)');
     const fn = () => currentPref() === 'system' && applyTheme('system');
     mq.addEventListener('change', fn);
     return () => mq.removeEventListener('change', fn);
   }, []);
+
+  const pinned = pins.flatMap((id) => tabById(id) ?? []);
+  const shown = wide ? [...pinned, ...NAV_TABS.filter((t) => !pins.includes(t.id)).slice(0, Math.max(0, room - pinned.length))] : pinned;
+  const on = activeTab(path, shown);
   return (
-    <nav className="tabbar" aria-label="Main">
-      {TABS.map(({ href, label, short, icon: Icon, match, wideOnly }) => {
-        const active = match ? match(path, wide) : path.startsWith(href);
-        return (
-          <Link key={href} href={href} className={wideOnly ? 'tab wide-only' : 'tab'} aria-current={active ? 'page' : undefined}>
-            <Icon size={24} strokeWidth={2.4} />
-            <span>{wide || !short ? label : short}</span>
-          </Link>
-        );
-      })}
+    <nav className="tabbar" aria-label="Main" ref={nav}>
+      {shown.map(({ id, href, label, bar, short, icon: Icon }) => (
+        <Link key={id} href={href} className="tab" aria-current={on === id ? 'page' : undefined}>
+          <Icon size={24} strokeWidth={2.4} />
+          <span>{wide ? bar ?? label : short ?? bar ?? label}</span>
+        </Link>
+      ))}
+      <Link href="/more" className="tab tab-more" aria-current={on === null ? 'page' : undefined}>
+        <Menu size={24} strokeWidth={2.4} />
+        <span>More</span>
+      </Link>
     </nav>
   );
 }

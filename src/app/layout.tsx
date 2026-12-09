@@ -25,8 +25,9 @@ export const viewport: Viewport = {
   ],
 };
 
-// Applies the saved theme before first paint so there's no flash.
-const themeScript = `try{var t=localStorage.getItem('cg-theme')||'system';var n=t==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'night':'day'):t;document.documentElement.dataset.theme=n;}catch(e){document.documentElement.dataset.theme='day'}`;
+// Applies the saved theme before first paint so there's no flash: day/night, and a saved color theme's colors
+// (cg-look, written by lib/themes) on top.
+const themeScript = `try{var d=document.documentElement;var t=localStorage.getItem('cg-theme')||'system';var n=t==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'night':'day'):t;var L=JSON.parse(localStorage.getItem('cg-look')||'null');if(L&&L.props){n=L.base==='night'?'night':'day';for(var k in L.props)if(k.indexOf('--')===0)d.style.setProperty(k,L.props[k]);}d.dataset.theme=n;}catch(e){document.documentElement.dataset.theme='day'}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

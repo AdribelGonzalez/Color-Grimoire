@@ -130,7 +130,7 @@ a { color: var(--lav-deep); }
 }
 .btn:hover { transform: translateY(-1px); box-shadow: 0 4px 0 var(--ink); }
 .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
-.btn.primary { background: var(--accent); color: #2f2734; }
+.btn.primary { background: var(--accent); color: var(--on-accent, #2f2734); }
 .btn.small { font-size: 1rem; padding: 2px 11px; box-shadow: 0 2px 0 var(--ink); min-height: 34px; }
 .btn.icon { padding: 0; width: 40px; }
 .btn.small.icon { width: 34px; }
@@ -195,7 +195,7 @@ a { color: var(--lav-deep); }
 .swatch-btn small { font-size: .68rem; color: var(--ink-soft); line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gen-slot[aria-pressed='true'] { border-color: var(--ink); background: var(--card); }
 .gen-lock { position: absolute; right: -4px; bottom: -2px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--ink); background: var(--card); color: var(--ink); }
-.gen-slot[aria-pressed='true'] .gen-lock { background: var(--accent); color: #2f2734; }
+.gen-slot[aria-pressed='true'] .gen-lock { background: var(--accent); color: var(--on-accent, #2f2734); }
 
 .scroll-x { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
 .scroll-x::-webkit-scrollbar { display: none; }
@@ -229,14 +229,12 @@ a { color: var(--lav-deep); }
 .tab { display: grid; justify-items: center; gap: 1px; font-family: var(--font-display); font-weight: 700; font-size: .95rem; color: var(--ink-soft); text-decoration: none; padding: 2px 6px; border-radius: 14px; min-width: 52px; }
 .tab[aria-current="page"] { color: var(--ink); background: var(--lav-soft); }
 .app-main { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-/* Blends and Patterns: in the side rail only (on a phone they're in More) */
-.tab.wide-only { display: none; }
-@media (min-width: 900px) { .tab.wide-only { display: grid; } }
-/* seven tabs on a narrow phone: a little tighter so they all fit. Each tab gets an equal share of the bar and
+/* one line per label, so every tab is the same height (the side rail counts how many fit) */
+.tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* up to seven tabs (six pinned + More) on a narrow phone: a little tighter so they all fit. Each tab gets an equal share of the bar and
    its label shrinks to fit (Samsung Internet's bigger text used to push labels into each other) */
 @media (max-width: 520px) {
   .tab { flex: 1 1 0; min-width: 0; padding: 2px 1px; font-size: .82rem; }
-  .tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 @media (max-width: 360px) { .tab { font-size: .74rem; } }
 
@@ -251,7 +249,7 @@ a { color: var(--lav-deep); }
 @media (min-width: 900px) {
   .tabbar { top: 0; right: auto; width: 96px; flex-direction: column; justify-content: flex-start; gap: 6px; border-top: 0; border-right: 3px solid var(--ink); padding: calc(18px + env(safe-area-inset-top, 0px)) 6px 18px; overflow-y: auto; scrollbar-width: none; }
   .tabbar::-webkit-scrollbar { display: none; }
-  /* ten tabs: on a short laptop screen the rail scrolls instead of cutting off More */
+  /* pinned tabs always show: on a short laptop screen the rail scrolls instead of cutting off More */
   .tabbar .tab { flex: none; }
   .tab { font-size: 1rem; padding: 8px 4px; }
   .app-main { padding-left: 96px; padding-bottom: 40px; }
@@ -324,7 +322,7 @@ summary::-webkit-details-marker { display: none; }
 .basket-float {
   position: fixed; right: max(14px, env(safe-area-inset-right, 0px)); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 35;
   display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
-  background: var(--accent); color: #2f2734; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+  background: var(--accent); color: var(--on-accent, #2f2734); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
 }
 .basket-float b { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font-size: .8rem; line-height: 22px; text-align: center; }
 @media (min-width: 900px) { .basket-float { bottom: 24px; right: 24px; } }
@@ -419,7 +417,7 @@ summary::-webkit-details-marker { display: none; }
 .shade-pick b { font-family: var(--font-display); font-size: .92rem; line-height: 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shade-pick small { font-size: .6rem; color: var(--ink-soft); line-height: 1.1; }
 .shade-self { border-color: var(--ink); background: var(--card); }
-.shade-check { position: absolute; top: -3px; right: -5px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #2f2734; background: var(--accent); color: #2f2734; }
+.shade-check { position: absolute; top: -3px; right: -5px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #2f2734; background: var(--accent); color: var(--on-accent, #2f2734); }
 .editor-cols > * { min-width: 0; }
 
 /* ============================================================
