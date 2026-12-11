@@ -580,22 +580,26 @@ export const PATTERN_BOX = (tall: boolean) => ({ w: 122, h: tall ? 122 : 80 });
 /** Pattern card: small (1 square, up to 6 colors) or tall (2 squares, up to 10). B&W prints a made pattern as outlines to color in; a picture always prints in color. */
 export function patternCard(p: PatternSlot, tall: boolean, ctx: Ctx): string {
   const f = FONTS[ctx.font], w = 144, h = tall ? 378 : 189, bw = isBW(ctx.mode) && !!p.spec;
-  // a small card with two rows of colors and a set footer: the pattern gives up a little height for the footer
-  const sh = tall ? PATTERN_BOX(true).h : p.foot && p.colors.length > 3 ? 72 : PATTERN_BOX(false).h;
+  const cols = p.colors.slice(0, PATTERN_SPOTS(tall)), n = cols.length;
+  // small card: the colors go two across, like a palette card's (swatch, then its code beside it), filled down
+  // the first column and then the next. A third row takes a little of the pattern's height, and a little more
+  // (with slightly smaller swatches) when there's a set footer under it.
+  const rows = Math.ceil(n / 2), tight = rows > 2 && !!p.foot;
+  const sh = tall ? PATTERN_BOX(true).h : rows > 2 ? (tight ? 70 : 76) : PATTERN_BOX(false).h;
   let s = '';
   if (p.name) {
     const lx = 11 + ratio('Pattern', LABEL) * 7.8 + 5;
     s += T(11, 20.6, 'Pattern', 7.8) + dots(lx - 1, 21.3, w - 11, 21.3) + T(lx + 1, 19.4, p.name, fit(p.name, w - 13 - lx, 11.5, f), f);
   } else s += labelLine(11, 20.6, 'Pattern', w - 11, 7.8);
   s += p.blank ? rect(11, 28, 122, sh, 6, 0.8) : patternSwatch(p.spec, p.photo, 11, 28, 122, sh, 6, bw);
-  const cols = p.colors.slice(0, PATTERN_SPOTS(tall)), n = cols.length;
-  if (!tall) cols.forEach((c, j) => {
-    // 3 to a row; a part row sits in the middle
-    const row = Math.floor(j / 3), inRow = Math.min(3, n - row * 3), colW = 122 / 3;
-    const cx = 11 + 61 + ((j % 3) - (inRow - 1) / 2) * colW, cy = 28 + sh + 12 + row * 33;
-    s += swatch(cx, cy, 13, c, j, ctx);
-    s += c ? codeName(cx, cy + 8, colW - 4, c, 7, 4.6, ctx, 'middle', true) : dots(cx - colW * 0.32, cy + 17, cx + colW * 0.32, cy + 17);
-  });
+  if (!tall) {
+    const sz = tight ? 21 : 22, pitch = tight ? 24.3 : 26, colW = 61, y0 = 28 + sh + (tight ? 3.5 : 5) + sz / 2;
+    cols.forEach((c, j) => {
+      const x0 = 11 + Math.floor(j / rows) * colW, cy = y0 + (j % rows) * pitch, tx = x0 + sz + 5;
+      s += swatch(x0 + sz / 2 + 1, cy, sz, c, j, ctx);
+      s += c ? codeName(tx, cy, colW - sz - 8, c, 7.8, 5.2, ctx) : dots(tx, cy + 4.6, x0 + colW - 4, cy + 4.6);
+    });
+  }
   if (!tall) {
     if (p.foot) s += setFoot(w / 2, h - 8, p.foot, w - 22, 'middle').svg;
   } else {
