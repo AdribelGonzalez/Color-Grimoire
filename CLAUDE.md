@@ -9,3 +9,6 @@
 1. `git fetch origin carla claude/practical-johnson-uidtos`, merge `origin/carla` into `claude/practical-johnson-uidtos`, and push. That publishes the change under the owner's Vercel account.
 2. If the owner has unfinished work on a Claude branch that touches the same files, merge `claude/practical-johnson-uidtos` into that branch before continuing on it.
 3. Run `npx tsc --noEmit` after a merge. If the merge conflicts, or `carla` adds a new migration, tell the owner before pushing.
+
+## Saving blends and book pages into the owner's library
+Use `scripts/cg-import.mjs` (needs CG_SUPABASE_URL, CG_SUPABASE_ANON_KEY and CG_IMPORT_KEY, which live in the "Color-Grimoire" cloud environment). The key comes from More > Import key in the app and saves as its owner, so no SQL hand-off is needed. Blends: link codes to the owner's markers, skip ones already saved. Pages: `books` to find the book id, then `page` per picture; broaden tags with `src/lib/tagGroups.ts` first.
