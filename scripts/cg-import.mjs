@@ -2,7 +2,9 @@
 // Env: CG_SUPABASE_URL, CG_SUPABASE_ANON_KEY, CG_IMPORT_KEY (the key from More > Import key).
 //   node scripts/cg-import.mjs books [search]                     → book ids (mine first) and my page counts
 //   node scripts/cg-import.mjs blends blends.json                 → [{name, codes, tags?, card_label?, system?, shared?}]
+//   node scripts/cg-import.mjs palettes palettes.json             → [{name, codes, tags?, notes?, source_url?, system?, shared?}] (039)
 //   node scripts/cg-import.mjs page <bookId> <file> [page#] [tag,tag…]
+// Palettes whose name I already have are skipped.
 // Blends whose spots match one already saved (same codes, same order) are skipped.
 // Tags are saved as given: broaden them first with src/lib/tagGroups.ts if needed.
 import { readFileSync } from 'node:fs';
@@ -28,6 +30,8 @@ if (cmd === 'books') {
   console.table(await rpc('import_books', { p_q: a[0] ?? '' }));
 } else if (cmd === 'blends') {
   console.log(await rpc('import_blends', { p_blends: JSON.parse(readFileSync(a[0], 'utf8')) }));
+} else if (cmd === 'palettes') {
+  console.log(await rpc('import_palettes', { p_palettes: JSON.parse(readFileSync(a[0], 'utf8')) }));
 } else if (cmd === 'page') {
   const [book, file, num, tags] = a;
   const ext = extname(file).slice(1).toLowerCase().replace('jpeg', 'jpg');
@@ -44,6 +48,6 @@ if (cmd === 'books') {
   });
   console.log(id);
 } else {
-  console.error('Commands: books [search] | blends <file.json> | page <bookId> <file> [page#] [tags]');
+  console.error('Commands: books [search] | blends <file.json> | palettes <file.json> | page <bookId> <file> [page#] [tags]');
   process.exit(1);
 }
