@@ -15,6 +15,7 @@ import { autoClean, PagePhotoSheet } from '@/components/PagePhoto';
 import { Lightbox } from '@/components/Lightbox';
 import { TagsButton, TagsSheet } from '@/components/TagsSheet';
 import { HeartButton } from '@/components/HeartButton';
+import { BasketAdd } from '@/components/Basket';
 import { ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
 import { TagInput } from '@/components/TagInput';
 import { setTags, tagSuggestions } from '@/lib/tags';
@@ -139,6 +140,7 @@ export default function BookPage() {
                   <div className="flex flex-wrap gap-1.5">
                     <button className="btn small icon plus-badge" aria-label="Plan this page" title="Plan this page" onClick={() => plan(p)}><MapPin size={15} /><i aria-hidden>+</i></button>
                     <a className="btn small icon" href={`/print/page/${p.id}`} aria-label="Print" title="Print"><Printer size={15} /></a>
+                    <BasketAdd item={{ t: 'bpage', id: p.id, name: `${book.title}${p.page_number ? ` p.${p.page_number}` : ''}`, img: p.image_path }} />
                     {!theirs(p) && <button className="btn small icon" aria-label="Tags" title="Tags" onClick={() => setTagging(p.id)}><Tag size={15} /></button>}
                   </div>
                 </div>
@@ -158,6 +160,7 @@ export default function BookPage() {
               <button className="btn primary" onClick={() => { const pg = pages.find((x) => x.id === it.id); if (pg) plan(pg); }}><MapPin size={16} /> Plan this page</button>
               {(() => { const pg = pages.find((x) => x.id === it.id); return pg ? <HeartButton key={`lb-${pg.id}-${pg.favorite}`} pageId={pg.id} initial={pg.favorite} onChange={() => reload()} label /> : null; })()}
               <a className="btn" href={`/print/page/${it.id}`}><Printer size={16} /> Print</a>
+              <BasketAdd className="btn icon" item={{ t: 'bpage', id: it.id, name: `${book.title}${it.caption.startsWith('Page') ? ` p.${it.caption.slice(5)}` : ''}`, img: it.path }} />
               <button className="btn" onClick={() => { setLb(null); setTagging(it.id); }}><Tag size={16} /> Tags</button>
             </>
           )}

@@ -6,7 +6,9 @@ import { useSyncExternalStore } from 'react';
 import { currentUserId, supabase } from './supabase';
 import type { SKind } from './sessions';
 
-export interface BItem { t: SKind; id: string; name: string; /** storage path of a picture */ img?: string | null; /** colors to show */ hexes?: string[] }
+/** 'bpage' = a page from my Books library (prints as a mini book); the rest are coloring-session kinds */
+export type BKind = SKind | 'bpage';
+export interface BItem { t: BKind; id: string; name: string; /** storage path of a picture */ img?: string | null; /** colors to show */ hexes?: string[] }
 const LS = 'cg-basket';
 const key = (x: Pick<BItem, 't' | 'id'>) => x.t + ':' + x.id;
 
@@ -19,7 +21,7 @@ const emit = () => subs.forEach((f) => f());
 function clean(raw: unknown): BItem[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
-  return raw.filter((x): x is BItem => !!x && typeof x.id === 'string' && ['page', 'insp', 'palette', 'blend', 'pattern'].includes(x.t))
+  return raw.filter((x): x is BItem => !!x && typeof x.id === 'string' && ['page', 'insp', 'palette', 'blend', 'pattern', 'bpage'].includes(x.t))
     .filter((x) => !seen.has(key(x)) && !!seen.add(key(x)))
     .map((x) => ({ t: x.t, id: x.id, name: String(x.name ?? ''), img: x.img ?? null, hexes: Array.isArray(x.hexes) ? x.hexes.slice(0, 24) : undefined }));
 }
@@ -52,7 +54,7 @@ function save(next: BItem[]) {
 }
 
 export const basket = {
-  has: (t: SKind, id: string) => items.some((x) => x.t === t && x.id === id),
+  has: (t: BKind, id: string) => items.some((x) => x.t === t && x.id === id),
   toggle(it: BItem): boolean {
     if (basket.has(it.t, it.id)) { save(items.filter((x) => key(x) !== key(it))); return false; }
     save([...items, it]);
@@ -60,6 +62,16 @@ export const basket = {
   },
   remove: (list: Pick<BItem, 't' | 'id'>[]) => { const k = new Set(list.map(key)); save(items.filter((x) => !k.has(key(x)))); },
   clear: () => save([]),
+  /** moves one item up (-1) or down (+1) among the items of its kind */
+  move(it: Pick<BItem, 't' | 'id'>, dir: -1 | 1) {
+    const same = items.filter((x) => x.t === it.t);
+    const i = same.findIndex((x) => x.id === it.id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= same.length) return;
+    [same[i], same[j]] = [same[j], same[i]];
+    let k = 0;
+    save(items.map((x) => (x.t === it.t ? same[k++] : x)));
+  },
 };
 
 const subscribe = (f: () => void) => { subs.add(f); load(); return () => { subs.delete(f); }; };

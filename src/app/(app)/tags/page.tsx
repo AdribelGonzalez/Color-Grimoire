@@ -2,6 +2,7 @@
 // Tags: pick one or more words (a mood: "spring", "cozy") and see everything tagged with them in one view:
 // colors, palettes, books, book pages, planned pages, patterns, blends, finished pages and inspiration.
 import Link from 'next/link';
+import { BasketAdd } from '@/components/Basket';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { Blend, BookOpen, MapPin, Palette as PaletteIcon, Search, Shapes, Sparkles, Tag, Trophy, X } from 'lucide-react';
@@ -281,7 +282,7 @@ export default function TagsPage() {
       {lb && (
         <Lightbox items={lb.items} index={lb.index} onIndex={(i) => setLb({ ...lb, index: i })} onClose={() => setLb(null)}
           actions={(it) => lb.kind === 'page'
-            ? <button className="btn primary" onClick={() => planPage(it.id)}><MapPin size={16} /> Plan this page</button>
+            ? <><button className="btn primary" onClick={() => planPage(it.id)}><MapPin size={16} /> Plan this page</button><BasketAdd className="btn icon" item={{ t: 'bpage', id: it.id, name: it.caption, img: it.path }} /></>
             : <Link className="btn primary" href={`/palettes/new?image=${encodeURIComponent(it.path)}`}><PaletteIcon size={16} /> Make a palette</Link>}
         />
       )}

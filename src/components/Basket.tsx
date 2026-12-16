@@ -2,8 +2,8 @@
 // The basket on every screen: a basket+ icon on any card, and a floating basket that opens what's in it.
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Paintbrush, Printer, ShoppingBasket, Trash2, X } from 'lucide-react';
-import { basket, useBasket, type BItem } from '@/lib/basket';
+import { BookOpen, Check, Paintbrush, Printer, ShoppingBasket, Trash2, X } from 'lucide-react';
+import { basket, useBasket, type BItem, type BKind } from '@/lib/basket';
 import { createSession, loadSessions, updateSession, type ColoringSession, type SKind } from '@/lib/sessions';
 import { addManyToBasket, type NewItem } from '@/lib/templates/sheet';
 import { sizeFor } from '@/lib/templates/draw';
@@ -24,8 +24,8 @@ export function BasketAdd({ item, className = 'btn small icon' }: { item: BItem;
   );
 }
 
-const LABEL: Record<SKind, string> = { page: 'Page', insp: 'Inspiration', palette: 'Palette', blend: 'Blend', pattern: 'Pattern' };
-const PRINTABLE: SKind[] = ['page', 'palette', 'blend', 'pattern'];
+const LABEL: Record<BKind, string> = { page: 'Page', bpage: 'Book page', insp: 'Inspiration', palette: 'Palette', blend: 'Blend', pattern: 'Pattern' };
+const PRINTABLE: BKind[] = ['page', 'palette', 'blend', 'pattern'];
 function printCard(x: BItem): Omit<NewItem, 'mode'> | null {
   if (x.t === 'palette') return { kind: 'card', pal: 'p:' + x.id, size: sizeFor(x.hexes?.length || 8) };
   if (x.t === 'page') return { kind: 'page', plan: x.id };
@@ -58,7 +58,9 @@ function BasketSheet({ onClose }: { onClose: () => void }) {
   const sessions = useAsync(() => loadSessions().catch(() => ({ list: [] as ColoringSession[], local: false })), []);
   const printable = list.filter((x) => PRINTABLE.includes(x.t));
   const page = list.find((x) => x.t === 'page');
-  const items = list.map((x) => ({ t: x.t, id: x.id }));
+  const bpages = list.filter((x) => x.t === 'bpage');
+  // book pages print as a mini book; coloring sessions hold the other kinds
+  const items = list.flatMap((x) => (x.t === 'bpage' ? [] : [{ t: x.t as SKind, id: x.id }]));
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);
@@ -73,14 +75,14 @@ function BasketSheet({ onClose }: { onClose: () => void }) {
   });
   const startSession = () => run(async () => {
     const id = await createSession({ name: page?.name ?? 'Coloring session', project_id: page?.id ?? null, items });
-    basket.clear();
+    basket.remove(list.filter((x) => x.t !== 'bpage'));
     onClose();
     router.push(`/sessions/${id}`);
   });
   const addTo = (s: ColoringSession) => run(async () => {
     const have = new Set(s.items.map((x) => x.t + x.id));
     await updateSession(s.id, { items: [...s.items, ...items.filter((x) => !have.has(x.t + x.id))], ...(s.project_id || !page ? {} : { project_id: page.id }) }, !!sessions.data?.local);
-    basket.clear();
+    basket.remove(list.filter((x) => x.t !== 'bpage'));
     onClose();
     router.push(`/sessions/${s.id}`);
   });
@@ -105,7 +107,8 @@ function BasketSheet({ onClose }: { onClose: () => void }) {
             ))}
           </ul>
           <div className="flex flex-wrap gap-2">
-            <button className="btn primary" disabled={busy} onClick={startSession}><Paintbrush size={17} /> Start a session</button>
+            {bpages.length > 0 && <button className="btn primary" disabled={busy} onClick={() => { onClose(); router.push('/print/book'); }}><BookOpen size={17} /> Mini book {bpages.length}</button>}
+            <button className={`btn${bpages.length ? '' : ' primary'}`} disabled={busy || !items.length} onClick={startSession}><Paintbrush size={17} /> Start a session</button>
             <button className="btn" disabled={busy || !printable.length} onClick={print}><Printer size={17} /> Print{printable.length && printable.length < list.length ? ` ${printable.length}` : ''}</button>
             <button className="btn small ghost ml-auto" disabled={busy} onClick={() => basket.clear()}><Trash2 size={14} /> Empty</button>
           </div>
