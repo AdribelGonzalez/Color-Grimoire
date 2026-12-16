@@ -2,7 +2,7 @@
 // Env: CG_SUPABASE_URL, CG_SUPABASE_ANON_KEY, CG_IMPORT_KEY (the key from More > Import key).
 //   node scripts/cg-import.mjs books [search]                     → book ids (mine first) and my page counts
 //   node scripts/cg-import.mjs blends blends.json                 → [{name, codes, tags?, card_label?, system?, shared?}]
-//   node scripts/cg-import.mjs palettes palettes.json             → [{name, codes, tags?, notes?, source_url?, system?, shared?}] (039)
+//   node scripts/cg-import.mjs palettes palettes.json             → [{name, codes, tags?, notes?, source_url?, system?, shared?}] (039; 040 adds "append": true and "line": "Kahuku 120")
 //   node scripts/cg-import.mjs page <bookId> <file> [page#] [tag,tag…]
 // Palettes whose name I already have are skipped.
 // Blends whose spots match one already saved (same codes, same order) are skipped.
