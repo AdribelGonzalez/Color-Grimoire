@@ -21,8 +21,8 @@ export function useCardStyle(): { ctx: Ctx; mode: Mode; ready: boolean } {
     Promise.all(FONT_LOADS.map((f) => document.fonts.load(f))).catch(() => {}).finally(() => { if (live) { clearMeasure(); setReady(true); } });
     return () => { live = false; };
   }, []);
-  const [ctx, setCtx] = useState<Ctx>(() => ({ mode: style.mode, font: style.font, assign: assignShapes(style.set, style.order, style.seed) }));
-  useEffect(() => setCtx({ mode: style.mode, font: style.font, assign: assignShapes(style.set, style.order, style.seed) }), [style, ready]);
+  const [ctx, setCtx] = useState<Ctx>(() => ({ mode: style.mode, font: style.font, theme: style.theme, assign: assignShapes(style.set, style.order, style.seed) }));
+  useEffect(() => setCtx({ mode: style.mode, font: style.font, theme: style.theme, assign: assignShapes(style.set, style.order, style.seed) }), [style, ready]);
   return { ctx, mode: style.mode, ready };
 }
 
