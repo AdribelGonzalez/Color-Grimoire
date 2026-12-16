@@ -3,11 +3,11 @@
 // Sheets: one side, cut apart. Book: 2-sided strips 2 pages wide that fold, nest and staple at the center
 // (saddle stitch), with the pictures arranged so none lands behind another.
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Printer, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, FileDown, Printer, X } from 'lucide-react';
 import { basket, useBasket } from '@/lib/basket';
 import { signedUrl } from '@/lib/supabase';
 import { Thumb } from '@/components/Thumb';
-import { BackButton } from '@/components/ui';
+import { BackButton, useToast } from '@/components/ui';
 
 type Layout = 'sheets' | 'book';
 const W = 8.5, H = 11, M = 0.25; // letter, inches; M = printer margin kept clear
@@ -70,12 +70,55 @@ function cutLines(boxes: Box[], bw: number, bh: number, sw: number, sh: number) 
   return [...[...xs].map((x) => ({ x1: x, y1: 0, x2: x, y2: sh })), ...[...ys].map((y) => ({ x1: 0, y1: y, x2: sw, y2: y }))];
 }
 
+/** The sheets as a PDF at true size (Print does nothing in the iPhone home-screen app). */
+async function makePdf(sides: Side[], urls: (string | null)[], size: number, turned: (sd: Side) => boolean): Promise<Blob> {
+  const { PDFDocument, degrees, rgb } = await import('pdf-lib');
+  const doc = await PDFDocument.create();
+  const cache = new Map<string, Awaited<ReturnType<typeof doc.embedPng>>>();
+  async function embed(url: string) {
+    if (cache.has(url)) return cache.get(url)!;
+    const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+    let img;
+    if (bytes[0] === 0x89 && bytes[1] === 0x50) img = await doc.embedPng(bytes);
+    else if (bytes[0] === 0xff && bytes[1] === 0xd8) img = await doc.embedJpg(bytes);
+    else { // anything else (webp…): through a canvas
+      const bmp = await createImageBitmap(new Blob([bytes]));
+      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+      c.getContext('2d')!.drawImage(bmp, 0, 0);
+      img = await doc.embedPng(await (await fetch(c.toDataURL('image/png'))).arrayBuffer());
+    }
+    cache.set(url, img);
+    return img;
+  }
+  const PT = 72, gray = rgb(0.79, 0.77, 0.8), pad = 0.08 * PT;
+  for (const sd of sides) {
+    const [sw, sh] = sd.land ? [H, W] : [W, H];
+    const page = doc.addPage([sw * PT, sh * PT]);
+    const Y = (y: number) => (sh - y) * PT; // pdf y goes up
+    for (const c of sd.cuts) page.drawLine({ start: { x: c.x1 * PT, y: Y(c.y1) }, end: { x: c.x2 * PT, y: Y(c.y2) }, thickness: 0.5, color: gray });
+    for (const [x, y1, y2] of sd.folds) page.drawLine({ start: { x: x * PT, y: Y(y1) }, end: { x: x * PT, y: Y(y2) }, thickness: 0.5, color: gray, dashArray: [4, 4] });
+    for (const b of sd.boxes) {
+      const url = b.p == null ? null : urls[b.p];
+      if (!url) continue;
+      const img = await embed(url);
+      const box = size * PT - 2 * pad;
+      const k = Math.min(box / img.width, box / img.height);
+      const w = img.width * k, h = img.height * k;
+      page.drawImage(img, { x: b.x * PT + pad + (box - w) / 2, y: Y(b.y + size) + pad + (box - h) / 2, width: w, height: h });
+    }
+    if (turned(sd)) page.setRotation(degrees(180));
+  }
+  return new Blob([new Uint8Array(await doc.save())], { type: 'application/pdf' });
+}
+
 export default function MiniBook() {
   const list = useBasket();
   const pages = list.filter((x) => x.t === 'bpage');
   const [layout, setLayout] = useState<Layout>('book');
   const [size, setSize] = useState(4);
   const [short, setShort] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
   const [urls, setUrls] = useState<Record<string, string | null>>({});
   const key = pages.map((p) => p.img ?? '').join('|');
   useEffect(() => {
@@ -90,6 +133,21 @@ export default function MiniBook() {
   const [sw, sh] = land ? [H, W] : [W, H];
   // the back of a 2-sided sheet turns 180° when the paper flips the other way than the strips' fold
   const turned = (sd: Side) => !!sd.back && (land ? !short : short);
+
+  async function pdf() {
+    setBusy(true);
+    try {
+      const blob = await makePdf(sides, pages.map((p) => urls[p.id] ?? null), size, turned);
+      const file = new File([blob], `mini-book-${size}in.pdf`, { type: 'application/pdf' });
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }).catch(() => {});
+      else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      }
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not make the PDF'); }
+    setBusy(false);
+  }
 
   return (
     <div className="print-root">
@@ -111,7 +169,8 @@ export default function MiniBook() {
       <div className="no-print wrap !gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <BackButton fallback="/books" />
-          <button className="btn primary" disabled={!pages.length} onClick={() => window.print()}><Printer size={18} /> Print</button>
+          <button className="btn primary" disabled={!pages.length || busy} onClick={pdf}><FileDown size={18} /> {busy ? '…' : 'PDF'}</button>
+          <button className="btn icon" disabled={!pages.length} aria-label="Print" onClick={() => window.print()}><Printer size={18} /></button>
           <button className="mode" aria-pressed={layout === 'book'} onClick={() => setLayout('book')}>Book</button>
           <button className="mode" aria-pressed={layout === 'sheets'} onClick={() => setLayout('sheets')}>Sheets</button>
           {layout === 'book' && <button className="mode" aria-pressed={short} onClick={() => setShort(!short)}>Flip short edge</button>}
