@@ -5,7 +5,7 @@ import { ownerNames } from '@/lib/sharing';
 import { currentUserId, supabase } from '@/lib/supabase';
 import {
   BLEND_MAX, BLEND_MIN, CARD_SIZES, DEFAULT_GAP_FILL, DEFAULT_SET, FONTS, GAP_CARDS, MODES, PAGE_MODES, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SH, blankPage, blendCard, blendGroups, blendN, blendSpots, gapSizeFor, pagePalette, paletteCard, patternCard,
-  type BlendGroup, type Ctx, type GapFill, type GapKind, type FontKey, type Match, type Mode, type PaperKey, type PatSpec, type TColor,
+  type BlendGroup, type Ctx, type Theme, type GapFill, type GapKind, type FontKey, type Match, type Mode, type PaperKey, type PatSpec, type TColor,
 } from './draw';
 import { de00, hexToLab, level } from '@/lib/color';
 import { inkOn } from '@/lib/paper';
@@ -306,8 +306,8 @@ function onScreen(was: (TColor | LColor | null)[], now: (TColor | LColor | null)
 
 // ------------------------------------------------------------------ saved between visits (with my account, and on this device)
 export type Order = 'order' | 'random';
-export interface Style { mode: Mode; font: FontKey; set: string[]; order: Order; seed: number }
-export const DEFAULT_STYLE: Style = { mode: 'bw', font: 'Gaegu', set: DEFAULT_SET, order: 'random', seed: 3 };
+export interface Style { mode: Mode; font: FontKey; set: string[]; order: Order; seed: number; theme: Theme }
+export const DEFAULT_STYLE: Style = { mode: 'bw', font: 'Gaegu', set: DEFAULT_SET, order: 'random', seed: 3, theme: 'cute' };
 export interface Saved {
   v: 1;
   savedAt: number;
@@ -337,6 +337,7 @@ function clean(raw: unknown): Saved | null {
     set: Array.isArray(st.set) ? st.set.filter((k) => SH.order.includes(k)) : DEFAULT_SET,
     order: st.order === 'order' ? 'order' : 'random',
     seed: Number.isFinite(st.seed) ? st.seed : 3,
+    theme: st.theme === 'witchy' ? 'witchy' : 'cute',
   };
   const sh = r.sheet ?? EMPTY_SHEET;
   const sheets = Math.max(1, Math.min(50, Math.floor(+sh.sheets || 1)));

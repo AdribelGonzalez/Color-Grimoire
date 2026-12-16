@@ -8,14 +8,15 @@ export type Mode = 'bw' | 'line' | 'fill' | 'both';
 export const isBW = (m: Mode) => m === 'bw' || m === 'line';
 export type FontKey = 'Gaegu' | 'Fredoka' | 'Mali';
 export type PaperKey = 'letter' | '9x12';
+export type Theme = 'cute' | 'witchy';
 /** A color on a card: its marker code, hex and name; key = which stash color it is ('c:…' or 's:…'), when known.
  *  match: set when the color stands in for a planned color the chosen set doesn't have: how close it is. */
 export interface TColor { code: string; hex: string; name: string; key?: string | null; match?: Match }
 export type Match = 'twin' | 'close' | 'far';
 /** What every drawing needs: print mode, code font, and which shape goes on swatch i. On screen (coloring
  *  sessions) also: `badges` (a dot on each stand-in color, see Match) and `paper` (colors as they look on it). */
-export interface Ctx { mode: Mode; font: FontKey; assign: string[]; badges?: boolean; paper?: { paper: string; desat: number } | null }
-interface Font { fam: string; w: number }
+export interface Ctx { mode: Mode; font: FontKey; assign: string[]; theme?: Theme; badges?: boolean; paper?: { paper: string; desat: number } | null }
+interface Font { fam: string; w: number; it?: boolean }
 
 interface ShapeLib {
   order: string[]; labels: Record<string, string>; paths: Record<string, string>;
@@ -26,6 +27,8 @@ export const SH = SHAPES as unknown as ShapeLib;
 /** Carla's six approved shapes come first in the library. */
 export const MY_SHAPES = SH.order.slice(0, 6);
 export const DEFAULT_SET = ['flower', 'puffy', 'seashell', 'pinwheel', 'bear', 'bubble'];
+export const WITCHY_SET = ['mushroom', 'moon', 'cat', 'star', 'crystal', 'potion'];
+export const THEMES: Record<Theme, string> = { cute: 'Cute', witchy: 'Witchy' };
 
 /** Every card keeps the marker code under each swatch, whatever the mode. So the modes only differ on a page
  *  palette, where "codes" are the little code tags on the page itself (fill and line = the page without them).
@@ -42,7 +45,7 @@ export const PAPERS: Record<PaperKey, { label: string; w: number; h: number }> =
   '9x12': { label: '9 × 12', w: 648, h: 864 },
 };
 /** Fonts the cards use; load them before measuring text. */
-export const FONT_LOADS = ['700 20px Gaegu', '600 20px Fredoka', '600 20px Mali', '500 20px Quicksand', '600 20px Quicksand', '700 20px Quicksand'];
+export const FONT_LOADS = ['400 20px "Instrument Serif"', 'italic 400 20px "Instrument Serif"', 'italic 600 20px "Cormorant Garamond"', '700 20px "Cormorant Garamond"', '700 20px Gaegu', '600 20px Fredoka', '600 20px Mali', '500 20px Quicksand', '600 20px Quicksand', '700 20px Quicksand'];
 
 // ------------------------------------------------------------------ helpers
 export const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -50,11 +53,11 @@ let cv: CanvasRenderingContext2D | null = null;
 const measured = new Map<string, number>();
 /** Width of a string at font size 1. */
 export function ratio(str: string, f: Font): number {
-  const k = `${f.fam}${f.w}|${str}`;
+  const k = `${f.fam}${f.w}${f.it ? 'i' : ''}|${str}`;
   let r = measured.get(k);
   if (r == null) {
     if (!cv && typeof document !== 'undefined') cv = document.createElement('canvas').getContext('2d');
-    if (cv) { cv.font = `${f.w} 100px "${f.fam}"`; r = cv.measureText(str).width / 100; } else r = str.length * 0.55;
+    if (cv) { cv.font = `${f.it ? 'italic ' : ''}${f.w} 100px "${f.fam}"`; r = cv.measureText(str).width / 100; } else r = str.length * 0.55;
     measured.set(k, r);
   }
   return r;
@@ -66,7 +69,7 @@ const n2 = (v: number) => +(+v).toFixed(2);
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + s.length; };
 interface TOpts { anchor?: string; fill?: string; extra?: string }
 function T(x: number, y: number, str: string, size: number, f: Font = LABEL, { anchor = 'start', fill = '#000', extra = '' }: TOpts = {}) {
-  return `<text x="${n2(x)}" y="${n2(y)}" font-family="${f.fam}" font-weight="${f.w}" font-size="${n2(size)}" text-anchor="${anchor}" fill="${fill}" ${extra}>${esc(str)}</text>`;
+  return `<text x="${n2(x)}" y="${n2(y)}" font-family="${f.fam}" font-weight="${f.w}"${f.it ? ' font-style="italic"' : ''} font-size="${n2(size)}" text-anchor="${anchor}" fill="${fill}" ${extra}>${esc(str)}</text>`;
 }
 const dots = (x1: number, y1: number, x2: number, y2: number, w = 0.75) =>
   `<line x1="${n2(x1)}" y1="${n2(y1)}" x2="${n2(x2)}" y2="${n2(y2)}" stroke="#000" stroke-width="${w}" stroke-dasharray="0 2.1" stroke-linecap="round"/>`;
@@ -133,6 +136,14 @@ export function shapePaths(sh: string, fill: string, sw = STROKE, ink = '#000'):
   return `<path d="${SH.paths[sh]}" fill="${fill}"${SH.evenodd?.includes(sh) ? ' fill-rule="evenodd"' : ''} stroke="${ink}" stroke-width="${(+sw).toFixed(3)}" stroke-linejoin="round" stroke-linecap="round"/>` +
     shine + (SH.extra?.[sh] ? `<path d="${SH.extra[sh]}" fill="${ink}"/>` : '');
 }
+/** Witchy theme: little ink details on top of some shapes (spots, a sleepy face, facets, a potion's surface). */
+const WITCHY_DETAIL: Record<string, string> = {
+  mushroom: '<circle cx="8" cy="7.5" r="1.3"/><circle cx="14.5" cy="5.2" r="1"/><circle cx="17.5" cy="9.5" r="1.4"/><circle cx="11.5" cy="10.5" r="0.8"/>',
+  cat: '<path d="M7.6,13 q1.4,1.2 2.8,0 M13.6,13 q1.4,1.2 2.8,0" fill="none"/><path d="M11.3,15 h1.4 l-0.7,0.8 z"/>',
+  crystal: '<path d="M6,7.2 H18 M10,7.2 L12,1.6 L14,7.2 M10,7.2 L11.2,22.4 M14,7.2 L12.8,22.4" fill="none" stroke-width="0.6"/>',
+  potion: '<path d="M5.6,14.6 q3.2,-1.6 6.4,0 t6.4,0" fill="none" stroke-width="0.7"/><circle cx="9" cy="18" r="0.7" stroke="none"/><circle cx="14" cy="17.2" r="0.5" stroke="none"/>',
+  moon: '<circle cx="9" cy="10" r="0.9" stroke="none"/><circle cx="7.4" cy="15" r="0.6" stroke="none"/>',
+};
 /** The dot colors match the Twin / Close / Stand-in pills. */
 export const MATCH_FILL: Record<Match, string> = { twin: '#bdf2ee', close: '#ffeab3', far: '#ffd1de' };
 export function swatch(cx: number, cy: number, size: number, color: TColor | null | undefined, idx: number, ctx: Ctx, mode: Mode = ctx.mode) {
@@ -140,7 +151,8 @@ export function swatch(cx: number, cy: number, size: number, color: TColor | nul
   const dot = ctx.badges && color?.match
     ? `<circle cx="${n2(cx + 9.5 * k)}" cy="${n2(cy - 9.5 * k)}" r="${n2(Math.max(2.6, 3.6 * k))}" fill="${MATCH_FILL[color.match]}" stroke="#000" stroke-width="${n2(Math.max(0.6, 0.8 * k))}"><title>${color.match === 'twin' ? 'Twin' : color.match === 'close' ? 'Close' : 'Stand-in'}</title></circle>`
     : '';
-  return `<g transform="translate(${n2(cx - 12 * k)},${n2(cy - 12 * k)}) scale(${k.toFixed(4)})">${shapePaths(sh, filled ? color!.hex : 'none')}</g>${dot}`;
+  const det = ctx.theme === 'witchy' && WITCHY_DETAIL[sh] ? `<g fill="#000" stroke="#000" stroke-width="0.8" stroke-linecap="round">${WITCHY_DETAIL[sh]}</g>` : '';
+  return `<g transform="translate(${n2(cx - 12 * k)},${n2(cy - 12 * k)}) scale(${k.toFixed(4)})">${shapePaths(sh, filled ? color!.hex : 'none')}${det}</g>${dot}`;
 }
 /** A filled swatch with its code under it, for the "which shape goes where" preview. */
 export const assignTile = (c: TColor, i: number, ctx: Ctx) =>
@@ -171,6 +183,7 @@ export const inchOf = (v: number) => (v / 72).toFixed(3).replace(/0+$/, '').repl
 
 /** slot.foot: the set every color comes from, for the footer. */
 export function paletteCard(size: number, slot: { title: string; colors: (TColor | null)[]; foot?: string } | null, ctx: Ctx): string {
+  if (ctx.theme === 'witchy') return witchyCard(size, slot, ctx);
   const [w, h, cols, rows] = CARD_SIZES[size];
   let s = '';
   const f = FONTS[ctx.font];
@@ -200,6 +213,56 @@ export function paletteCard(size: number, slot: { title: string; colors: (TColor
     else s += dots(tx, cy + 4.6, x0 + colW - 4, cy + 4.6);
   }
   return s + notesRow(11, h - 11, w - 11, slot?.foot);
+}
+
+// ------------------------------------------------------------------ witchy palette cards
+const DISP: Font = { fam: 'Instrument Serif', w: 400, it: true }, SERIF: Font = { fam: 'Cormorant Garamond', w: 600, it: true }, CAPS: Font = { fam: 'Cormorant Garamond', w: 700 };
+/** A four-point sparkle. */
+const sparkle = (x: number, y: number, r: number) => {
+  const q = r * 0.18;
+  return `<path d="M${n2(x)},${n2(y - r)} Q${n2(x + q)},${n2(y - q)} ${n2(x + r)},${n2(y)} Q${n2(x + q)},${n2(y + q)} ${n2(x)},${n2(y + r)} Q${n2(x - q)},${n2(y + q)} ${n2(x - r)},${n2(y)} Q${n2(x - q)},${n2(y - q)} ${n2(x)},${n2(y - r)} Z" fill="#000"/>`;
+};
+/** Vintage frame: a double rule with notched (ticket) corners and a sparkle on each corner. */
+function witchyFrame(w: number, h: number) {
+  const r = 6, edge = (a: number) => `M${a + r},${a} H${w - a - r} A${r},${r} 0 0 0 ${w - a},${a + r} V${h - a - r} A${r},${r} 0 0 0 ${w - a - r},${h - a} H${a + r} A${r},${r} 0 0 0 ${a},${h - a - r} V${a + r} A${r},${r} 0 0 0 ${a + r},${a} Z`;
+  return `<path d="${edge(4.5)}" fill="none" stroke="#000" stroke-width="0.95"/><path d="${edge(7)}" fill="none" stroke="#000" stroke-width="0.35"/>` +
+    [[4.5, 4.5], [w - 4.5, 4.5], [4.5, h - 4.5], [w - 4.5, h - 4.5]].map(([x, y]) => sparkle(x, y, 2.6)).join('');
+}
+const serifLine = (x: number, y: number, label: string, xEnd: number, size: number) =>
+  T(x, y, label, size, SERIF) + dots(x + ratio(label, SERIF) * size + 4, y + 0.6, xEnd, y + 0.6);
+function witchyCard(size: number, slot: { title: string; colors: (TColor | null)[]; foot?: string } | null, ctx: Ctx): string {
+  const [w, h, cols, rows] = CARD_SIZES[size], f = FONTS[ctx.font], cx = w / 2;
+  const cap = 'P\u2009A\u2009L\u2009E\u2009T\u2009T\u2009E', capW = ratio(cap, CAPS) * 4.8;
+  let s = witchyFrame(w, h) + T(cx, 19.5, cap, 4.8, CAPS, { anchor: 'middle' }) + sparkle(cx - capW / 2 - 4, 17.9, 1.6) + sparkle(cx + capW / 2 + 4, 17.9, 1.6);
+  if (slot) s += T(cx, 34, slot.title, fit(slot.title, w - 26, w > 150 ? 18 : 15, DISP), DISP, { anchor: 'middle' });
+  else s += dots(18, 34, w - 18, 34);
+  s += serifLine(12.5, 47, 'Page', cx - 5, 6.4) + serifLine(cx + 1, 47, 'Date', w - 12.5, 6.4);
+  const top = 53, bottom = h - 20, pitchY = (bottom - top) / rows, colW = (w - 24) / cols;
+  const under = pitchY >= 48; // roomy rows: shape on top, code + name under it
+  const sz = under ? Math.min(pitchY - 24, 36, colW - 18) : Math.min(pitchY - 8, 28, colW * 0.42);
+  for (let j = 0; j < cols * rows; j++) {
+    const col = Math.floor(j / rows), row = j % rows; // fill down the first column, then the next
+    const x0 = 12 + col * colW, c = slot?.colors[j];
+    if (under) {
+      const X = x0 + colW / 2, y0 = top + pitchY * row + 1;
+      s += swatch(X, y0 + sz / 2, sz, c, j, ctx);
+      if (c) {
+        if (c.code) s += T(X, y0 + sz + 10, c.code, fit(c.code, colW - 6, 9, f), f, { anchor: 'middle' });
+        if (c.name) s += T(X, y0 + sz + (c.code ? 16.5 : 10), c.name, fit(c.name, colW - 6, 6, SERIF), SERIF, { anchor: 'middle' });
+      } else s += dots(X - colW * 0.32, y0 + sz + 10, X + colW * 0.32, y0 + sz + 10);
+      continue;
+    }
+    const cy = top + pitchY * (row + 0.5), tx = x0 + sz + 6, room = colW - sz - 8;
+    s += swatch(x0 + sz / 2 + 2, cy, sz, c, j, ctx);
+    if (c) {
+      if (c.code) s += T(tx, cy + (c.name ? 1 : 3), c.code, fit(c.code, room, 9, f), f);
+      if (c.name) s += T(tx, cy + (c.code ? 8 : 3), c.name, fit(c.name, room, 5.8, SERIF), SERIF);
+    } else s += dots(tx, cy + 4.6, x0 + colW - 4, cy + 4.6);
+  }
+  const fw = slot?.foot ? Math.min(ratio('Set: ' + slot.foot, SERIF) * 5, (w - 25) * 0.6) : 0;
+  s += serifLine(12.5, h - 12, 'Notes', w - 12.5 - (fw ? fw + 6 : 0), 6.4);
+  if (slot?.foot) s += T(w - 12.5, h - 12, 'Set: ' + slot.foot, fit('Set: ' + slot.foot, fw, 5, SERIF), SERIF, { anchor: 'end', fill: '#555' });
+  return s;
 }
 
 // ------------------------------------------------------------------ page palette: the planned page with its pins, and its colors (4 × 5.25 in)

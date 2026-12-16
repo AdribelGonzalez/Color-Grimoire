@@ -46,10 +46,10 @@ function liftText(svg: string): { rest: string; texts: Txt[] } {
     root.querySelectorAll('text').forEach((t) => {
       const ctm = t.getScreenCTM();
       if (ctm && t.textContent) {
-        const fam = t.getAttribute('font-family') ?? 'Quicksand', w = t.getAttribute('font-weight') ?? '500', size = +(t.getAttribute('font-size') ?? 10);
+        const fam = t.getAttribute('font-family') ?? 'Quicksand', w = t.getAttribute('font-weight') ?? '500', size = +(t.getAttribute('font-size') ?? 10), it = t.getAttribute('font-style') === 'italic' ? 'italic ' : '';
         texts.push({
           m: inv.multiply(ctm), str: t.textContent, x: +(t.getAttribute('x') ?? 0), y: +(t.getAttribute('y') ?? 0),
-          font: `${w} ${size}px "${fam}", sans-serif`, fam, w, anchor: t.getAttribute('text-anchor') ?? 'start',
+          font: `${it}${w} ${size}px "${fam}", sans-serif`, fam, w: it + w, anchor: t.getAttribute('text-anchor') ?? 'start',
           fill: t.getAttribute('fill') ?? '#000', central: t.getAttribute('dominant-baseline') === 'central',
         });
       }
