@@ -1,8 +1,7 @@
 'use client';
 // Mini book: the book pages in my basket, printed small (4 × 4 in like Cozy Countdown).
-// Always one side (alcohol markers bleed through). Sheets: cut apart. Book: strips 2 pages wide, printed on
-// one side and folded with the print outside, nested and stapled at the fold. Every picture gets a blank back:
-// the first half are right-hand pages, the second half left-hand pages, and the center spread is blank.
+// Sheets: one side, cut apart. Book: 2-sided strips 2 pages wide that fold, nest and staple at the center
+// (saddle stitch), with the pictures arranged so none lands behind another.
 import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Printer, X } from 'lucide-react';
 import { basket, useBasket } from '@/lib/basket';
@@ -16,7 +15,7 @@ const SIZES = [4, 5];
 
 /** A page box on a sheet, in inches from the sheet's top left. `p` = page index, null = blank. */
 interface Box { x: number; y: number; p: number | null }
-interface Side { land: boolean; boxes: Box[]; cuts: { x1: number; y1: number; x2: number; y2: number }[]; folds: number[][] }
+interface Side { land: boolean; boxes: Box[]; cuts: { x1: number; y1: number; x2: number; y2: number }[]; folds: number[][]; back?: boolean }
 
 function sheetsLayout(n: number, s: number): Side[] {
   // the orientation that fits more pages
@@ -37,24 +36,29 @@ function sheetsLayout(n: number, s: number): Side[] {
 }
 
 function bookLayout(n: number, s: number): Side[] {
-  // strip f (outermost first): its right half = picture f (front of that leaf), its left half = picture
-  // 2·strips−1−f (back of the other leaf); a blank when there's no picture
-  const strips = Math.max(1, Math.ceil(n / 2));
+  // book pages: every picture is a right-hand page with a blank left page facing it, so on the
+  // 2-sided sheet each picture's back is blank (alcohol markers bleed through)
+  const N = Math.max(4, Math.ceil((2 * n) / 4) * 4);
+  const folios = N / 4;
   const fit = (w: number, h: number) => (2 * s <= w - 2 * M ? Math.floor((h - 2 * M) / s) : 0);
   const land = fit(H, W) > fit(W, H);
   const rows = Math.max(1, land ? fit(H, W) : fit(W, H));
   const [sw, sh] = land ? [H, W] : [W, H];
   const x0 = (sw - 2 * s) / 2, y0 = (sh - rows * s) / 2;
-  const pg = (i: number) => (i < n ? i : null);
+  const pg = (i: number) => (i % 2 === 0 && i / 2 < n ? i / 2 : null);
   const out: Side[] = [];
-  for (let k = 0; k * rows < strips; k++) {
-    const boxes: Box[] = [], spreads: Box[] = [];
-    for (let r = 0; r < rows && k * rows + r < strips; r++) {
+  for (let k = 0; k * rows < folios; k++) {
+    const front: Box[] = [], back: Box[] = [], spreads: Box[] = [];
+    for (let r = 0; r < rows && k * rows + r < folios; r++) {
       const f = k * rows + r, y = y0 + r * s;
       spreads.push({ x: x0, y, p: 0 });
-      boxes.push({ x: x0, y, p: pg(2 * strips - 1 - f) }, { x: x0 + s, y, p: pg(f) });
+      // saddle stitch, outermost strip first: front = last·first, back = second·second-to-last
+      front.push({ x: x0, y, p: pg(N - 1 - 2 * f) }, { x: x0 + s, y, p: pg(2 * f) });
+      back.push({ x: x0, y, p: pg(2 * f + 1) }, { x: x0 + s, y, p: pg(N - 2 - 2 * f) });
     }
-    out.push({ land, boxes, cuts: cutLines(spreads, 2 * s, s, sw, sh), folds: spreads.map((b) => [x0 + s, b.y, b.y + s]) });
+    const cuts = cutLines(spreads, 2 * s, s, sw, sh);
+    const folds = spreads.map((b) => [x0 + s, b.y, b.y + s]);
+    out.push({ land, boxes: front, cuts, folds }, { land, boxes: back, cuts, folds, back: true });
   }
   return out;
 }
@@ -71,6 +75,7 @@ export default function MiniBook() {
   const pages = list.filter((x) => x.t === 'bpage');
   const [layout, setLayout] = useState<Layout>('book');
   const [size, setSize] = useState(4);
+  const [short, setShort] = useState(false);
   const [urls, setUrls] = useState<Record<string, string | null>>({});
   const key = pages.map((p) => p.img ?? '').join('|');
   useEffect(() => {
@@ -83,6 +88,8 @@ export default function MiniBook() {
   const sides = layout === 'book' ? bookLayout(pages.length, size) : sheetsLayout(pages.length, size);
   const land = sides[0]?.land ?? false;
   const [sw, sh] = land ? [H, W] : [W, H];
+  // the back of a 2-sided sheet turns 180° when the paper flips the other way than the strips' fold
+  const turned = (sd: Side) => !!sd.back && (land ? !short : short);
 
   return (
     <div className="print-root">
@@ -98,7 +105,7 @@ export default function MiniBook() {
         .mb-sheet svg.mb-guides { position: absolute; inset: 0; width: 100%; height: 100%; }
         .mb-box { position: absolute; display: grid; place-items: center; padding: ${(0.08 / sw) * 100}%; }
         .mb-box img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
-        .mb-list { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); }
+        .mb-list { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
         .mb-list li { display: grid; gap: 4px; }
       `}</style>
       <div className="no-print wrap !gap-3">
@@ -107,6 +114,7 @@ export default function MiniBook() {
           <button className="btn primary" disabled={!pages.length} onClick={() => window.print()}><Printer size={18} /> Print</button>
           <button className="mode" aria-pressed={layout === 'book'} onClick={() => setLayout('book')}>Book</button>
           <button className="mode" aria-pressed={layout === 'sheets'} onClick={() => setLayout('sheets')}>Sheets</button>
+          {layout === 'book' && <button className="mode" aria-pressed={short} onClick={() => setShort(!short)}>Flip short edge</button>}
           {SIZES.map((n) => <button key={n} className="mode" aria-pressed={size === n} onClick={() => setSize(n)}>{n}×{n} in</button>)}
         </div>
         {!pages.length ? <p className="empty">No book pages in the basket</p> : (
@@ -123,11 +131,11 @@ export default function MiniBook() {
             ))}
           </ul>
         )}
-        {pages.length > 0 && <p className="sub text-sm">{sides.length} {sides.length === 1 ? 'sheet' : 'sheets'}</p>}
+        {pages.length > 0 && <p className="sub text-sm">{layout === 'book' ? `${sides.length / 2} ${sides.length === 2 ? 'sheet' : 'sheets'} · 2-sided` : `${sides.length} ${sides.length === 1 ? 'sheet' : 'sheets'}`}</p>}
       </div>
 
       {pages.length > 0 && sides.map((sd, i) => (
-        <div key={i} className="mb-sheet">
+        <div key={i} className="mb-sheet" style={turned(sd) ? { rotate: '180deg' } : undefined}>
           <svg className="mb-guides" viewBox={`0 0 ${sw} ${sh}`} preserveAspectRatio="none" aria-hidden>
             {sd.cuts.map((c, j) => <line key={j} {...c} stroke="#c9c4cc" strokeWidth={0.008} />)}
             {sd.folds.map(([x, y1, y2], j) => <line key={'f' + j} x1={x} x2={x} y1={y1} y2={y2} stroke="#c9c4cc" strokeWidth={0.008} strokeDasharray="0.06 0.06" />)}
