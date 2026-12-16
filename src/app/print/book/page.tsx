@@ -1,7 +1,8 @@
 'use client';
 // Mini book: the book pages in my basket, printed small (4 × 4 in like Cozy Countdown).
-// Always one side (alcohol markers bleed through). Sheets: cut apart. Book: each page keeps a blank strip on
-// its left for the staples, so the cut pages stack in order and staple at the left edge.
+// Always one side (alcohol markers bleed through). Sheets: cut apart. Book: strips 2 pages wide, printed on
+// one side and folded with the print outside, nested and stapled at the fold. Every picture gets a blank back:
+// the first half are right-hand pages, the second half left-hand pages, and the center spread is blank.
 import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Printer, X } from 'lucide-react';
 import { basket, useBasket } from '@/lib/basket';
@@ -15,8 +16,7 @@ const SIZES = [4, 5];
 
 /** A page box on a sheet, in inches from the sheet's top left. `p` = page index, null = blank. */
 interface Box { x: number; y: number; p: number | null }
-interface Side { land: boolean; boxes: Box[]; cuts: { x1: number; y1: number; x2: number; y2: number }[] }
-const BIND = 0.3; // inches kept blank on the left of each book page, for the staples
+interface Side { land: boolean; boxes: Box[]; cuts: { x1: number; y1: number; x2: number; y2: number }[]; folds: number[][] }
 
 function sheetsLayout(n: number, s: number): Side[] {
   // the orientation that fits more pages
@@ -31,7 +31,30 @@ function sheetsLayout(n: number, s: number): Side[] {
   for (let k = 0; k * per < n; k++) {
     const boxes: Box[] = [];
     for (let i = 0; i < per && k * per + i < n; i++) boxes.push({ x: x0 + (i % cols) * s, y: y0 + Math.floor(i / cols) * s, p: k * per + i });
-    out.push({ land, boxes, cuts: cutLines(boxes, s, s, sw, sh) });
+    out.push({ land, boxes, cuts: cutLines(boxes, s, s, sw, sh), folds: [] });
+  }
+  return out;
+}
+
+function bookLayout(n: number, s: number): Side[] {
+  // strip f (outermost first): its right half = picture f (front of that leaf), its left half = picture
+  // 2·strips−1−f (back of the other leaf); a blank when there's no picture
+  const strips = Math.max(1, Math.ceil(n / 2));
+  const fit = (w: number, h: number) => (2 * s <= w - 2 * M ? Math.floor((h - 2 * M) / s) : 0);
+  const land = fit(H, W) > fit(W, H);
+  const rows = Math.max(1, land ? fit(H, W) : fit(W, H));
+  const [sw, sh] = land ? [H, W] : [W, H];
+  const x0 = (sw - 2 * s) / 2, y0 = (sh - rows * s) / 2;
+  const pg = (i: number) => (i < n ? i : null);
+  const out: Side[] = [];
+  for (let k = 0; k * rows < strips; k++) {
+    const boxes: Box[] = [], spreads: Box[] = [];
+    for (let r = 0; r < rows && k * rows + r < strips; r++) {
+      const f = k * rows + r, y = y0 + r * s;
+      spreads.push({ x: x0, y, p: 0 });
+      boxes.push({ x: x0, y, p: pg(2 * strips - 1 - f) }, { x: x0 + s, y, p: pg(f) });
+    }
+    out.push({ land, boxes, cuts: cutLines(spreads, 2 * s, s, sw, sh), folds: spreads.map((b) => [x0 + s, b.y, b.y + s]) });
   }
   return out;
 }
@@ -57,8 +80,7 @@ export default function MiniBook() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  const sides = sheetsLayout(pages.length, size);
-  const bind = layout === 'book';
+  const sides = layout === 'book' ? bookLayout(pages.length, size) : sheetsLayout(pages.length, size);
   const land = sides[0]?.land ?? false;
   const [sw, sh] = land ? [H, W] : [W, H];
 
@@ -108,12 +130,13 @@ export default function MiniBook() {
         <div key={i} className="mb-sheet">
           <svg className="mb-guides" viewBox={`0 0 ${sw} ${sh}`} preserveAspectRatio="none" aria-hidden>
             {sd.cuts.map((c, j) => <line key={j} {...c} stroke="#c9c4cc" strokeWidth={0.008} />)}
+            {sd.folds.map(([x, y1, y2], j) => <line key={'f' + j} x1={x} x2={x} y1={y1} y2={y2} stroke="#c9c4cc" strokeWidth={0.008} strokeDasharray="0.06 0.06" />)}
           </svg>
           {sd.boxes.map((b, j) => {
             const pg = b.p == null ? null : pages[b.p];
             const url = pg ? urls[pg.id] : null;
             return (
-              <div key={j} className="mb-box" style={{ left: `${(b.x / sw) * 100}%`, top: `${(b.y / sh) * 100}%`, width: `${(size / sw) * 100}%`, height: `${(size / sh) * 100}%`, ...(bind ? { paddingLeft: `${(BIND / sw) * 100}%` } : {}) }}>
+              <div key={j} className="mb-box" style={{ left: `${(b.x / sw) * 100}%`, top: `${(b.y / sh) * 100}%`, width: `${(size / sw) * 100}%`, height: `${(size / sh) * 100}%` }}>
                 {url && <img src={url} alt={pg!.name} />}
               </div>
             );
