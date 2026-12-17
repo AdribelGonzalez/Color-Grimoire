@@ -4,7 +4,8 @@
 //   node scripts/cg-import.mjs blends blends.json                 → [{name, codes, tags?, card_label?, system?, shared?}]
 //   node scripts/cg-import.mjs palettes palettes.json             → [{name, codes, tags?, notes?, source_url?, system?, shared?}] (039; 040 adds "append": true and "line": "Kahuku 120")
 //   node scripts/cg-import.mjs page <bookId> <file> [page#] [tag,tag…]
-// Palettes whose name I already have are skipped.
+//   node scripts/cg-import.mjs pattern pattern.json             → {name, square, wide?, codes, found?, tags?, link?, line?} (042; square/wide = cropped picture files)
+// Palettes and patterns whose name I already have are skipped.
 // Blends whose spots match one already saved (same codes, same order) are skipped.
 // Tags are saved as given: broaden them first with src/lib/tagGroups.ts if needed.
 import { readFileSync } from 'node:fs';
@@ -25,6 +26,19 @@ async function rpc(fn, args) {
   return body;
 }
 
+function picType(file) {
+  const ext = extname(file).slice(1).toLowerCase().replace('jpeg', 'jpg');
+  const type = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[ext];
+  if (!type) throw new Error('Use a png, jpg or webp file');
+  return { ext, type };
+}
+async function upload(path, type, file) {
+  const up = await fetch(`${url}/storage/v1/object/grimoire/${path}`, {
+    method: 'POST', headers: { ...auth, 'Content-Type': type }, body: readFileSync(file),
+  });
+  if (!up.ok) throw new Error(`upload: ${up.status} ${await up.text()}`);
+}
+
 const [cmd, ...a] = process.argv.slice(2);
 if (cmd === 'books') {
   console.table(await rpc('import_books', { p_q: a[0] ?? '' }));
@@ -32,22 +46,27 @@ if (cmd === 'books') {
   console.log(await rpc('import_blends', { p_blends: JSON.parse(readFileSync(a[0], 'utf8')) }));
 } else if (cmd === 'palettes') {
   console.log(await rpc('import_palettes', { p_palettes: JSON.parse(readFileSync(a[0], 'utf8')) }));
+} else if (cmd === 'pattern') {
+  const { square, wide, ...p } = JSON.parse(readFileSync(a[0], 'utf8'));
+  const put = async (file) => {
+    if (!file) return null;
+    const { ext, type } = picType(file);
+    const path = await rpc('import_pattern_slot', { p_ext: ext });
+    await upload(path, type, file);
+    return path;
+  };
+  console.log(await rpc('import_pattern', { p_pattern: { ...p, image_path: await put(square), wide_path: await put(wide) } }));
 } else if (cmd === 'page') {
   const [book, file, num, tags] = a;
-  const ext = extname(file).slice(1).toLowerCase().replace('jpeg', 'jpg');
-  const type = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[ext];
-  if (!type) throw new Error('Use a png, jpg or webp file');
+  const { ext, type } = picType(file);
   const path = await rpc('import_page_slot', { p_book: book, p_ext: ext });
-  const up = await fetch(`${url}/storage/v1/object/grimoire/${path}`, {
-    method: 'POST', headers: { ...auth, 'Content-Type': type }, body: readFileSync(file),
-  });
-  if (!up.ok) throw new Error(`upload: ${up.status} ${await up.text()}`);
+  await upload(path, type, file);
   const id = await rpc('import_page', {
     p_book: book, p_path: path, p_page_number: num ? Number(num) : null,
     p_tags: tags ? tags.split(',').map((t) => t.trim()).filter(Boolean) : [],
   });
   console.log(id);
 } else {
-  console.error('Commands: books [search] | blends <file.json> | palettes <file.json> | page <bookId> <file> [page#] [tags]');
+  console.error('Commands: books [search] | blends <file.json> | palettes <file.json> | pattern <file.json> | page <bookId> <file> [page#] [tags]');
   process.exit(1);
 }
