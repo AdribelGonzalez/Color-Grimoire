@@ -5,7 +5,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
 
-export interface PickerOption { value: string; label: string; group?: string; hint?: string }
+export interface PickerOption { value: string; label: string; group?: string; hint?: string; /** color dots shown next to the name */ dots?: string[] }
+
+/** a row of small color dots; wraps under the name when there's no room beside it */
+export function Dots({ hexes, size = 12, max = 24 }: { hexes: string[]; size?: number; max?: number }) {
+  if (!hexes.length) return null;
+  const more = hexes.length - max;
+  return (
+    <span className="flex max-w-full flex-wrap items-center gap-[3px]" aria-hidden>
+      {hexes.slice(0, max).map((h, i) => <i key={i} className="shrink-0 rounded-full" style={{ width: size, height: size, background: h, border: '1.5px solid var(--ink)' }} />)}
+      {more > 0 && <small className="sub text-[.7rem] leading-none">+{more}</small>}
+    </span>
+  );
+}
 
 export function Picker({ value, onChange, options: raw, none, placeholder = 'Choose…', title, className = '', threshold = 10, creatable = false }: {
   value: string;
@@ -24,7 +36,7 @@ export function Picker({ value, onChange, options: raw, none, placeholder = 'Cho
   const options = useMemo(() => raw.filter((o, i) => raw.findIndex((x) => x.value === o.value) === i), [raw]);
   const groups = useMemo(() => [...new Set(options.map((o) => o.group ?? ''))], [options]);
 
-  if (options.length <= threshold && !creatable) {
+  if (options.length <= threshold && !creatable && !options.some((o) => o.dots?.length)) {
     return (
       <select className={`select ${className}`} value={value} onChange={(e) => onChange(e.target.value)} aria-label={title}>
         {none !== undefined ? <option value="">{none}</option> : !options.some((o) => o.value === value) && <option value="">{placeholder}</option>}
@@ -41,7 +53,10 @@ export function Picker({ value, onChange, options: raw, none, placeholder = 'Cho
   return (
     <>
       <button type="button" className={`select flex items-center justify-between gap-2 text-left ${className}`} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={title}>
-        <span className={`truncate ${current ? '' : 'opacity-60'}`}>{current?.label ?? (value === '' && none !== undefined ? none : placeholder)}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className={`truncate ${current ? '' : 'opacity-60'}`}>{current?.label ?? (value === '' && none !== undefined ? none : placeholder)}</span>
+          {current && 'dots' in current && current.dots?.length ? <span className="flex min-w-0 overflow-hidden"><Dots hexes={current.dots.slice(0, 8)} size={10} max={8} /></span> : null}
+        </span>
         <span className="flex shrink-0 items-center gap-1 opacity-70"><Search size={14} /><ChevronDown size={16} /></span>
       </button>
       {open && createPortal(
@@ -105,11 +120,14 @@ function PickerSheet({ title, value, options, none, creatable, multi, onPick, on
   const typed = q.trim().replace(/\s+/g, ' ');
   const canAdd = creatable && typed && !options.some((o) => o.label.toLowerCase() === typed.toLowerCase());
 
-  const row = (v: string, label: string, hint?: string) => (
+  const row = (v: string, label: string, hint?: string, dots?: string[]) => (
     <li key={v || '__none'}>
       <button type="button" className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left"
         style={{ background: on(v) ? 'var(--lav-soft)' : undefined }} onClick={() => onPick(v)}>
-        <span className="min-w-0"><span className="block truncate">{label}</span>{hint && <span className="sub block truncate text-xs">{hint}</span>}</span>
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="min-w-0"><span className="block truncate">{label}</span>{hint && <span className="sub block truncate text-xs">{hint}</span>}</span>
+          {dots && <Dots hexes={dots} />}
+        </span>
         {on(v) && <Check size={16} className="shrink-0" />}
       </button>
     </li>
@@ -140,7 +158,7 @@ function PickerSheet({ title, value, options, none, creatable, multi, onPick, on
           {groups.map((g) => (
             <li key={g || '__all'}>
               {g && <p className="sub mt-2 mb-0.5 px-3 text-xs font-semibold tracking-wide uppercase">{g}</p>}
-              <ul className="m-0 list-none p-0">{shown.filter((o) => (o.group ?? '') === g).map((o) => row(o.value, o.label, o.hint))}</ul>
+              <ul className="m-0 list-none p-0">{shown.filter((o) => (o.group ?? '') === g).map((o) => row(o.value, o.label, o.hint, o.dots))}</ul>
             </li>
           ))}
           {canAdd && (
