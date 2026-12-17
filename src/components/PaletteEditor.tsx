@@ -3,7 +3,7 @@
 // right = name, tags, the palette itself, reference image and source. Two columns in landscape.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowDown, ArrowUp, Check, Contrast, Crop, Dices, Hand, ImagePlus, Keyboard, Link2, Lock, LockOpen, Package, Pipette, Search, Sparkles, Trash2, Wand2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, FolderPlus, Contrast, Crop, Dices, Hand, ImagePlus, Keyboard, Link2, Lock, LockOpen, Package, Pipette, Search, Sparkles, Trash2, Wand2, X } from 'lucide-react';
 import { FAMILIES, isHex } from '@/lib/color';
 import { loadStash, sortEntries, type StashEntry } from '@/lib/data';
 import { compressImage, dominantColors } from '@/lib/image';
@@ -47,8 +47,11 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage, startGe
   const [notes, setNotes] = useState(initial?.notes ?? startDraft?.notes ?? '');
   const [sourceUrl, setSourceUrl] = useState(initial?.source_url ?? startDraft?.source_url ?? '');
   const [colors, setColors] = useState<DraftColor[]>(
-    initial?.palette_colors.map((c) => ({ hex: c.hex, label: c.label, source_key: c.source_key })) ?? startDraft?.colors ?? [],
+    initial?.palette_colors.map((c) => ({ hex: c.hex, label: c.label, source_key: c.source_key, section: c.section ?? null })) ?? startDraft?.colors ?? [],
   );
+  // groups inside the palette: colors sit together under their group; new colors go into `group`
+  const [group, setGroup] = useState<string | null>(() => initial?.palette_colors.at(-1)?.section ?? null);
+  const secOf = (c: DraftColor) => c.section ?? null;  // '' while a name is being retyped (saved as no group)
   // reference image: keep existing path, or a new file, or removed
   const [refPath, setRefPath] = useState<string | null>(initial?.source_image_path ?? null);
   const [refFile, setRefFile] = useState<File | null>(null);
@@ -142,16 +145,41 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage, startGe
     setRefPreview(null);
   }, [refFile, refPath]);
 
-  const has = (c: DraftColor) => colors.some((x) => (c.source_key ? x.source_key === c.source_key : !x.source_key && x.hex === c.hex));
-  const add = (c: DraftColor) => setColors((cs) => (has(c) ? cs : [...cs, c]));
+  const inGroup = (x: DraftColor) => secOf(x) === group;
+  const has = (c: DraftColor) => colors.some((x) => inGroup(x) && (c.source_key ? x.source_key === c.source_key : !x.source_key && x.hex === c.hex));
+  /** put a color at the end of the group new colors go into (groups stay together) */
+  const into = (cs: DraftColor[], c: DraftColor) => {
+    const last = cs.findLastIndex(inGroup);
+    const n = [...cs];
+    n.splice(last < 0 ? n.length : last + 1, 0, { ...c, section: group });
+    return n;
+  };
+  const add = (c: DraftColor) => setColors((cs) => (has(c) ? cs : into(cs, c)));
   const toggleSupply = (e: StashEntry) => {
     const c: DraftColor = { hex: e.hex!, label: e.code || e.name, source_key: e.key };
-    setColors((cs) => (cs.some((x) => x.source_key === e.key) ? cs.filter((x) => x.source_key !== e.key) : [...cs, c]));
+    setColors((cs) => (cs.some((x) => inGroup(x) && x.source_key === e.key) ? cs.filter((x) => !(inGroup(x) && x.source_key === e.key)) : into(cs, c)));
+  };
+  const groupNames = [...new Set(colors.map(secOf).filter((x): x is string => x !== null))];
+  const newGroup = () => {
+    let k = groupNames.length + 1;
+    while (groupNames.includes(`Group ${k}`)) k++;
+    setGroup(`Group ${k}`);
+  };
+  const renameGroup = (from: string, to: string) => {
+    setColors((cs) => cs.map((x) => (secOf(x) === from ? { ...x, section: to } : x)));
+    if (group === from) setGroup(to);
+  };
+  /** drop a group's heading: its colors join the group above */
+  const dropGroup = (name: string) => {
+    const at = colors.findIndex((x) => secOf(x) === name);
+    const above = at > 0 ? secOf(colors[at - 1]) : null;
+    setColors((cs) => cs.map((x) => (secOf(x) === name ? { ...x, section: above } : x)));
+    if (group === name) setGroup(above);
   };
   // shading: the color whose lighter / darker strip is open (by marker, else hex)
   const [shadeOf, setShadeOf] = useState<string | null>(null);
-  const idOf = (c: DraftColor) => c.source_key ?? c.hex;
-  const isColor = (c: DraftColor) => (x: DraftColor) => (c.source_key ? x.source_key === c.source_key : !x.source_key && x.hex === c.hex);
+  const idOf = (c: DraftColor) => `${secOf(c) ?? ''}|${c.source_key ?? c.hex}`;
+  const isColor = (c: DraftColor) => (x: DraftColor) => secOf(x) === secOf(c) && (c.source_key ? x.source_key === c.source_key : !x.source_key && x.hex === c.hex);
   /** What to shade a color with: my colors of the same kind from the same set (all of that kind if the set is
    *  small); for a color that's only a hex, the chosen sets. */
   const shadePool = (c: DraftColor) => {
@@ -166,13 +194,13 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage, startGe
   const addShades = (parent: DraftColor, es: StashEntry[], order: string[]) => setColors((cs) => {
     const next = [...cs];
     for (const e of es) {
-      if (!isHex(e.hex) || next.some((x) => x.source_key === e.key)) continue;
+      if (!isHex(e.hex) || next.some((x) => secOf(x) === secOf(parent) && x.source_key === e.key)) continue;
       const p = next.findIndex(isColor(parent));
       if (p < 0) break;
       const rank = order.indexOf(e.key);
       let j = p + 1;
       while (j < next.length && order.includes(next[j].source_key ?? '') && order.indexOf(next[j].source_key!) < rank) j++;
-      next.splice(j, 0, { hex: e.hex, label: e.code || e.name, source_key: e.key });
+      next.splice(j, 0, { hex: e.hex, label: e.code || e.name, source_key: e.key, section: secOf(parent) });
     }
     return next;
   });
@@ -180,7 +208,9 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage, startGe
     const j = i + d;
     if (j < 0 || j >= cs.length) return cs;
     const n = [...cs];
-    [n[i], n[j]] = [n[j], n[i]];
+    // at the edge of a group, a color first steps into the next group
+    if (secOf(n[i]) !== secOf(n[j])) n[i] = { ...n[i], section: secOf(n[j]) };
+    else [n[i], n[j]] = [n[j], n[i]];
     return n;
   });
 
@@ -307,10 +337,25 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage, startGe
         <div className="label"><span>Tags</span><TagInput value={tags} onChange={setTags} suggestions={PALETTE_TAGS} /></div>
 
         <div className="grid gap-1.5">
-          <span className="label"><span>Colors ({colors.length})</span></span>
-          {colors.length === 0 ? <p className="sub text-sm">None yet</p> : (
+          <span className="label flex items-center justify-between gap-2"><span>Colors ({colors.length})</span>
+            <button type="button" className="btn small" onClick={newGroup}><FolderPlus size={14} /> Group</button></span>
+          {colors.length === 0 && !group ? <p className="sub text-sm">None yet</p> : (
             <ul className="m-0 grid list-none gap-1.5 p-0">
-              {colors.map((c, i) => (
+              {[...colors.map((c, i) => ({ c, i })), ...(group && !groupNames.includes(group) ? [{ c: null, i: colors.length }] : [])].map(({ c, i }) => {
+                const sec = c ? secOf(c) : group;
+                const head = sec !== null && (i === 0 || !c || secOf(colors[i - 1]) !== sec);
+                const heading = head ? (
+                  <li key={`g:${sec}:${i}`} className="flex items-center gap-1.5 pt-1">
+                    <input className="input !min-h-0 flex-1 !py-1 text-sm font-bold" value={sec} aria-label="Group name"
+                      onChange={(e) => (c ? renameGroup(sec, e.target.value) : setGroup(e.target.value))} onFocus={() => setGroup(sec)} />
+                    <span className="row-acts">
+                      <button type="button" aria-label="Add colors here" title="Add colors here" className={group === sec ? 'row-on' : undefined} onClick={() => setGroup(sec)}><Check size={16} /></button>
+                      <button type="button" aria-label="Remove group" title="Remove group (keeps its colors)" onClick={() => (c ? dropGroup(sec) : setGroup(colors.length ? secOf(colors[colors.length - 1]) : null))}><X size={16} /></button>
+                    </span>
+                  </li>
+                ) : null;
+                if (!c) return [heading, <li key="g:empty" className="sub pl-1 text-sm">None yet</li>];
+                return [heading,
                 <li key={(c.source_key ?? c.hex) + i} className="flex min-w-0 flex-wrap items-center gap-x-2 rounded-2xl py-0.5 pr-1 pl-1.5" style={{ border: '2px solid var(--ink)', background: 'var(--field)' }}>
                   <button type="button" className="shrink-0" aria-label={`Open ${c.label ?? c.hex}`} onClick={() => { const e = entryFor(c); if (e) setSwatch(e); }}><Flower hex={c.hex} size={28} stroke={2} tilt={c.hex} /></button>
                   <span className="grid min-w-0 flex-1 leading-tight">
@@ -331,8 +376,8 @@ export function PaletteEditor({ initial, startMode = 'shot', startImage, startGe
                     const { self, pool, prefer } = shadePool(c);
                     return <ShadingStrip key={idOf(c)} hex={c.hex} label={c.label ?? c.hex} self={self} pool={pool} prefer={prefer} has={inPalette} onAdd={(es, order) => addShades(c, es, order)} />;
                   })()}
-                </li>
-              ))}
+                </li>];
+              })}
             </ul>
           )}
         </div>

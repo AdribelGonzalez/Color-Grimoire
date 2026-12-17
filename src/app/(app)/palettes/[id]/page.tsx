@@ -6,7 +6,7 @@ import { ChevronDown, ChevronUp, Copy, ExternalLink, Pencil, Printer, Trash2 } f
 import { de00, hexToLab, level } from '@/lib/color';
 import { loadStash, MEDIA, type StashEntry } from '@/lib/data';
 import { indexEntries, nearest } from '@/lib/match';
-import { copyPalette, loadPalette } from '@/lib/palettes';
+import { copyPalette, groupColors, loadPalette } from '@/lib/palettes';
 import { ownerNames } from '@/lib/sharing';
 import { FromTag, ShareSwitch } from '@/components/Share';
 import { BasketAdd } from '@/components/Basket';
@@ -63,8 +63,12 @@ export default function PalettePage() {
       if (src && inSet(src.e, set)) return { set, m: { e: src.e, de: de00(lab(c.hex), src.lab) } };
       return { set, m: nearest(index, c.hex, 1, (e) => inSet(e, set))[0] as { e: StashEntry; de: number } | undefined };
     });
-    return { c, src, perSet };
+    return { c, src, perSet, section: c.section };
   });
+  // groups inside the palette ("Sky", "Animals"…); a palette without groups is one unnamed group
+  const groups = groupColors(rows);
+  const grouped = groups.some((g) => g.name);
+  const GroupHead = ({ name }: { name: string | null }) => (name ? <h3 className="sub m-0 text-xs font-bold tracking-wide uppercase">{name}</h3> : null);
   // "Closest to this color": anything in the stash, any set (twins, close matches, dupes).
   const closest = (hex: string, exclude?: string) => nearest(index, hex, 4, mediumOk, exclude);
   const toggleDupes = (id: string) => setOpenDupes((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -91,10 +95,10 @@ export default function PalettePage() {
     router.push('/palettes');
   }
   const codes = sets.chosen
-    .map((set) => [set, ...rows.map(({ c, perSet }) => {
+    .map((set) => [set, ...groups.flatMap((g) => [...(g.name ? [`· ${g.name}`] : []), ...g.colors.map(({ c, perSet }) => {
       const m = perSet.find((x) => x.set === set)?.m;
       return `${m ? `${m.e.code} ${m.e.name}`.trim() : '—'}  (${c.label ?? c.hex})`;
-    })].join('\n'))
+    })])].join('\n'))
     .join('\n\n');
 
   return (
@@ -109,8 +113,12 @@ export default function PalettePage() {
       <main className="wrap">
         <section className="card grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
           <div className="grid content-start gap-2">
+            <div className={grouped ? 'flex flex-wrap gap-x-6 gap-y-3' : 'contents'}>
+            {groups.map((g) => (
+            <div key={g.name ?? ''} className="grid content-start gap-1">
+            <GroupHead name={g.name} />
             <div className="flex flex-wrap gap-2">
-              {rows.map(({ c, src, perSet }) => {
+              {g.colors.map(({ c, src, perSet }) => {
                 // the marker behind this color: the one it was picked from, else my closest in the first chosen set
                 const e = src?.e ?? perSet.find((x) => x.m)?.m?.e;
                 const code = src?.e.code ?? c.label ?? e?.code;
@@ -121,6 +129,9 @@ export default function PalettePage() {
                   </button>
                 );
               })}
+            </div>
+            </div>
+            ))}
             </div>
             {p.tags.length > 0 && <div className="flex flex-wrap gap-1">{p.tags.map((t) => <span key={t} className="filter">#{t}</span>)}</div>}
             {p.source_url && (
@@ -183,7 +194,9 @@ export default function PalettePage() {
                 </div>
               )}
               <ul className="m-0 grid list-none gap-2 p-0">
-                {rows.map(({ c, src, perSet }) => (
+                {groups.flatMap((g) => [
+                  ...(g.name ? [<li key={`g:${g.name}`} className="pt-1"><GroupHead name={g.name} /></li>] : []),
+                  ...g.colors.map(({ c, src, perSet }) => (
                   <li key={c.id} className="grid gap-2 rounded-[18px] p-2" style={{ border: '2.5px solid var(--ink)', background: 'var(--field)' }}>
                     <div className="grid items-center gap-2" style={{ gridTemplateColumns: cols }}>
                       <Flower hex={c.hex} size={44} tilt={c.id} />
@@ -216,7 +229,7 @@ export default function PalettePage() {
                       </div>
                     )}
                   </li>
-                ))}
+                ))])}
               </ul>
             </>
           ) : (
@@ -228,7 +241,7 @@ export default function PalettePage() {
                 </div>
               )}
               <div className="grid gap-5">
-                {rows.map(({ c, src }) => {
+                {groups.flatMap((g) => [...(g.name ? [<GroupHead key={`g:${g.name}`} name={g.name} />] : []), ...g.colors.map(({ c, src }) => {
                   const best = src && mediumOk(src.e) ? [{ e: src.e, de: de00(lab(c.hex), src.lab) }, ...closest(c.hex, src.e.key).slice(0, 2)] : closest(c.hex).slice(0, 3);
                   return (
                     <div key={c.id} className="grid gap-2">
@@ -245,7 +258,7 @@ export default function PalettePage() {
                       {best[0] && best[0].de >= 8 && <p className="note text-sm">Nothing close in your stash: wishlist material ✨</p>}
                     </div>
                   );
-                })}
+                })])}
               </div>
               <Legend />
             </>

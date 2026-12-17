@@ -2,7 +2,7 @@
 import { copyPicture, tryShared } from './sharing';
 import { currentUserId, supabase } from './supabase';
 
-export interface PaletteColor { id: string; hex: string; label: string | null; position: number; source_key: string | null }
+export interface PaletteColor { id: string; hex: string; label: string | null; position: number; source_key: string | null; section?: string | null }
 export interface Palette {
   id: string;
   name: string;
@@ -16,11 +16,23 @@ export interface Palette {
   palette_colors: PaletteColor[];
 }
 /** A color while editing: hex plus (optionally) the supply it was picked from. */
-export interface DraftColor { hex: string; label: string | null; source_key: string | null }
+export interface DraftColor { hex: string; label: string | null; source_key: string | null; section?: string | null }
 
-export const PALETTE_COLS = 'id, user_id, name, tags, source_image_path, source_url, notes, created_at, palette_colors(id, hex, label, position, source_key)';
+export const PALETTE_COLS = 'id, user_id, name, tags, source_image_path, source_url, notes, created_at, palette_colors(id, hex, label, position, source_key, section)';
 const COLS = PALETTE_COLS;
 export const sortColors = (p: Palette) => ({ ...p, palette_colors: [...p.palette_colors].sort((a, b) => a.position - b.position) });
+
+/** Colors split into their groups, in palette order (a group starts where its first color is).
+ *  A palette without groups is one group with no name. */
+export function groupColors<C extends { section?: string | null }>(cs: C[]): { name: string | null; colors: C[] }[] {
+  const out: { name: string | null; colors: C[] }[] = [];
+  for (const c of cs) {
+    const name = c.section?.trim() || null;
+    const g = out.find((x) => x.name === name);
+    if (g) g.colors.push(c); else out.push({ name, colors: [c] });
+  }
+  return out;
+}
 
 const chunk = <T,>(xs: T[], n = 150) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
@@ -93,7 +105,7 @@ export async function savePalette(id: string | null, fields: PaletteFields, colo
   if (colors.length) {
     const { error } = await sb
       .from('palette_colors')
-      .insert(colors.map((c, i) => ({ user_id, palette_id: pid, hex: c.hex, label: c.label, source_key: c.source_key, position: i })));
+      .insert(colors.map((c, i) => ({ user_id, palette_id: pid, hex: c.hex, label: c.label, source_key: c.source_key, position: i, section: c.section?.trim() || null })));
     if (error) throw new Error(error.message);
   }
   return pid!;
@@ -116,5 +128,5 @@ export async function copyPalette(p: Palette, from?: string): Promise<string> {
   const source_image_path = await copyPicture(p.source_image_path, 'palettes', 'palette');
   const notes = [p.notes, from ? `Copied from ${from}` : null].filter(Boolean).join('\n\n') || null;
   return savePalette(null, { name: p.name, tags: p.tags, notes, source_url: p.source_url, source_image_path },
-    p.palette_colors.map((c) => ({ hex: c.hex, label: c.label, source_key: c.source_key })));
+    p.palette_colors.map((c) => ({ hex: c.hex, label: c.label, source_key: c.source_key, section: c.section ?? null })));
 }
