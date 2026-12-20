@@ -167,15 +167,35 @@ export function parseRange(text: string, max: number): number[] {
 export async function importPdfPages(
   doc: PdfDoc, bookId: string, pages: number[], onProgress: (done: number) => void, cancelled: () => boolean,
 ) {
-  let done = 0;
+  let done = 0, blank = 0;
   for (const n of pages) {
     if (cancelled()) break;
     const canvas = await renderPdfPage(doc, n, PAGE_WIDTH);
-    await storePage(bookId, await encodePage(canvas), n, 'pdf');
+    if (isBlankPage(canvas)) blank++;
+    else { await storePage(bookId, await encodePage(canvas), n, 'pdf'); done++; }
     canvas.width = canvas.height = 0; // free memory on iPad
-    onProgress(++done);
+    onProgress(done + blank);
   }
-  return done;
+  return { done, blank };
+}
+
+/** A page that is (almost) all white: under 0.2% ink once shrunk, ignoring a thin edge where scans pick up shadows. */
+export function isBlankPage(canvas: HTMLCanvasElement): boolean {
+  const w = 240, h = Math.max(1, Math.round((canvas.height / canvas.width) * w));
+  const small = document.createElement('canvas');
+  small.width = w; small.height = h;
+  const ctx = small.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(canvas, 0, 0, w, h);
+  const px = ctx.getImageData(0, 0, w, h).data;
+  const mx = Math.round(w * 0.04), my = Math.round(h * 0.04);
+  let ink = 0, total = 0;
+  for (let y = my; y < h - my; y++) for (let x = mx; x < w - mx; x++) {
+    const i = (y * w + x) * 4;
+    total++;
+    if (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114 < 200) ink++;
+  }
+  small.width = small.height = 0;
+  return ink / total < 0.002;
 }
 
 export async function setCoverFromCanvas(bookId: string, canvas: HTMLCanvasElement) {

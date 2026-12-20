@@ -217,8 +217,8 @@ function PdfImporter({ book, existing, onDone }: { book: Book; existing: BookPag
     setProgress({ done: 0, total: pages.length });
     try {
       if (cover) setCoverFromCanvas(book.id, await renderPdfPage(pdf, 1, 360)).catch(() => {});
-      const done = await importPdfPages(pdf, book.id, pages, (d) => setProgress({ done: d, total: pages.length }), () => cancel.current);
-      toast(`Added ${done} page${done === 1 ? '' : 's'}`);
+      const { done, blank } = await importPdfPages(pdf, book.id, pages, (d) => setProgress({ done: d, total: pages.length }), () => cancel.current);
+      toast(`Added ${done} page${done === 1 ? '' : 's'}${blank ? ` · ${blank} blank skipped` : ''}`);
       onDone();
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Import stopped');
@@ -264,7 +264,7 @@ function PdfImporter({ book, existing, onDone }: { book: Book; existing: BookPag
                 <div className="h-full" style={{ width: `${(progress.done / progress.total) * 100}%`, background: 'var(--accent)' }} />
               </div>
               <div className="flex items-center gap-2">
-                <span className="sub text-sm">{progress.done} of {progress.total} pages saved</span>
+                <span className="sub text-sm">{progress.done} of {progress.total} pages done</span>
                 <button className="btn small ghost" onClick={() => (cancel.current = true)}>Stop</button>
               </div>
             </div>
