@@ -1,15 +1,17 @@
 'use client';
 // Things shared to Color Grimoire from another app through Android's Share menu (manifest.ts → public/sw.js):
 // pictures (a screenshot, a photo of a finished page) and/or a link (a Pinterest pin, a tutorial…).
-// Here they become Inspiration: a link with no picture gets the picture its page shows (via /api/cover).
+// Shared pictures first ask what they are: a page I finished (FinishedShare: its book and page) or Inspiration.
+// For Inspiration, a link with no picture gets the picture its page shows (via /api/cover).
 // The board's "Save a link" opens this page too (?paste=1, and &project=<id> from a planned page).
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ImagePlus, Sparkles, X } from 'lucide-react';
-import { CategoryPicker } from '@/components/InspirationBoard';
+import { ImagePlus, Link2, Sparkles, Trophy, X } from 'lucide-react';
+import { FinishedShare } from '@/components/FinishedShare';
+import { CategoryPicker, LinkPicker } from '@/components/InspirationBoard';
 import { TagInput } from '@/components/TagInput';
 import { ErrorNote, Loading, PageHead, useAsync, useToast } from '@/components/ui';
-import { addInspiration, kb, linkInspiration, type LinkKind, type LinkTarget } from '@/lib/inspiration';
+import { addInspiration, kb, KIND_NAME, linkInspiration, loadLinks, type LinkKind, type LinkOption, type LinkTarget } from '@/lib/inspiration';
 import { fetchCover } from '@/lib/books';
 import { tagSuggestions } from '@/lib/tags';
 
@@ -62,6 +64,10 @@ function ShareIn() {
   const [tags, setTags] = useState<string[]>([]);
   const [fetching, setFetching] = useState<'idle' | 'busy' | 'none'>('idle');
   const [busy, setBusy] = useState<{ done: number; total: number } | null>(null);
+  const [kind, setKind] = useState<'finished' | 'inspiration' | null>(null);
+  const [links, setLinks] = useState<LinkOption[]>([]);
+  const [linking, setLinking] = useState(false);
+  const linksReady = useAsync(async () => !!(await loadLinks())); // update 035 has been run
   const paste = !!q.get('paste');
   const project = q.get('project');
   // from a blend, pattern or palette's inspiration strip: link=<kind>:<id>, and back there after saving
@@ -95,11 +101,14 @@ function ShareIn() {
   async function save() {
     if (!files.length) return toast('Add a picture first');
     setBusy({ done: 0, total: files.length });
-    let ok = 0, before = 0, after = 0;
+    let ok = 0, before = 0, after = 0, unlinked = '';
     for (const [i, f] of files.entries()) {
       try {
         const r = await addInspiration(f, { note, source, category, tags: tags.length ? tags : undefined, project_id: project });
-        if (linkTo) await linkInspiration(r.id, linkTo);
+        // the picture is saved by now: a link that fails is told apart, not counted as a lost picture
+        for (const t of linkTo ? [linkTo, ...links] : links) {
+          try { await linkInspiration(r.id, t); } catch (e) { unlinked = e instanceof Error ? e.message : 'could not link it'; }
+        }
         ok++; before += r.original; after += r.stored;
       } catch (e) { toast(`${f.name}: ${e instanceof Error ? e.message : 'could not save'}`); }
       setBusy({ done: i + 1, total: files.length });
@@ -107,15 +116,24 @@ function ShareIn() {
     if (!ok) { setBusy(null); return; }
     await forget();
     toast(`Saved to Inspiration ✨ ${ok > 1 ? `(${ok} pictures) ` : ''}· ${kb(before)} → ${kb(after)}`);
+    if (unlinked) toast(`Saved, but not linked: ${unlinked}`);
     router.replace(done);
   }
   async function cancel() { await forget(); router.replace(paste ? done : '/'); }
 
-  if (got.loading) return <Loading what="what you shared" />;
-  if (got.error) return <ErrorNote error={got.error} />;
+  if (got.loading) return <main className="wrap"><Loading what="what you shared" /></main>;
+  if (got.error) return <main className="wrap"><ErrorNote error={got.error} /></main>;
   const g = got.data!;
   const nothing = !g.files.length && !linkOf(g) && !g.title && !g.text;
+  // only pictures shared from my phone can be a finished page; links and the board's "Save a link" are inspiration
+  const canFinish = !paste && !project && !linkTo && (g.files.length > 0 || g.lost > 0);
+  const what = canFinish ? kind : 'inspiration';
+  const flipLink = (o: LinkOption) => setLinks((x) => (x.some((y) => y.kind === o.kind && y.id === o.id) ? x.filter((y) => y.kind !== o.kind || y.id !== o.id)
+    : linksReady.data ? [...x, o] : [o])); // before update 035: one planned page only
   return (
+    <>
+    <PageHead eyebrow={canFinish ? 'Shared with Color Grimoire' : 'Inspiration'} title={!what ? 'What is this?' : what === 'finished' ? 'A page I finished' : 'Save to Inspiration'} />
+    <main className="wrap !max-w-[720px]">
     <section className="card grid gap-3">
       {g.failed && <p className="note">Something went wrong receiving that share. Try sharing it again.</p>}
       {g.lost > 0 && <p className="note">The {g.lost > 1 ? 'pictures' : 'picture'} didn&apos;t come through this time. Open Color Grimoire once, then share again.</p>}
@@ -144,6 +162,19 @@ function ShareIn() {
           <input type="file" accept="image/*" multiple hidden onChange={(e) => { const fs = [...(e.target.files ?? [])]; if (fs.length) setFiles((x) => [...x, ...fs]); e.target.value = ''; }} />
         </label>
       </div>
+      {canFinish && (
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="What is this?">
+          <button type="button" className="mode" aria-pressed={what === 'finished'} disabled={!!busy} onClick={() => setKind('finished')}><Trophy size={16} className="mr-1 inline" />A page I finished</button>
+          <button type="button" className="mode" aria-pressed={what === 'inspiration'} disabled={!!busy} onClick={() => setKind('inspiration')}><Sparkles size={16} className="mr-1 inline" />Inspiration</button>
+        </div>
+      )}
+      {!what && <div className="flex justify-end"><button type="button" className="btn" onClick={cancel}>Cancel</button></div>}
+      {what === 'finished' && (
+        <FinishedShare files={files} previews={previews} startNote={note} onCancel={cancel}
+          onSaved={(f) => setFiles((fs) => fs.filter((x) => x !== f))}
+          onDone={async (n) => { await forget(); toast(n > 1 ? `${n} finished pages added 🏆` : 'Added to Finished pages 🏆'); router.replace('/finished'); }} />
+      )}
+      {what === 'inspiration' && <>
       {fetching === 'none' && !files.length && (
         <p className="note">
           {/pinterest|pin\.it/i.test(source)
@@ -160,21 +191,30 @@ function ShareIn() {
       <label className="label"><span>Where it&apos;s from</span>
         <input className="input" value={source} onChange={(e) => setSource(e.target.value)} placeholder="Pinterest link, @artist…" />
       </label>
+      <div className="label"><span>Link it to <span className="sub">(optional)</span></span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {links.map((l) => (
+            <button key={`${l.kind}:${l.id}`} type="button" className="filter" aria-label={`Don't link to ${l.name}`} onClick={() => flipLink(l)}>{l.name || 'Untitled'} <span className="sub">{KIND_NAME[l.kind]}</span> <X size={12} className="inline" /></button>
+          ))}
+          <button type="button" className="btn small" disabled={linksReady.loading} onClick={() => setLinking(true)}><Link2 size={14} /> {links.length ? 'Change' : 'A page, palette, blend or pattern'}</button>
+        </div>
+      </div>
+      {linking && <LinkPicker on={new Set(links.map((l) => `${l.kind}:${l.id}`))} ready={!!linksReady.data} onFlip={flipLink} onClose={() => setLinking(false)} />}
       <div className="flex flex-wrap justify-end gap-2">
         <button className="btn" disabled={!!busy} onClick={cancel}>Cancel</button>
         <button className="btn primary" disabled={!!busy || !files.length} onClick={save}>
           <Sparkles size={16} /> {busy ? `Saving ${busy.done}/${busy.total}…` : 'Save to Inspiration'}
         </button>
       </div>
+      </>}
     </section>
+    </main>
+    </>
   );
 }
 
 export default function SharePage() {
   return (
-    <>
-      <PageHead eyebrow="Inspiration" title="Save to Inspiration" />
-      <main className="wrap !max-w-[720px]"><Suspense><ShareIn /></Suspense></main>
-    </>
+    <Suspense><ShareIn /></Suspense>
   );
 }

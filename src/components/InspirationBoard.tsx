@@ -290,12 +290,9 @@ const GROUPS: [LinkKind, string][] = [['page', 'Planned pages'], ['palette', 'Pa
 /** Link a screenshot to planned pages, palettes, blends and patterns (tap again to unlink). */
 function LinkSheet({ it, links, onClose, onChange }: { it: Inspiration; links: InspLink[] | null; onClose: () => void; onChange: () => void }) {
   const toast = useToast();
-  const opts = useAsync(loadLinkOptions);
-  const [q, setQ] = useState('');
   const ready = !!links; // update 035 has been run
   const [on, setOn] = useState<Set<string>>(() => new Set(links ? links.filter((l) => l.inspiration_id === it.id).map((l) => l.kind + ':' + l.id) : it.project_id ? ['page:' + it.project_id] : []));
   const [busy, setBusy] = useState<string | null>(null);
-  const s = q.trim().toLowerCase();
   async function flip(o: LinkOption) {
     const k = o.kind + ':' + o.id;
     setBusy(k);
@@ -312,6 +309,22 @@ function LinkSheet({ it, links, onClose, onChange }: { it: Inspiration; links: I
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not change it'); }
     setBusy(null);
   }
+  return <LinkPicker on={on} ready={ready} busy={busy} onFlip={flip} onClose={onClose} />;
+}
+
+/** The list to link to: planned pages, palettes, blends and patterns, with the linked ones ticked. */
+export function LinkPicker({ on, ready, busy = null, onFlip: flip, onClose }: {
+  /** linked ones, as kind:id */
+  on: Set<string>;
+  /** update 035 has been run (before it: planned pages only) */
+  ready: boolean;
+  busy?: string | null;
+  onFlip: (o: LinkOption) => void;
+  onClose: () => void;
+}) {
+  const opts = useAsync(loadLinkOptions);
+  const [q, setQ] = useState('');
+  const s = q.trim().toLowerCase();
   return (
     <Sheet title="Link to…" onClose={onClose} wide>
       <input type="search" className="input search-input mb-3" placeholder="Find a page, palette, blend or pattern" value={q} onChange={(e) => setQ(e.target.value)} />
