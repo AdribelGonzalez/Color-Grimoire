@@ -16,10 +16,10 @@ import { fetchCover } from '@/lib/books';
 import { tagSuggestions } from '@/lib/tags';
 
 const SHARE = 'grimoire-share'; // the service worker's cache (public/sw.js)
-interface Got { title: string; text: string; url: string; files: File[]; lost: number; failed: boolean }
+interface Got { title: string; text: string; url: string; files: File[]; lost: number; failed: boolean; why: string }
 
 async function readShare(q: URLSearchParams): Promise<Got> {
-  const base = { title: q.get('title') ?? '', text: q.get('text') ?? '', url: q.get('url') ?? '', files: [] as File[], lost: Number(q.get('lost')) || 0, failed: !!q.get('failed') };
+  const base = { title: q.get('title') ?? '', text: q.get('text') ?? '', url: q.get('url') ?? '', files: [] as File[], lost: Number(q.get('lost')) || 0, failed: !!q.get('failed'), why: q.get('why') ?? '' };
   if (!q.get('got') || !('caches' in window)) return base;
   const c = await caches.open(SHARE);
   const meta = await c.match('/share/meta');
@@ -135,8 +135,8 @@ function ShareIn() {
     <PageHead eyebrow={canFinish ? 'Shared with Color Grimoire' : 'Inspiration'} title={!what ? 'What is this?' : what === 'finished' ? 'A page I finished' : 'Save to Inspiration'} />
     <main className="wrap !max-w-[720px]">
     <section className="card grid gap-3">
-      {g.failed && <p className="note">Something went wrong receiving that share. Try sharing it again.</p>}
-      {g.lost > 0 && <p className="note">The {g.lost > 1 ? 'pictures' : 'picture'} didn&apos;t come through this time. Open Color Grimoire once, then share again.</p>}
+      {g.failed && <p className="note">Something went wrong receiving that share. Try sharing it again, or add the picture here.{g.why && <span className="sub block break-words">Reason: {g.why}</span>}</p>}
+      {g.lost > 0 && <p className="note">The {g.lost > 1 ? 'pictures' : 'picture'} didn&apos;t come through this time. Open Color Grimoire once, then share again.{g.why && <span className="sub block break-words">Reason: {g.why}</span>}</p>}
       {nothing && !g.failed && !paste && <p className="sub">Nothing was shared. Use your phone&apos;s Share button in another app and pick Color Grimoire.</p>}
 
       {paste && !files.length && (
