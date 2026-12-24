@@ -6,11 +6,11 @@
 // box with their own search ("Find a blend": a marker code, a blend name or a tag) and a button to make a
 // new one; with sets chosen, a blend's colors become the closest markers in those sets too. Chips under
 // the picked blend choose which of its colors the next areas use.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { hexToLab, isHex } from '@/lib/color';
 import { mediumLabel, type StashEntry } from '@/lib/data';
 import { indexEntries, nearest } from '@/lib/match';
-import { loadPalettes } from '@/lib/palettes';
+import { groupColors, loadPalettes } from '@/lib/palettes';
 import { loadBlends, type Blend } from '@/lib/library/blends';
 import { loadPatterns } from '@/lib/library/patterns';
 import { blendCss, blendHex, isUsed, toggleUse, PATTERN_SCALES, type BlendColor, type PinBlend } from '@/lib/pinBlend';
@@ -20,7 +20,7 @@ import { loadTagIndex, searchAll, type TagIndex } from '@/lib/tags';
 import { supabase } from '@/lib/supabase';
 import { Plus, Search, X } from 'lucide-react';
 import { Flower } from './Flower';
-import { MultiPicker, Picker, type PickerOption } from './Picker';
+import { Dots, MultiPicker, Picker, type PickerOption } from './Picker';
 import { SearchBox } from './SearchBox';
 import { setsOf } from './SetChooser';
 import { Thumb } from './Thumb';
@@ -280,6 +280,18 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
 
   const isOn = (b: { hex: string | null; label: string }) => !brush?.blend && brush?.hex === b.hex && brush.label === b.label;
 
+  // long press a blend card: show its codes (a second long press hides them)
+  const [codesOf, setCodesOf] = useState<string | null>(null);
+  const held = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const press = (id: string) => ({
+    onPointerDown: () => { held.current = false; clearTimeout(timer.current); timer.current = setTimeout(() => { held.current = true; setCodesOf((c) => (c === id ? null : id)); }, 450); },
+    onPointerUp: () => clearTimeout(timer.current),
+    onPointerLeave: () => clearTimeout(timer.current),
+    onPointerCancel: () => clearTimeout(timer.current),
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  });
+
   return (
     <section className="card grid gap-2 !p-3">
       <div className="flex items-center justify-between gap-2">
@@ -345,12 +357,12 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
       <div className="grid gap-2">
         <div className="label min-w-0"><span>Palette</span>
           <Picker title="Palette" none="No palette" value={pal} onChange={pickPalette}
-            options={(palettes.data ?? []).map((p) => ({ value: p.id, label: p.name, hint: `${p.palette_colors.length} colors` }))} />
+            options={(palettes.data ?? []).map((p) => ({ value: p.id, label: p.name, dots: uniq(groupColors(p.palette_colors).flatMap((g) => g.colors.map((c) => c.hex))) }))} />
         </div>
         {(patterns.data?.length ?? 0) > 0 && (
           <div className="label min-w-0"><span>Pattern</span>
             <Picker title="Pattern" none="No pattern" value={pat} onChange={pickPattern} threshold={0}
-              options={(patterns.data ?? []).map((p) => ({ value: p.id, label: p.name, hint: p.tags.join(' ') || `${p.colors.length} colors` }))} />
+              options={(patterns.data ?? []).map((p) => ({ value: p.id, label: p.name, hint: p.tags.join(' ') || undefined, dots: uniq(p.colors.map((c) => c.hex)) }))} />
           </div>
         )}
       </div>
@@ -413,17 +425,23 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
               const on = !!b.id && brush?.blend?.id === b.id && !brush.blend.pattern;
               const note = [why, blendHits && pageIds.has(b.id) ? 'on page' : ''].filter(Boolean).join(' · ');
               return (
-                <button key={b.id} className="swatch-btn relative !justify-items-stretch !gap-1 !px-1.5" aria-pressed={on}
+                <button key={b.id} className="swatch-btn relative !justify-items-stretch !gap-1 !px-1.5 select-none [-webkit-touch-callout:none]" aria-pressed={on}
                   title={b.colors.map((c) => c.code || c.name).join(' → ')}
                   style={on ? { borderColor: 'var(--ink)', background: 'var(--card)' } : blendHits ? { background: 'var(--card)' } : undefined}
+                  {...press(b.id!)}
                   onClick={() => {
+                    if (held.current) { held.current = false; return; }
                     if (blendHits) addBlend(b);
                     // one from under "N more" moves to the front, and the list folds back with it there
                     else if (i >= BLENDS_SHOWN) { keep(b.id!); setAllBlends(false); pickBlend(b); }
                     else pickBlend(b);
                   }}>
-                  <span className="block h-4 rounded-full" style={{ background: blendCss(b.colors.map((c) => c.hex)), border: '2px solid var(--ink)' }} />
-                  <small className="!text-[.8rem] font-semibold" style={{ color: 'var(--ink)' }}>{b.name}</small>
+                  <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <small className="min-w-0 !text-[.8rem] font-semibold" style={{ color: 'var(--ink)' }}>{b.name}</small>
+                    <Dots hexes={b.colors.map((c) => c.hex)} size={11} />
+                  </span>
+                  <span className="block h-1.5 rounded-full" style={{ background: blendCss(b.colors.map((c) => c.hex)), border: '1px solid var(--ink)' }} />
+                  {codesOf === b.id && <small className="!text-[.72rem]" style={{ color: 'var(--ink)' }}>{b.colors.map((c) => c.code || c.name).join(' · ')}</small>}
                   {note && <small>{note}</small>}
                   {!blendHits && !usedBlendIds.includes(b.id!) && (
                     <span role="button" tabIndex={0} aria-label={`Take ${b.name} off this page`} className="absolute top-0.5 right-1 opacity-60"
@@ -461,3 +479,6 @@ export function ColorToDrop({ projectId, paletteId, entries, brush, onPick, onPa
     </section>
   );
 }
+
+/** each color once, in order */
+const uniq = (hexes: string[]) => [...new Set(hexes.map((h) => h.toLowerCase()))];

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { Download, LogOut, Pin } from 'lucide-react';
+import { Copy, Download, KeyRound, LogOut, Pin } from 'lucide-react';
 import { buildBackup, download, stashCsv } from '@/lib/backup';
 import { storageUsage, supabase } from '@/lib/supabase';
 import { shrinkBookPages, type ShrinkProgress } from '@/lib/shrink';
@@ -136,8 +136,48 @@ export default function MorePage() {
           </form>
           <button className="btn small ghost justify-self-start" onClick={async () => { await supabase().auth.signOut(); window.location.href = '/login'; }}><LogOut size={16} /> Sign out</button>
         </section>
+
+        <ImportKeyCard />
       </main>
     </>
+  );
+}
+
+function ImportKeyCard() {
+  const toast = useToast();
+  const [key, setKey] = useState<string | null>(null);
+  const info = useAsync(async () => {
+    const { data } = await supabase().from('import_keys').select('created_at, last_used_at').maybeSingle();
+    return data as { created_at: string; last_used_at: string | null } | null;
+  });
+  const day = (t: string) => new Date(t).toLocaleDateString();
+  async function make() {
+    if (info.data && !confirm('Make a new key? The old one stops working.')) return;
+    const { data, error } = await supabase().rpc('import_key_new');
+    if (error) return toast(error.message);
+    setKey(data as string); info.reload();
+  }
+  async function off() {
+    if (!confirm('Turn off the import key?')) return;
+    const { error } = await supabase().rpc('import_key_off');
+    if (error) return toast(error.message);
+    setKey(null); info.reload();
+  }
+  return (
+    <section className="card grid gap-2">
+      <h2>Import key</h2>
+      {info.data && <p className="sub text-sm">Made {day(info.data.created_at)}{info.data.last_used_at ? ` · used ${day(info.data.last_used_at)}` : ''}</p>}
+      {key && (
+        <div className="flex flex-wrap items-center gap-2">
+          <code className="input min-w-0 flex-1 break-all text-sm">{key}</code>
+          <button className="btn small" onClick={() => navigator.clipboard.writeText(key).then(() => toast('Copied'))}><Copy size={15} /> Copy</button>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button className="btn small" onClick={make}><KeyRound size={15} /> {info.data ? 'New key' : 'Make key'}</button>
+        {info.data && <button className="btn small ghost" onClick={off}>Turn off</button>}
+      </div>
+    </section>
   );
 }
 

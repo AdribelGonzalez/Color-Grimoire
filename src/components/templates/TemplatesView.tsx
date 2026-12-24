@@ -10,7 +10,7 @@ import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
 import { CardPicker, PrintSheet, RoomNote, SheetPreview, SheetPrintOut, SheetToast, usePrintSheet, type PickTab } from '@/components/templates/PrintSheet';
 import {
   CARD_SIZES, FONTS, FONT_LOADS, MODES, PAGE_MODES, cardMode, MY_SHAPES, PAPERS, PATTERN_SPOTS, PER_SHEET, SH, SIZES, assignShapes, assignTile, blankPage, blendCard,
-  clearMeasure, inchOf, paletteCard, shapePaths, sizeFor, svgCard, type Ctx, type FontKey, type Mode, type PaperKey,
+  THEMES, WITCHY_SET, DEFAULT_SET, type Theme, clearMeasure, inchOf, paletteCard, shapePaths, sizeFor, svgCard, type Ctx, type FontKey, type Mode, type PaperKey,
 } from '@/lib/templates/draw';
 import { loadSources, type Sources } from '@/lib/templates/sources';
 import { blankCards, sheetSharing, DEFAULT_SAVED, drawItem, drawPage, infoOf, loadSaved, saveLocal, saveRemote, type Item, type NewItem, type Saved, type SheetState, type Style } from '@/lib/templates/sheet';
@@ -65,7 +65,7 @@ export function TemplatesView({ data = REAL }: { data?: TemplateData }) {
   const setSheet = useCallback((sheet: SheetState) => setDoc((d) => ({ ...d, sheet, savedAt: Date.now() })), []);
   const style = doc.style;
 
-  const ctx: Ctx = useMemo(() => ({ mode: style.mode, font: style.font, assign: assignShapes(style.set, style.order, style.seed) }), [style]);
+  const ctx: Ctx = useMemo(() => ({ mode: style.mode, font: style.font, theme: style.theme, assign: assignShapes(style.set, style.order, style.seed) }), [style]);
   // drawings are cached until the style, the data or a page picture changes
   const cache = useMemo(() => new Map<string, string>(), [ctx, src, artV, fontsReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const body = useCallback((it: Item) => {
@@ -190,6 +190,9 @@ export function TemplatesView({ data = REAL }: { data?: TemplateData }) {
                   </div>
                 )}
                 <div className="tp-row mt-3"><b>Print as</b><div className="tp-opts">{(Object.entries(MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode" aria-pressed={cardMode(style.mode) === v} onClick={() => setStyle({ mode: v })}>{l}</button>)}</div></div>
+                <div className="tp-row"><b>Theme</b><div className="tp-opts">{(Object.entries(THEMES) as [Theme, string][]).map(([v, l]) => (
+                  <button key={v} className="mode" aria-pressed={(style.theme ?? 'cute') === v} onClick={() => setStyle(v === 'witchy' ? { theme: v, set: WITCHY_SET, order: 'order' } : { theme: v, ...(style.set.join() === WITCHY_SET.join() ? { set: DEFAULT_SET } : {}) })}>{l}</button>
+                ))}</div></div>
                 <div className="tp-row"><b>Code font</b><div className="tp-opts">{(Object.keys(FONTS) as FontKey[]).map((k) => (
                   <button key={k} className="mode" aria-pressed={style.font === k} onClick={() => setStyle({ font: k })}><span style={{ fontFamily: `'${k}'`, fontWeight: FONTS[k].w }}>{sampleCode}</span> {k}</button>
                 ))}</div></div>

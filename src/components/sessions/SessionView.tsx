@@ -144,7 +144,7 @@ export function SessionView({ id }: { id: string }) {
   const using = useMemo(() => combineSets(chosen), [chosen]);
   const paper = (data?.papers ?? PRESETS).find((p) => p.id === s?.prefs.paper) ?? null;
   const ctx: Ctx = useMemo(
-    () => ({ mode, font: style.font, assign: assignShapes(style.set, style.order, style.seed), badges: true, paper: paper && { paper: paper.paper, desat: paper.desat } }),
+    () => ({ mode, font: style.font, theme: style.theme, assign: assignShapes(style.set, style.order, style.seed), badges: true, paper: paper && { paper: paper.paper, desat: paper.desat } }),
     [mode, style, paper],
   );
   const insp = useMemo(() => new Map((data?.insp ?? []).map((i) => [i.id, i])), [data]);
