@@ -5,10 +5,12 @@
 //   node scripts/cg-import.mjs palettes palettes.json             → [{name, codes, tags?, notes?, source_url?, system?, shared?}] (039; 040 adds "append": true and "line": "Kahuku 120")
 //   node scripts/cg-import.mjs page <bookId> <file> [page#] [tag,tag…]
 //   node scripts/cg-import.mjs pattern pattern.json             → {name, square, wide?, codes, found?, tags?, link?, line?} (042; square/wide = cropped picture files)
+//   node scripts/cg-import.mjs companion rows.json [picture folder] → my private Color Catalog (043): [{n, volume, hexes, codes…}], pictures <n>.webp
+//   node scripts/cg-import.mjs companion-have <prismacolor|polychromos> 901,902,…
 // Palettes and patterns whose name I already have are skipped.
 // Blends whose spots match one already saved (same codes, same order) are skipped.
 // Tags are saved as given: broaden them first with src/lib/tagGroups.ts if needed.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 
 const url = process.env.CG_SUPABASE_URL?.replace(/\/$/, '');
@@ -56,6 +58,24 @@ if (cmd === 'books') {
     return path;
   };
   console.log(await rpc('import_pattern', { p_pattern: { ...p, image_path: await put(square), wide_path: await put(wide) } }));
+} else if (cmd === 'companion') {
+  const rows = JSON.parse(readFileSync(a[0], 'utf8'));
+  let saved = 0;
+  // a batch at a time: each picture goes up, then its rows are saved (upload slots last 15 minutes)
+  for (let i = 0; i < rows.length; i += 10) {
+    const batch = await Promise.all(rows.slice(i, i + 10).map(async (r) => {
+      const file = a[1] && `${a[1]}/${r.n}.webp`;
+      if (!file || !existsSync(file)) return r;
+      const path = await rpc('import_companion_slot', { p_n: r.n, p_ext: 'webp' });
+      if (path) await upload(path, 'image/webp', file);
+      return { ...r, image_path: path };
+    }));
+    saved += await rpc('import_companion', { p_rows: batch });
+  }
+  console.log({ saved });
+} else if (cmd === 'companion-have') {
+  await rpc('import_companion_have', { p_brand: a[0], p_codes: a[1].split(',').map((c) => c.trim()).filter(Boolean) });
+  console.log('saved');
 } else if (cmd === 'page') {
   const [book, file, num, tags] = a;
   const { ext, type } = picType(file);
@@ -67,6 +87,6 @@ if (cmd === 'books') {
   });
   console.log(id);
 } else {
-  console.error('Commands: books [search] | blends <file.json> | palettes <file.json> | pattern <file.json> | page <bookId> <file> [page#] [tags]');
+  console.error('Commands: books [search] | blends <file.json> | palettes <file.json> | pattern <file.json> | companion <file.json> [folder] | companion-have <brand> <codes> | page <bookId> <file> [page#] [tags]');
   process.exit(1);
 }

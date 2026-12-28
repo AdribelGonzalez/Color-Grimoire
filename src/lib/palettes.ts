@@ -86,7 +86,7 @@ export async function loadPalette(id: string): Promise<Palette | null> {
   return data ? (await withLiveHexes([sortColors(data as unknown as Palette)]))[0] : null;
 }
 
-export interface PaletteFields { name: string; tags: string[]; notes: string | null; source_url: string | null; source_image_path: string | null }
+export interface PaletteFields { name: string; tags: string[]; notes: string | null; source_url: string | null; source_image_path: string | null; shared?: boolean }
 
 export async function savePalette(id: string | null, fields: PaletteFields, colors: DraftColor[]): Promise<string> {
   const sb = supabase();
