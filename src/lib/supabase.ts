@@ -47,6 +47,24 @@ export async function signedUrl(path: string | null | undefined): Promise<string
   return data.signedUrl;
 }
 
+/** Links for many pictures at once (a long grid would otherwise ask one by one). */
+export async function signedUrls(paths: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>(), need: string[] = [];
+  for (const p of paths) {
+    const hit = urlCache.get(p);
+    if (hit && hit.exp > Date.now()) out.set(p, hit.url); else need.push(p);
+  }
+  if (need.length) {
+    const { data } = await supabase().storage.from(BUCKET).createSignedUrls(need, 60 * 60);
+    for (const d of data ?? []) {
+      if (!d.path || !d.signedUrl) continue;
+      urlCache.set(d.path, { url: d.signedUrl, exp: Date.now() + 55 * 60 * 1000 });
+      out.set(d.path, d.signedUrl);
+    }
+  }
+  return out;
+}
+
 export async function uploadImage(blob: Blob, folder: string, name: string): Promise<string> {
   const uid = await currentUserId();
   const ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg';

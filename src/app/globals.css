@@ -540,3 +540,7 @@ button.cw-pick:hover { background: var(--lav-soft); }
 .cw-rule-key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .82rem; }
 .cw-rule-key li { display: inline-flex; align-items: center; gap: 6px; }
 .cw-rule-key li > i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
+
+/* a choice with no box around it (Color Catalog): the picked one is underlined */
+.plain-pick { background: none; border: 0; padding: 8px 0; color: var(--ink-soft); font-weight: 600; cursor: pointer; text-align: left; }
+.plain-pick[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 3px; text-underline-offset: 6px; }

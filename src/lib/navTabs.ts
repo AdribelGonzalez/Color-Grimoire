@@ -4,7 +4,7 @@
 // kept on this device at once, and on my account (update 036) so my other devices follow.
 import { useSyncExternalStore } from 'react';
 import {
-  Aperture, Blend, BookOpen, Boxes, Camera, Home, Layers, Lightbulb, MapPin, Paintbrush, Palette, Printer, Shapes, Sparkles, Tag, Trophy, Users,
+  Aperture, Blend, BookOpen, Boxes, Camera, Home, Layers, Lightbulb, MapPin, Paintbrush, Palette, Printer, Shapes, Sparkles, SwatchBook, Tag, Trophy, Users,
   type LucideIcon,
 } from 'lucide-react';
 import { supabase } from './supabase';
@@ -34,6 +34,7 @@ export const NAV_TABS: NavTab[] = [
   { id: 'blends', href: '/blends', label: 'Blends', icon: Blend },
   { id: 'sessions', href: '/sessions', label: 'Sessions', icon: Paintbrush },
   { id: 'templates', href: '/templates', label: 'Templates', short: 'Print', icon: Printer },
+  { id: 'companion', href: '/companion', label: 'Color Catalog', bar: 'Catalog', icon: SwatchBook },
   { id: 'finished', href: '/finished', label: 'Finished pages', bar: 'Finished', icon: Trophy },
   { id: 'color-wheel', href: '/color-wheel', label: 'Color wheel', bar: 'Wheel', icon: Aperture },
   { id: 'tags', href: '/tags', label: 'Moods', icon: Tag },
@@ -42,6 +43,8 @@ export const NAV_TABS: NavTab[] = [
   { id: 'paper', href: '/paper', label: 'Paper lab', bar: 'Paper', icon: Layers },
   { id: 'calibrate', href: '/calibrate', label: 'Color matching', bar: 'Matching', short: 'Match', icon: Camera },
 ];
+/** The tabs this account can open: the Color Catalog only shows if I have one. */
+export const openTabs = (companion: boolean) => (companion ? NAV_TABS : NAV_TABS.filter((t) => t.id !== 'companion'));
 export const tabById = (id: string) => NAV_TABS.find((t) => t.id === id);
 
 /** Six, plus More: what fits on a phone's bottom bar. */
