@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Dices, Heart, MapPin, Paintbrush, Palette as PaletteIcon, Plus, Sparkles, Tag } from 'lucide-react';
 import { loadFavoritePages, type FavoritePage } from '@/lib/books';
 import { loadInspirations, type Inspiration } from '@/lib/inspiration';
+import { hasPlans } from '@/lib/justColor';
 import { loadPalettes, type Palette } from '@/lib/palettes';
 import { createProject, PROJECT_COLS, STATUS, type Project } from '@/lib/projects';
 import { loadTagIndex } from '@/lib/tags';
@@ -28,13 +29,14 @@ async function loadHome() {
     if (r.error) throw new Error(r.error.message);
     return (r.data ?? []) as unknown as DeskProject[];
   };
-  const [proj, favs, pals, insp, prof, tagIdx] = await Promise.allSettled([
+  const [proj, favs, pals, insp, prof, tagIdx, plans] = await Promise.allSettled([
     projects(),
     loadFavoritePages(),
     loadPalettes(),
     loadInspirations({ limit: 10 }),
     sb.from('profiles').select('display_name').eq('id', me).maybeSingle(),
     loadTagIndex(),
+    hasPlans(),
   ]);
   const val = <T,>(r: PromiseSettledResult<T>, d: T) => (r.status === 'fulfilled' ? r.value : d);
   if (proj.status === 'rejected') throw proj.reason;
@@ -54,6 +56,7 @@ async function loadHome() {
     palettes: val(pals, [] as Palette[]).slice(0, 4),
     inspiration: val(insp, [] as Inspiration[]),
     tags: tagIdx.status === 'fulfilled' ? tagIdx.value.counts.slice(0, 14) : [],
+    justColor: val(plans, false),
     name: prof.status === 'fulfilled' ? ((prof.value.data as { display_name?: string | null } | null)?.display_name ?? null) : null,
   };
 }
@@ -107,6 +110,7 @@ export default function HomePage() {
         {error && <ErrorNote error={error} />}
         {data && (
           <>
+            {data.justColor && <Link href="/just-color" className="btn primary w-full justify-center !text-lg"><Paintbrush size={20} /> Just color</Link>}
             {/* 1. pick up where I left off */}
             {data.hero ? (
               <>
