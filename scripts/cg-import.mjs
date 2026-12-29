@@ -5,7 +5,7 @@
 //   node scripts/cg-import.mjs palettes palettes.json             → [{name, codes, tags?, notes?, source_url?, system?, shared?}] (039; 040 adds "append": true and "line": "Kahuku 120")
 //   node scripts/cg-import.mjs page <bookId> <file> [page#] [tag,tag…]
 //   node scripts/cg-import.mjs pattern pattern.json             → {name, square, wide?, codes, found?, tags?, link?, line?} (042; square/wide = cropped picture files)
-//   node scripts/cg-import.mjs plans plans.json                 → [{page, plan: {steps, parts}}] for Just color (045; see src/lib/justColor.ts)
+//   node scripts/cg-import.mjs plans plans.json                 → [{page, plan: {steps, parts}}] for Just color (046; see src/lib/justColor.ts)
 //   node scripts/cg-import.mjs tutorials <folder> [first-last]  → a tutorial book's folder: tutorials.json and its pictures (044; made by
 //                                                                   tutorial_export.py in Ohuhu Templates). "1-6" saves only those, to try it out.
 // Palettes and patterns whose name I already have are skipped, and so are tutorials I already have.

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Color Grimoire — update 045: Just color — run once; safe to re-run
+-- Color Grimoire — update 046: Just color — run once; safe to re-run
 --   • page_plans: for a book page, its parts (scarf, trees, sky…), where each one is on the
 --     picture, a target color for each, and the order to color them in
 --   • the app matches any of my palettes to those parts, so nothing here holds markers

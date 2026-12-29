@@ -1,7 +1,7 @@
 'use client';
 // Just color: a page and one of my palettes picked for me, already colored in, with a plan of small steps.
 // What's on the page (its parts, where they are, a target color for each) is saved once per page in
-// page_plans (update 045); matching a palette's markers to the parts happens here, so any palette works.
+// page_plans (update 046); matching a palette's markers to the parts happens here, so any palette works.
 import { hexToRgb, isHex } from './color';
 import { loadOwnedPaletteSources } from './data';
 import { aimAcross, type FillSpec, type LineArt } from './fill';
@@ -31,7 +31,7 @@ function cleanPlan(v: unknown): PagePlan | null {
   return parts.length ? { steps: p.steps.map(String), parts } : null;
 }
 
-/** Is any page ready? (false before update 045, so Home just doesn't show the button) */
+/** Is any page ready? (false before update 046, so Home just doesn't show the button) */
 export async function hasPlans(): Promise<boolean> {
   const { data, error } = await supabase().from('page_plans').select('page_id').limit(1);
   return !error && !!data?.length;
