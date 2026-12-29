@@ -534,7 +534,7 @@ export function SheetToast({ api }: { api: SheetApi }) {
 }
 
 // ------------------------------------------------------------------ what the printer gets: every sheet at its real size
-function PrintOut({ svgs, paper }: { svgs: string[]; paper: PaperKey }) {
+export function PrintOut({ svgs, paper }: { svgs: string[]; paper: PaperKey }) {
   const { w, h } = PAPERS[paper], inch = (v: number) => +(v / 72).toFixed(2);
   return (
     <>

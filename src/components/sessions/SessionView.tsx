@@ -2,16 +2,16 @@
 // One coloring session: the page palette, inspiration photos, and palette, blend and pattern cards, all on one
 // screen to keep open while coloring. The cards are drawn exactly like the Templates cards (same shapes, font
 // and print style), filled in with their colors and codes by default. Tap any card or photo to see it big.
-// At the top, always in reach: a look-up bar (hex, marker code, tutorial; see SessionFind) and a jump bar.
-// Phone: one column. iPad and desktop: the sections flow into two or three columns.
+// At the top, always in reach: a look-up bar (hex, marker code, tutorial; see SessionFind).
+// Everything sits on a letter page, where I put it (see SessionBoard), and prints that way (SessionPrint).
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Brush, Check, Flag, ChevronDown, ChevronLeft, ChevronRight, MapPin, Plus, Search, Sun, SunDim, Trash2, X } from 'lucide-react';
+import { Brush, Check, Flag, ChevronDown, ChevronLeft, ChevronRight, MapPin, Minimize2, Plus, Printer, Search, Settings, Sparkles, Sun, SunDim, Trash2, Undo2, X } from 'lucide-react';
 import { deleteSession, KINDS, loadSession, SESSIONS_UPDATE, updateSession, type ColoringSession, type SessionPatch, type SItem, type SKind } from '@/lib/sessions';
 import { loadSources, type Sources } from '@/lib/templates/sources';
 import { DEFAULT_STYLE, drawItem, loadSaved, type NewItem, type Style } from '@/lib/templates/sheet';
-import { assignShapes, CARD_SIZES, clearMeasure, FONT_LOADS, MATCH_FILL, PAGE_MODES, PATTERN_SPOTS, sizeFor, svgCard, type Ctx, type Match, type Mode } from '@/lib/templates/draw';
+import { assignShapes, CARD_SIZES, clearMeasure, compactBlendH, FONT_LOADS, MATCH_FILL, PAGE_MODES, PATTERN_SPOTS, sizeFor, svgCard, type Ctx, type Match, type Mode } from '@/lib/templates/draw';
 import { combineSets, type MSet } from '@/lib/library/markers';
 import { loadPaperPresets, PRESETS } from '@/lib/paper';
 import { MEDIA, mediumLabel } from '@/lib/data';
@@ -19,19 +19,36 @@ import { loadInspirations, type Inspiration } from '@/lib/inspiration';
 import { Lightbox } from '@/components/Lightbox';
 import { Thumb } from '@/components/Thumb';
 import { ErrorNote, Loading, lockScroll, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
+import { signedUrl, supabase } from '@/lib/supabase';
+import { photoUrl } from '@/lib/library/patterns';
+import { categoryLabel } from '@/lib/tags';
+import { CW, fitOne, inOrder, layout, PAGE_H, PAGE_W, pageOf, pagesOf, pt, RH, tidyUp, type Box, type Boxes, type Tile } from '@/lib/sessionBoard';
+import { SessionBoard, type BoardTile } from './SessionBoard';
+import { graySvg } from '@/lib/grayscale';
+import { notesBody, SessionPrint } from './SessionPrint';
 import { SessionFind } from './SessionFind';
 import { FinishedSheet } from '@/components/FinishedSheet';
-import { supabase } from '@/lib/supabase';
 import '@/components/templates/templates.css';
 import './sessions.css';
 
-const SECTIONS: { k: SKind; title: string; jump: string; empty: string }[] = [
-  { k: 'page', title: 'Page palette', jump: 'Page', empty: 'The page you’re coloring, with its codes where the pins are.' },
-  { k: 'insp', title: 'Inspiration', jump: 'Inspiration', empty: 'Photos from your Inspiration board.' },
-  { k: 'palette', title: 'Palettes', jump: 'Palettes', empty: 'Palette cards from your palettes.' },
-  { k: 'blend', title: 'Blends', jump: 'Blends', empty: 'Blend cards from your blend library.' },
-  { k: 'pattern', title: 'Patterns', jump: 'Patterns', empty: 'Pattern cards from your pattern library.' },
+const SECTIONS: { k: SKind; title: string }[] = [
+  { k: 'page', title: 'Page palette' },
+  { k: 'insp', title: 'Inspiration' },
+  { k: 'palette', title: 'Palettes' },
+  { k: 'blend', title: 'Blends' },
+  { k: 'pattern', title: 'Patterns' },
 ];
+const NOTES = 'notes';
+const keyOf = (x: SItem) => `${x.t}:${x.id}`;
+
+/** A photo on the board: the small copy, or the viewing copy when the tile is big. */
+function Photo({ it, big }: { it: Inspiration; big: boolean }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const path = big ? it.image_path : it.thumb_path ?? it.image_path;
+  useEffect(() => { let on = true; signedUrl(path).then((u) => { if (on && u) setUrl(u); }).catch(() => {}); return () => { on = false; }; }, [path]);
+  // eslint-disable-next-line @next/next/no-img-element
+  return url ? <img className="sb-photo" src={url} alt="" draggable={false} /> : <span className="sb-photo" />;
+}
 
 interface Card { key: string; t: SKind; id: string; name: string; o: NewItem; w: number; h: number }
 
@@ -52,7 +69,7 @@ function cardOf(x: SItem, src: Sources, mode: Mode, set: string | null): Card | 
   }
   if (x.t === 'blend') {
     const b = src.blends.get(x.id);
-    return b ? { ...base, name: b.name, o: { kind: 'myBlend', ref: x.id, mode, ...st }, w: 144, h: 378 } : null;
+    return b ? { ...base, name: b.name, o: { kind: 'myBlend', ref: x.id, compact: true, mode, ...st }, w: 144, h: compactBlendH(b.colors.length) } : null;
   }
   if (x.t === 'pattern') {
     const p = src.patterns.get(x.id);
@@ -95,13 +112,17 @@ export function SessionView({ id }: { id: string }) {
   const toast = useToast();
   const { data, error, loading } = useAsync(() => loadAll(id), [id]);
   const [s, setS] = useState<ColoringSession | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [settings, setSettings] = useState(false);
   const [ending, setEnding] = useState(false);
   const [adding, setAdding] = useState<SKind | null>(null);
   const [view, setView] = useState<number | null>(null);
   const [peek, setPeek] = useState<Card | null>(null); // a card found with the look-up bar, shown big
   const [menu, setMenu] = useState<'sets' | 'paper' | null>(null);
   const [photo, setPhoto] = useState<number | null>(null);
+  const [noting, setNoting] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [bw, setBw] = useState(false); // print in black & white (remembered on this device: it's about the printer)
+  const [past, setPast] = useState<Pick<ColoringSession, 'items' | 'notes' | 'prefs'>[]>([]); // how it was before each change, for Undo
   const [fontsReady, setFontsReady] = useState(false);
   const [artV, setArtV] = useState(0);
   const bump = useCallback(() => setArtV((v) => v + 1), []);
@@ -112,9 +133,6 @@ export function SessionView({ id }: { id: string }) {
   useEffect(() => {
     if (!data?.s) return;
     setS(data.s);
-    const ask = new URLSearchParams(window.location.search).get('edit');
-    setEditing(!!ask || !data.s.items.length);
-    if (ask) history.replaceState(null, '', window.location.pathname);
     updateSession(data.s.id, { opened_at: new Date().toISOString() }, data.local).catch(() => {});
   }, [data]);
   // the cards' fonts must be loaded before text is measured
@@ -125,6 +143,7 @@ export function SessionView({ id }: { id: string }) {
   }, []);
   useEffect(() => {
     setCanWake('wakeLock' in navigator);
+    try { setBw(localStorage.getItem('cg-session-print') === 'bw'); } catch {}
     try { setAwake(localStorage.getItem('cg-session-awake') !== 'off'); } catch { setAwake(true); }
   }, []);
   useWakeLock(awake && canWake);
@@ -167,6 +186,52 @@ export function SessionView({ id }: { id: string }) {
     return out;
   }, [cache, src, ctx, bump]);
 
+  // the board: everything that's still there, and where it sits
+  const tiles = useMemo(() => {
+    const out: Tile[] = [];
+    for (const k of KINDS) for (const x of s?.items ?? []) if (x.t === k) {
+      const c = cards.find((y) => y.key === keyOf(x));
+      if (c) out.push({ key: c.key, w: Math.round(c.w / CW), h: Math.ceil(c.h / RH - 0.05), lock: true });
+      else if (k === 'insp' && insp.has(x.id)) out.push({ key: keyOf(x), w: 6, h: 6, lock: false });
+    }
+    if (s?.notes) out.push({ key: NOTES, w: 12, h: 5, lock: false });
+    return out;
+  }, [s?.items, s?.notes, cards, insp]);
+  const boxes = useMemo(() => {
+    const saved: Boxes = new Map();
+    for (const x of s?.items ?? []) if (x.at) saved.set(keyOf(x), x.at);
+    if (s?.prefs.notesAt) saved.set(NOTES, s.prefs.notesAt);
+    return layout(tiles, saved);
+  }, [tiles, s?.items, s?.prefs.notesAt]);
+  // the printed pages: true colors (no paper tint or stand-in dots), and the photos in their bigger copy.
+  // Black & white: cards as outlines with their codes, notes without their tint, pictures in gray.
+  const print = useMemo(() => {
+    if (!printing || !src || !fontsReady) return null;
+    const plain: Ctx = { ...ctx, badges: false, paper: null }, how: { mode?: Mode } = bw ? { mode: 'bw' } : {};
+    let ready = true;
+    const pages = Array.from({ length: pagesOf(boxes) }, () => '');
+    for (const [key, b] of boxes) {
+      const r = pt(b), c = cards.find((y) => y.key === key);
+      let body = '';
+      if (c) {
+        const k = Math.min(r.w / (c.w + 6), r.h / (c.h + 6));
+        body = `<g transform="translate(${(r.w - c.w * k) / 2},${(r.h - c.h * k) / 2}) scale(${k})">${drawItem({ ...c.o, ...how, id: -1, pos: null }, src, plain, bump)}</g>`;
+      } else if (key === NOTES) body = notesBody(s?.notes ?? '', r.w, r.h, bw);
+      else {
+        const it = insp.get(key.slice('insp:'.length));
+        const url = it && photoUrl(it.image_path ?? it.thumb_path, bump);
+        if (url === undefined) ready = false;
+        if (url) body = `<image x="3" y="3" width="${r.w - 6}" height="${r.h - 6}" preserveAspectRatio="xMidYMid slice" href="${url}"/>`;
+      }
+      pages[pageOf(b.y)] += `<g transform="translate(${r.x},${r.y})">${body}</g>`;
+    }
+    const svgs = pages.map((p) => `<svg class="tp-paper" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE_W} ${PAGE_H}" style="aspect-ratio:${PAGE_W}/${PAGE_H}">${p}</svg>`);
+    if (!bw) return { ready, svgs };
+    const gray = svgs.map((x) => graySvg(x, bump));
+    return { ready: ready && gray.every((g) => g.ready), svgs: gray.map((g) => g.svg) };
+  }, [printing, bw, src, fontsReady, ctx, boxes, cards, insp, s?.notes, bump, artV]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closePrint = useCallback(() => setPrinting(false), []);
+
   if (error) return <><PageHead back={{ href: '/sessions', label: 'Sessions' }} eyebrow="Coloring session" title="Session" /><main className="wrap"><ErrorNote error={error} /></main></>;
   if (loading || !data || !fontsReady) return <><PageHead back={{ href: '/sessions', label: 'Sessions' }} eyebrow="Coloring session" title="Session" /><main className="wrap"><Loading what="your session" /></main></>;
   if (!data.s || !s || !src) return (
@@ -175,28 +240,58 @@ export function SessionView({ id }: { id: string }) {
   );
 
   const photos = s.items.filter((x) => x.t === 'insp').map((x) => insp.get(x.id)).filter((i): i is Inspiration => !!i);
-  const has = (k: SKind) => s.items.some((x) => x.t === k);
-  const shown = SECTIONS.filter((sec) => editing || has(sec.k));
-  const remove = (x: SItem) => save({ items: s.items.filter((y) => !(y.t === x.t && y.id === x.id)) });
+  // what's on the board and where: every change can be undone
+  const change = (patch: SessionPatch) => { setPast((p) => [...p.slice(-29), { items: s.items, notes: s.notes, prefs: s.prefs }]); save(patch); };
+  const remove = (key: string) => {
+    if (key === NOTES) return change({ notes: null });
+    change({ items: s.items.filter((y) => keyOf(y) !== key) });
+  };
+  const arrange = (to: Boxes) => change({ items: s.items.map((x) => { const at = to.get(keyOf(x)); return at ? { ...x, at } : x; }), prefs: { ...s.prefs, notesAt: to.get(NOTES) ?? s.prefs.notesAt } });
+  const undo = () => {
+    const back = past.at(-1);
+    if (!back) return;
+    setPast(past.slice(0, -1));
+    save({ items: back.items, notes: back.notes, prefs: { ...s.prefs, notesAt: back.prefs.notesAt } });
+  };
+  const open = (key: string) => {
+    if (key === NOTES) return setNoting(true);
+    const i = cards.findIndex((c) => c.key === key);
+    if (i >= 0) return setView(i);
+    const j = photos.findIndex((p) => `insp:${p.id}` === key);
+    if (j >= 0) setPhoto(j);
+  };
+  const boardTiles: BoardTile[] = tiles.map((t) => {
+    const b: Box | undefined = boxes.get(t.key), c = cards.find((y) => y.key === t.key);
+    if (c) return { ...t, name: c.name, view: <span className="sb-card" dangerouslySetInnerHTML={{ __html: svgOf(c) }} /> };
+    if (t.key === NOTES) {
+      const w = (b?.w ?? t.w) * CW, h = (b?.h ?? t.h) * RH;
+      return { ...t, name: 'Notes', view: <span className="sb-card sb-notes" dangerouslySetInnerHTML={{ __html: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${notesBody(s.notes ?? '', w, h)}</svg>` }} /> };
+    }
+    const it = insp.get(t.key.slice('insp:'.length))!;
+    return { ...t, name: it.note || 'inspiration photo', view: <Photo it={it} big={(b?.w ?? 0) > 9 || (b?.h ?? 0) > 9} /> };
+  });
+  // things in the session that were deleted since (not counting a library that couldn't be read this time)
+  const gone = s.items.filter((x) => !tiles.some((t) => t.key === keyOf(x)) && (x.t === 'insp' ? data.insp.length > 0 : x.t === 'blend' || x.t === 'pattern' ? src.libLoaded : true));
   const add = (k: SKind, ids: string[]) => {
     const fresh = ids.filter((i) => !s.items.some((y) => y.t === k && y.id === i)).map((i) => ({ t: k, id: i }));
     const patch: SessionPatch = { items: [...s.items, ...fresh] };
     if (k === 'page' && !s.project_id && fresh[0]) patch.project_id = fresh[0].id;
-    save(patch);
+    if (fresh.length) change(patch);
     setAdding(null);
     if (fresh.length) toast(`Added ${fresh.length}`);
   };
-  const jump = (k: SKind) => document.getElementById(`ss-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   return (
     <>
+      <div className={printing ? 'tp-screen' : undefined}>
       <PageHead back={{ href: '/sessions', label: 'Sessions' }} eyebrow="Coloring session" title={s.name}>
         {canWake && (
           <button className="btn small" aria-pressed={awake} onClick={() => { const v = !awake; setAwake(v); try { localStorage.setItem('cg-session-awake', v ? 'on' : 'off'); } catch {} toast(v ? 'The screen stays on while this is open' : 'The screen can turn off again'); }}>
             {awake ? <Sun size={16} /> : <SunDim size={16} />} {awake ? 'Screen stays on' : 'Screen can sleep'}
           </button>
         )}
-        <button className={editing ? 'btn small primary' : 'btn small'} onClick={() => setEditing((v) => !v)}>{editing ? <><Check size={16} /> Done</> : <><Plus size={16} /> Add or edit</>}</button>
+        <button className="btn small" aria-expanded={settings} onClick={() => setSettings((v) => !v)}><Settings size={16} /> Settings</button>
+        {tiles.length > 0 && <button className="btn small primary" onClick={() => setPrinting(true)}><Printer size={16} /> Print</button>}
         <button className="btn small" onClick={() => setEnding(true)}><Flag size={16} /> End</button>
       </PageHead>
       {ending && <EndSession s={s} onClose={() => setEnding(false)} />}
@@ -204,7 +299,7 @@ export function SessionView({ id }: { id: string }) {
       <main className="wrap ss-wrap">
         {local && <p className="note">Saved on this device only (run update {SESSIONS_UPDATE})</p>}
 
-        {/* stays at the top of the screen: the look-up bar, and the chips that jump to each section */}
+        {/* stays at the top of the screen: the look-up bar, the planned page, and what I'm coloring with */}
         <div className="ss-top">
           <SessionFind
             src={src}
@@ -216,14 +311,7 @@ export function SessionView({ id }: { id: string }) {
             onCard={(t, i) => { const c = cardOf({ t, id: i }, src, mode, set); if (c) setPeek(c); }}
           />
           <div className="ss-toprow">
-            {(shown.length > 1 || editing) && (
-              <nav className="ss-jump" aria-label="Jump to">
-                {shown.map((sec) => {
-                  const n = s.items.filter((x) => x.t === sec.k).length;
-                  return <button key={sec.k} className="filter" onClick={() => jump(sec.k)}>{sec.jump}{n ? ` · ${n}` : ''}</button>;
-                })}
-              </nav>
-            )}
+            {s.project_id && <Link className="btn small" href={`/planner/${s.project_id}`}><MapPin size={15} /> Planner</Link>}
             <div className="ss-picks">
               <Drop
                 open={menu === 'sets'}
@@ -273,8 +361,9 @@ export function SessionView({ id }: { id: string }) {
           </p>
         )}
 
-        {editing && (
-          <section className="card ss-settings">
+        {settings && (
+          <section className="card">
+            <div className="ss-settings">
             <label className="label"><span>Session name</span>
               <input className="input" defaultValue={s.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== s.name) save({ name: v }); }} />
             </label>
@@ -290,68 +379,25 @@ export function SessionView({ id }: { id: string }) {
                 try { await deleteSession(s.id, local); router.push('/sessions'); } catch (e) { toast(e instanceof Error ? e.message : 'Could not delete'); }
               }}><Trash2 size={16} /> Delete session</button>
             </div>
+            </div>
           </section>
         )}
 
-        {!s.items.length && !editing && (
-          <section className="card empty">
-            <p>Empty session</p>
-            <button className="btn primary" onClick={() => setEditing(true)}><Plus size={18} /> Add things</button>
-          </section>
-        )}
-
-        <div className="ss-board">
-          {shown.map((sec) => {
-            const items = s.items.filter((x) => x.t === sec.k);
-            return (
-              <section key={sec.k} id={`ss-${sec.k}`} className={`card ss-sec ss-${sec.k}`}>
-                <div className="ss-sechead">
-                  <h2>{sec.title}</h2>
-                  <div className="flex flex-wrap gap-1.5">
-                    {sec.k === 'page' && s.project_id && <Link className="btn small" href={`/planner/${s.project_id}`}><MapPin size={15} /> Planner</Link>}
-                    {editing && <button className="btn small" onClick={() => setAdding(sec.k)}><Plus size={15} /> Add</button>}
-                  </div>
-                </div>
-                {!items.length && <p className="sub">{sec.empty}</p>}
-                {sec.k === 'insp' ? (
-                  <div className="ss-photos">
-                    {items.map((x) => {
-                      const it = insp.get(x.id);
-                      if (!it) return editing ? <Gone key={x.id} onRemove={() => remove(x)} /> : null;
-                      return (
-                        <div key={x.id} className="ss-item">
-                          <button className="ss-photo" onClick={() => setPhoto(photos.indexOf(it))} aria-label={`Open ${it.note || 'inspiration photo'}`}><Thumb path={it.thumb_path ?? it.image_path} ratio="aspect-square" /></button>
-                          {editing && <RemoveBtn onClick={() => remove(x)} />}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className={`ss-cards ss-cards-${sec.k}`}>
-                    {items.map((x) => {
-                      const c = cards.find((y) => y.key === `${x.t}:${x.id}`);
-                      if (!c) return editing ? <Gone key={x.id} onRemove={() => remove(x)} /> : null;
-                      return (
-                        <figure key={c.key} className={`ss-item${c.w > 144 ? ' wide' : ''}`}>
-                          <button className="ss-cardbtn" onClick={() => setView(cards.indexOf(c))} aria-label={`Open ${c.name} big`} dangerouslySetInnerHTML={{ __html: svgOf(c) }} />
-                          <figcaption>{c.name}</figcaption>
-                          {editing && <RemoveBtn onClick={() => remove(x)} />}
-                        </figure>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            );
-          })}
-
-          {(editing || s.notes) && (
-            <section className="card ss-sec">
-              <h2>Notes</h2>
-              <textarea className="textarea" defaultValue={s.notes ?? ''} placeholder="Blend the sky lighter at the top, keep the bear warm…" onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== s.notes) save({ notes: v }); }} />
-            </section>
-          )}
+        <div className="sb-tools">
+          {SECTIONS.map((x) => <button key={x.k} className="btn small" onClick={() => setAdding(x.k)}><Plus size={15} /> {x.title}</button>)}
+          {!s.notes && <button className="btn small" onClick={() => setNoting(true)}><Plus size={15} /> Notes</button>}
+          <span className="sb-toolsend">
+            <button className="btn small ghost" disabled={!tiles.length} onClick={() => { const to = tidyUp(tiles, boxes); if ([...to].some(([k, b]) => { const o = boxes.get(k); return !o || o.x !== b.x || o.y !== b.y || o.w !== b.w || o.h !== b.h; })) arrange(to); else toast('Already tidy'); }}><Sparkles size={15} /> Tidy up</button>
+            <button className="btn small ghost" disabled={!tiles.length} onClick={() => { const to = fitOne(inOrder(tiles, boxes)); if (to) arrange(to); else toast('There’s too much here for one page'); }}><Minimize2 size={15} /> Fit on one page</button>
+            <button className="btn small ghost" disabled={!past.length} onClick={undo}><Undo2 size={15} /> Undo</button>
+          </span>
         </div>
+        {gone.length > 0 && (
+          <p className="note">{gone.length === 1 ? '1 thing here was deleted.' : `${gone.length} things here were deleted.`} <button className="btn small ghost" onClick={() => save({ items: s.items.filter((x) => !gone.includes(x)) })}>Clear</button></p>
+        )}
+        <p className="sub sb-hint"><span className="sb-mouse">Drag to move, pull the corner to resize, click to see it big.</span><span className="sb-touch">Hold a tile to move or resize it, tap to see it big.</span></p>
+
+        <SessionBoard tiles={boardTiles} boxes={boxes} onBoxes={arrange} onOpen={open} onRemove={remove} />
       </main>
 
       {adding && <AddSheet kind={adding} src={src} insp={data.insp} have={new Set(s.items.filter((x) => x.t === adding).map((x) => x.id))} onClose={() => setAdding(null)} onAdd={(ids) => add(adding, ids)} />}
@@ -360,6 +406,9 @@ export function SessionView({ id }: { id: string }) {
       {photo !== null && photos[photo] && (
         <Lightbox items={photos.map((p) => ({ id: p.id, path: p.image_path, caption: p.note || p.source || 'Inspiration' }))} index={photo} onIndex={setPhoto} onClose={() => setPhoto(null)} />
       )}
+      {noting && <NotesSheet text={s.notes ?? ''} onClose={() => setNoting(false)} onSave={(v) => { if (v !== s.notes) change({ notes: v }); setNoting(false); }} />}
+      </div>
+      {print && <SessionPrint name={s.name} svgs={print.svgs} ready={print.ready} bw={bw} onBw={(v) => { setBw(v); try { localStorage.setItem('cg-session-print', v ? 'bw' : 'color'); } catch {} }} onClose={closePrint} />}
     </>
   );
 }
@@ -434,10 +483,17 @@ function SetsMenu({ sets, picked, onChange }: { sets: MSet[]; picked: string[]; 
   );
 }
 
-const RemoveBtn = ({ onClick }: { onClick: () => void }) => <button className="tp-x ss-remove" onClick={onClick} aria-label="Take it out of this session"><X size={15} /></button>;
-const Gone = ({ onRemove }: { onRemove: () => void }) => (
-  <div className="ss-item ss-gone"><span className="sub text-xs">This was deleted</span><RemoveBtn onClick={onRemove} /></div>
-);
+function NotesSheet({ text, onClose, onSave }: { text: string; onClose: () => void; onSave: (v: string | null) => void }) {
+  const [v, setV] = useState(text);
+  return (
+    <Sheet title="Notes" onClose={onClose}>
+      <div className="grid gap-3">
+        <textarea className="textarea" rows={8} aria-label="Notes" value={v} onChange={(e) => setV(e.target.value)} placeholder="Blend the sky lighter at the top, keep the bear warm…" />
+        <button className="btn primary justify-self-start" onClick={() => onSave(v.trim() || null)}><Check size={18} /> Save</button>
+      </div>
+    </Sheet>
+  );
+}
 
 /** A card, as big as the screen allows. Swipe or use the arrows to go through the session's cards. */
 function CardViewer({ cards, index, onIndex, onClose, svg }: { cards: Card[]; index: number; onIndex: (i: number) => void; onClose: () => void; svg: (c: Card) => string }) {
@@ -482,7 +538,7 @@ function optionsFor(kind: SKind, src: Sources, insp: Inspiration[]): Opt[] {
   const dots = (cs: ({ hex: string } | null)[]) => cs.filter((c): c is { hex: string } => !!c).map((c) => c.hex).slice(0, 14);
   switch (kind) {
     case 'page': return src.plans.map((p) => ({ id: p.id, name: p.name, sub: p.sub, pic: p.imagePath }));
-    case 'insp': return insp.map((i) => ({ id: i.id, name: i.note || i.source || i.projects?.title || 'Photo', pic: i.thumb_path ?? i.image_path }));
+    case 'insp': return insp.map((i) => ({ id: i.id, name: i.note || i.source || i.projects?.title || 'Photo', sub: categoryLabel(i.category), pic: i.thumb_path ?? i.image_path }));
     case 'palette': return src.palettes.filter((p) => p.key.startsWith('p:')).map((p) => ({ id: p.key.slice(2), name: p.name, sub: `${p.colors.length} colors`, dots: dots(p.colors) }));
     case 'blend': return [...src.blends.values()].map((b) => ({ id: b.id, name: b.name, sub: `${b.colors.filter(Boolean).length} colors`, dots: dots(b.colors) }));
     case 'pattern': return [...src.patterns.values()].map((p) => ({ id: p.id, name: p.name, sub: p.colors.length ? `${p.colors.length} colors` : undefined, dots: dots(p.colors), pic: p.image_path }));
@@ -525,8 +581,7 @@ function AddSheet({ kind, src, insp, have, onClose, onAdd }: { kind: SKind; src:
                   {!pics && o.pic && <span className="ss-optpic"><Thumb path={o.pic} ratio="aspect-square" /></span>}
                   <span className="min-w-0">
                     {!(kind === 'insp') && <b>{o.name}</b>}
-                    {o.sub && <small className="sub block">{there ? 'Already in this session' : o.sub}</small>}
-                    {kind === 'insp' && there && <small className="sub block">Already in</small>}
+                    {o.sub && <small className="sub block">{there ? kind === 'insp' ? 'Already in' : 'Already in this session' : o.sub}</small>}
                     {o.dots && o.dots.length > 0 && <span className="tp-mini mt-1">{o.dots.map((h, i) => <i key={i} style={{ background: h }} />)}</span>}
                   </span>
                   <span className="tp-check" aria-hidden>{on || there ? '✓' : ''}</span>

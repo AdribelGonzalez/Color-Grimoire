@@ -439,8 +439,17 @@ export function blendSpots(g: BlendGroup, n: number): (TColor | null)[] {
   else g.colors.forEach((c, i) => (out[Math.round((i * (n - 1)) / (k - 1))] = c));
   return out;
 }
-/** slot.pal: a small label at the bottom (the palette, or the blend's card label); slot.foot: the set every color comes from, which takes its place. */
-export function blendCard(slot: { title: string; spots: (TColor | null)[]; pal: string; offset: number; foot?: string } | null, n: number, ctx: Ctx): string {
+/** How a blend card's spots sit: up to 3 across while there's room, then 4 across and a little smaller. bottom: where the last row ends. */
+function blendGrid(n: number) {
+  const cols = n <= 3 ? n : n === 4 ? 2 : n <= 6 || n === 9 ? 3 : 4, small = cols === 4;
+  const colW = small ? 30 : 40, sz = small ? 20 : 24, below = small ? 21 : 24, pitch = sz + below + 6, cy0 = 80 + sz / 2;
+  return { cols, small, colW, sz, pitch, cy0, bottom: cy0 + (Math.ceil(n / cols) - 1) * pitch + sz / 2 + below };
+}
+/** The height of a compact blend card (144 wide). */
+export const compactBlendH = (n: number) => blendGrid(Math.max(1, n)).bottom + 14;
+/** slot.pal: a small label at the bottom (the palette, or the blend's card label); slot.foot: the set every color comes from, which takes its place.
+ *  compact (coloring sessions): ends right under the colors, with just the set: no swatching box, no number line. */
+export function blendCard(slot: { title: string; spots: (TColor | null)[]; pal: string; offset: number; foot?: string } | null, n: number, ctx: Ctx, compact = false): string {
   let s = '';
   const f = FONTS[ctx.font], spots = slot?.spots ?? Array<TColor | null>(n).fill(null);
   n = spots.length;
@@ -462,9 +471,8 @@ export function blendCard(slot: { title: string; spots: (TColor | null)[]; pal: 
   const seg = 52 / 8;
   for (let i = 0; i < 8; i++) d += ` Q${n2(46 + seg * (i + 0.5))},${i % 2 ? 73.4 : 68.6} ${n2(46 + seg * (i + 1))},71`;
   s += `<path d="${d}" fill="none" stroke="#000" stroke-width="0.6" stroke-linecap="round"/>`;
-  // the numbered spots: up to 3 across while there's room, then 4 across and a little smaller
-  const cols = n <= 3 ? n : n === 4 ? 2 : n <= 6 || n === 9 ? 3 : 4, small = cols === 4;
-  const colW = small ? 30 : 40, sz = small ? 20 : 24, below = small ? 21 : 24, pitch = sz + below + 6, cy0 = 80 + sz / 2;
+  // the numbered spots
+  const { cols, small, colW, sz, pitch, cy0, bottom } = blendGrid(n);
   spots.forEach((c, j) => {
     const r = Math.floor(j / cols), i = j % cols, inRow = Math.min(cols, n - r * cols);
     const cx = 72 + (i - (inRow - 1) / 2) * colW, cy = cy0 + r * pitch;
@@ -472,7 +480,8 @@ export function blendCard(slot: { title: string; spots: (TColor | null)[]; pal: 
     if (c) s += codeName(cx, cy + sz / 2 + 2.5, colW - 2, c, small ? 6.6 : 7.4, small ? 4.7 : 5.2, ctx, 'middle', true);
     else s += dots(cx - colW / 2 + 4, cy + sz / 2 + 10, cx + colW / 2 - 4, cy + sz / 2 + 10);
   });
-  const rows = Math.ceil(n / cols), boxTop = cy0 + (rows - 1) * pitch + sz / 2 + below + 8;
+  if (compact) return s + (slot?.foot ? setFoot(132, bottom + 8, slot.foot, 120).svg : '');
+  const boxTop = bottom + 8;
   // the number line, and the set (or the palette) at the end of it; a set footer gets a little more room
   s += rect(12, boxTop, 120, 341 - boxTop, 3) + labelLine(12, 361, 'No.', slot?.foot ? 46 : 58, 7.4);
   if (slot?.foot) s += setFoot(132, 361, slot.foot, 80).svg;

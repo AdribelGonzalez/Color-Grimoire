@@ -1,4 +1,4 @@
-/* Coloring sessions: the list, the board (one column on a phone, two or three on iPad and desktop), the big
+/* Coloring sessions: the list, the board (a letter page of tiles), the big
    card viewer and the "Add" picker. */
 
 /* ---------- the list ---------- */
@@ -15,17 +15,15 @@
 
 /* ---------- the board ---------- */
 .ss-wrap { max-width: 1500px; }
-/* the look-up bar and the jump chips stay at the top of the screen, so a color check and every section are
-   one tap away */
+/* the look-up bar stays at the top of the screen, so a color check is one tap away */
 .ss-top {
   position: sticky; top: calc(env(safe-area-inset-top, 0px) + 6px); z-index: 20;
   display: grid; gap: 6px; min-width: 0;
   background: var(--card); border: 2.5px solid var(--ink); border-radius: 24px; padding: 6px; box-shadow: 0 3px 0 var(--shadow);
 }
 .ss-toprow { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.ss-jump { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 2px; flex: 1 1 auto; min-width: 0; }
 
-/* "What I'm coloring with" and "Paper", at the right of the jump chips */
+/* "What I'm coloring with" and "Paper", at the right */
 .ss-picks { display: flex; gap: 6px; flex: none; margin-left: auto; min-width: 0; }
 .ss-pickbtn {
   display: inline-flex; align-items: center; gap: 5px; max-width: 300px; min-width: 0;
@@ -62,8 +60,6 @@
 .ss-legdot { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font-weight: 600; }
 .ss-legdot i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #000; }
 .ss-fnote { grid-column: 1 / -1; margin: 0; font-size: .82rem; }
-.ss-jump::-webkit-scrollbar { display: none; }
-.ss-jump .filter { flex: none; font-family: var(--font-display); font-weight: 700; font-size: 1rem; }
 
 /* ---------- the look-up bar ---------- */
 .ss-findrow { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -109,28 +105,51 @@
 .ss-settings { display: grid; gap: 14px; }
 @media (min-width: 760px) { .ss-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 
-.ss-board { columns: 380px 3; column-gap: 20px; }
-.ss-sec { display: grid; gap: 12px; break-inside: avoid; -webkit-column-break-inside: avoid; margin: 0 0 20px; scroll-margin-top: 130px; }
-.ss-sechead { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
-.ss-sechead h2 { font-size: clamp(1.6rem, 4.5vw, 2rem); }
-
-.ss-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 14px 12px; align-items: start; }
-.ss-cards-page { grid-template-columns: minmax(0, 1fr); justify-items: center; }
-/* palette cards carry a name under every code, so they get more room than blends and patterns */
-.ss-cards-palette { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); justify-items: center; }
-.ss-cards-palette .ss-item { width: min(100%, 260px); }
-.ss-cards-page .ss-item { width: min(100%, 460px); }
-.ss-item { position: relative; margin: 0; display: grid; gap: 4px; justify-items: stretch; min-width: 0; }
-.ss-item.wide { grid-column: 1 / -1; }
-.ss-cards:not(.ss-cards-page) .ss-item.wide { width: min(100%, 320px); justify-self: center; }
-.ss-cardbtn { display: block; width: 100%; border: 0; padding: 0; background: none; cursor: zoom-in; }
-.ss-paper { display: block; width: 100%; height: auto; }
-.ss-item figcaption { font-size: .8rem; text-align: center; color: var(--ink-soft); line-height: 1.2; overflow-wrap: anywhere; }
-.ss-remove { position: absolute; top: -9px; right: -9px; z-index: 2; box-shadow: 0 2px 0 var(--ink); }
-.ss-gone { min-height: 80px; place-items: center; border: 2.5px dashed var(--ink-soft); border-radius: 14px; padding: 8px; text-align: center; }
-
-.ss-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
-.ss-photo { display: block; width: 100%; border: 0; padding: 0; background: none; cursor: zoom-in; }
+/* the board: tiles right on the app's background, inside an outline the size of a letter page */
+.sb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sb-toolsend { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.sb-hint { margin: 0; font-size: .85rem; }
+.sb-touch { display: none; }
+@media (pointer: coarse) { .sb-mouse { display: none; } .sb-touch { display: inline; } }
+.sb { position: relative; width: min(100%, 1000px); margin: 22px auto 0; }
+.sb-page { position: absolute; left: 0; width: 100%; border: 2.5px dashed var(--ink-soft); border-radius: 10px; }
+.sb-page.next { opacity: .6; }
+.sb-pageno { position: absolute; right: 8px; bottom: 100%; font-size: .75rem; color: var(--ink-soft); }
+.sb-empty { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: var(--ink-soft); font-family: var(--font-display); font-size: 1.3rem; }
+/* while something moves, the grid it snaps to: a dot on every corner */
+.sb.moving .sb-page::after {
+  content: ""; position: absolute; left: calc(100% * 6 / 612); top: calc(100% * 6.1875 / 792); width: calc(100% * 600 / 612); height: calc(100% * 779.625 / 792);
+  background: radial-gradient(circle, var(--ink-soft) 1px, transparent 1.4px) 0 0 / 4% calc(100% / 33); opacity: .5;
+}
+.sb-tile { position: absolute; }
+.sb-body { display: block; width: 100%; height: 100%; border: 0; padding: 3px; background: none; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.sb-card, .sb-card svg { display: block; width: 100%; height: 100%; }
+.sb-card { background: #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1.5px #cfc7dc, 0 6px 14px rgba(47, 39, 52, .12); }
+.sb-card svg { box-shadow: none; border-radius: 0; }
+.sb-notes { background: none; box-shadow: none; }
+.sb-photo { display: block; width: 100%; height: 100%; object-fit: cover; border: 2.5px solid var(--ink); border-radius: 14px; background: #fff; }
+@media (max-width: 640px) { .sb-body { padding: 1.5px; } .sb-photo { border-width: 1.5px; border-radius: 8px; } }
+.sb-tile:has(.sb-body:focus-visible) { outline: 3px solid #8f6fe8; border-radius: 8px; }
+.sb-tile.sel { outline: 3px solid #8f6fe8; border-radius: 8px; z-index: 2; }
+/* a picked tile follows the finger instead of scrolling the page */
+.sb-tile.sel .sb-body, .sb-size { touch-action: none; }
+.sb-tile.live { z-index: 3; opacity: .92; filter: drop-shadow(0 10px 14px rgba(47, 39, 52, .35)); }
+.sb-tile.live .sb-body { cursor: grabbing; }
+.sb-tile .sb-x { position: absolute; top: 6px; right: 6px; z-index: 1; width: 26px; height: 26px; }
+.sb-size { position: absolute; right: 6px; bottom: 6px; z-index: 1; width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 50%; background: #8f6fe8; color: #fff; cursor: nwse-resize; }
+/* only the tile I'm on (or picked) shows its buttons, so they don't cover small cards */
+.sb-tile:not(.sel):not(:hover):not(:focus-within) .sb-x, .sb-tile:not(.sel):not(:hover):not(.live) .sb-size { display: none; }
+.sb.moving .sb-tile:not(.live) .sb-x, .sb.moving .sb-tile:not(.live) .sb-size { display: none; }
+@media (pointer: coarse) {
+  .sb-tile:not(.sel) .sb-x, .sb-tile:not(.sel) .sb-size { display: none; }
+  .sb-tile .sb-x, .sb-tile .sb-size { width: 32px; height: 32px; right: -16px; }
+  .sb-tile .sb-x { top: -16px; }
+  .sb-tile .sb-size { bottom: -16px; }
+}
+.sb-pv { grid-template-rows: auto minmax(0, 1fr); }
+.sb-pvpages { overflow: auto; display: grid; gap: 18px; justify-items: center; align-content: start; }
+.sb-pvpages > div { width: min(100%, 760px); }
+.sb-pvpages .tp-paper { width: 100%; }
 
 /* ---------- one card, big ---------- */
 .ss-viewer {

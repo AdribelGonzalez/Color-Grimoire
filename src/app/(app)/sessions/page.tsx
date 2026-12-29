@@ -81,7 +81,7 @@ export default function SessionsPage() {
           </section>
         ))}
       </main>
-      {adding && <NewSession pages={data?.pages ?? []} onClose={() => setAdding(false)} onMade={(id) => router.push(`/sessions/${id}?edit=1`)} />}
+      {adding && <NewSession pages={data?.pages ?? []} onClose={() => setAdding(false)} onMade={(id) => router.push(`/sessions/${id}`)} />}
     </>
   );
 }

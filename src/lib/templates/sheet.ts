@@ -45,6 +45,8 @@ export interface Item {
   empty?: boolean;
   /** page palette: empty spots fill the last row */
   pad?: boolean;
+  /** blend card on a coloring session's board: just the blend, its colors and the set (never on a print sheet) */
+  compact?: boolean;
   /** the set I'm coloring this card with (a set id from "I'm coloring with"; a coloring session can give
    *  several, comma-separated): every color the set doesn't have becomes my closest marker in it. None = the
    *  colors as they were planned. */
@@ -199,7 +201,7 @@ export function drawItem(it: Item, src: Sources | null, ctx: Ctx, onArt: () => v
       const b = it.ref ? src?.blends.get(it.ref) : undefined;
       if (!b) return blendCard(null, 5, c);
       const { colors, foot } = forSet(b.colors, it, src, c);
-      return blendCard({ title: b.name, spots: colors, pal: b.card_label || 'My blend', offset: 0, foot }, 0, c);
+      return blendCard({ title: b.name, spots: colors, pal: b.card_label || 'My blend', offset: 0, foot }, 0, c, it.compact);
     }
     case 'pattern': {
       const p = it.ref ? src?.patterns.get(it.ref) : undefined;
