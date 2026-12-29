@@ -134,3 +134,30 @@ p.lb-div { font-family: var(--font-body, inherit); font-weight: 400; font-size: 
 .lb-grid.one .lb-tile:has(> .lb-thumb) > :not(.lb-thumb) { grid-column: 2; }
 /* the other card's crop box, on the same picture: a dashed outline you can see but not grab */
 .lb-cbox.ghost { box-shadow: none; border: 2px dashed #fff; outline: 1.5px dashed var(--ink); pointer-events: none; opacity: .85; }
+
+/* ---- tutorials (Patterns > Tutorials) ---- */
+.tu-find { max-width: 260px; }
+.tu-book { font-size: 1.5rem; margin-top: 4px; }
+.tu-sec { margin: 4px 0 0; font-family: var(--font-display); font-size: 1.2rem; }
+.tu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.tu-tile { border: 2.5px solid var(--ink); border-radius: 14px; background: var(--field); padding: 6px; display: grid; gap: 3px; text-align: left; color: var(--ink); min-width: 0; align-content: start; }
+.tu-tile b { font-family: var(--font-display); font-size: 1.1rem; line-height: 1.05; }
+.tu-tile small { font-size: .76rem; color: var(--ink-soft); }
+.tu-pic { display: grid; place-items: center; aspect-ratio: 4 / 3; background: #fff; border-radius: 9px; overflow: hidden; }
+.tu-pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
+@media (max-width: 480px) { .tu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* one tutorial, big */
+.tu-view { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; background: rgba(20, 14, 30, .94);
+  padding: calc(env(safe-area-inset-top) + 8px) 10px calc(env(safe-area-inset-bottom) + 10px); }
+.tu-vbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #fffbf3; }
+.tu-vname { font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; line-height: 1.1; min-width: 0; overflow-wrap: anywhere; }
+.tu-vname small { display: block; font-family: var(--font-body); font-weight: 400; font-size: .8rem; opacity: .75; }
+.tu-stage { min-height: 0; display: grid; gap: 10px; place-items: center; overflow: hidden; }
+.tu-stage.both { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.tu-steps { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; background: #fff; border-radius: 10px; }
+.tu-sheet { min-height: 0; min-width: 0; width: 100%; height: 100%; display: grid; place-items: center; }
+.tu-sheet svg { width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 6px; }
+.tu-wait { color: #fffbf3; }
+.tu-vfoot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+.tu-sides { display: flex; gap: 4px; }
+@media (orientation: portrait) { .tu-stage.both { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); } }

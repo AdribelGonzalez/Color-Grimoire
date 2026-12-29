@@ -3,7 +3,7 @@
 // (or let it put them all on, as tight as they go), move and swap them, then preview and print.
 // From Carla's approved mockup: tap or drag to move, swap same-size cards, and every note is friendly (never an error).
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   BLEND_MAX, BLEND_MIN, CARD_SIZES, GAP_CARDS, GAP_SIZE_TXT, MODES, PAGE_MODES, MODE_TXT, cardMode, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SIZES, blendGroups, esc, gapSizeFor, gapSizesOf, inchOf, sheetSVG, sizeFor, thumbSVG,
   type Ctx, type GapFill, type GapKind, type GapSize, type Mode, type PaperKey,
@@ -11,6 +11,7 @@ import {
 import type { Sources, TPalette, TPlan } from '@/lib/templates/sources';
 import { bySetFirst, missingOf, useColoringWith } from '@/lib/library/markers';
 import type { Blend } from '@/lib/library/blends';
+import { byBook, usePictureUrls, type Tutorial } from '@/lib/library/tutorials';
 import { signedUrl } from '@/lib/supabase';
 import { printBlocked, sheetsPdf } from '@/lib/templates/pdf';
 import {
@@ -18,8 +19,9 @@ import {
   type Item, type NewItem, type Pos, type SheetState,
 } from '@/lib/templates/sheet';
 
-export type PickTab = 'palettes' | 'plans' | 'blends' | 'patterns' | 'blank';
-const isLib = (t: PickTab) => t === 'blends' || t === 'patterns';
+export type PickTab = 'palettes' | 'plans' | 'blends' | 'patterns' | 'tutorials' | 'blank';
+/** Tabs whose cards come from a library, not from a palette or page picked on the left. */
+const isLib = (t: PickTab) => t === 'blends' || t === 'patterns' || t === 'tutorials';
 type ToastT = { html: string; action?: { label: string; fn: () => void }; kind?: 'oops'; at: number } | null;
 type Room = { list: number[]; ok: number[]; added: number[] } | null;
 type PickerT = { tab: PickTab; src: string | null; target: Pos | null } | null;
@@ -534,7 +536,7 @@ export function SheetToast({ api }: { api: SheetApi }) {
 }
 
 // ------------------------------------------------------------------ what the printer gets: every sheet at its real size
-function PrintOut({ svgs, paper }: { svgs: string[]; paper: PaperKey }) {
+export function PrintOut({ svgs, paper }: { svgs: string[]; paper: PaperKey }) {
   const { w, h } = PAPERS[paper], inch = (v: number) => +(v / 72).toFixed(2);
   return (
     <>
@@ -712,6 +714,11 @@ export function CardPicker({ api }: { api: SheetApi }) {
   const withSet = (o: NewItem): NewItem => (cwSet && takesSet(o.kind) ? { ...o, set: cwSet.id } : o);
   const libBlends = bySetFirst([...(src?.blends.values() ?? [])], (b) => b.colors, cwSet);
   const libPats = bySetFirst([...(src?.patterns.values() ?? [])], (p) => p.colors, cwSet);
+  // my tutorials, by book and chapter; the left side picks a book (pk.src), the box finds one by name
+  const [tq, setTq] = useState('');
+  const tutAll = useMemo(() => [...(src?.tutorials.values() ?? [])], [src]);
+  const tutBooks = useMemo(() => byBook(tutAll), [tutAll]);
+  const tutPics = usePictureUrls(tab === 'tutorials' ? tutAll.map((t) => t.drawing_path) : []);
   // my blends that go with this palette or page; they're always in the Blends tab too
   const ownBlends = src && pal && !isLib(tab) ? blendsFor(src, pal, plan) : [];
 
@@ -723,6 +730,7 @@ export function CardPicker({ api }: { api: SheetApi }) {
     Object.entries(pk.tiles).forEach(([k, on]) => {
       if (!on) return;
       if (k.startsWith('b:') && src?.blends.has(k.slice(2))) add({ kind: 'myBlend', ref: k.slice(2), mode: pk.mode });
+      if (k.startsWith('t:') && src?.tutorials.has(k.slice(2))) add({ kind: 'tutorial', ref: k.slice(2), mode: pk.mode });
       if (k.startsWith('p:') && src?.patterns.has(k.slice(2))) add({ kind: 'pattern', ref: k.slice(2), tall: pk.ptall, mode: pk.mode, ...(pk.pempty ? { empty: true } : {}) });
     });
     if (tab === 'blank') {
@@ -759,7 +767,7 @@ export function CardPicker({ api }: { api: SheetApi }) {
   if (!init) return null;
   const tabs: [PickTab, string, number | ''][] = [
     ['palettes', '🎨 Palettes', src?.palettes.length ?? 0], ['plans', '📖 Page plans', src?.plans.length ?? 0],
-    ['blends', '🌈 Blends', src?.blends.size ?? 0], ['patterns', '🧵 Patterns', src?.patterns.size ?? 0], ['blank', '⬜ Blank cards', ''],
+    ['blends', '🌈 Blends', src?.blends.size ?? 0], ['patterns', '🧵 Patterns', src?.patterns.size ?? 0], ['tutorials', '🎓 Tutorials', src?.tutorials.size ?? 0], ['blank', '⬜ Blank cards', ''],
   ];
   const cnt: Record<string, number> = {};
   items.forEach((it) => { const k = KIND(spanOf(it)); cnt[k] = (cnt[k] || 0) + 1; });
@@ -776,7 +784,7 @@ export function CardPicker({ api }: { api: SheetApi }) {
   // what the picked set does to this palette or page
   const here = src && (plan ? pageColors(src, plan) : pal?.colors);
   const swaps = cwSet && here ? new Set(missingOf(here.map(asL), cwSet).map((c) => (c.code + '|' + c.hex).toLowerCase())).size : 0;
-  const cwRow = !!mk?.sets.length && tab !== 'blank' && (
+  const cwRow = !!mk?.sets.length && tab !== 'blank' && tab !== 'tutorials' && (
     <div className="tp-cw">
       <b>🖍️ I&apos;m coloring with</b>
       <div className="tp-chips">
@@ -787,6 +795,22 @@ export function CardPicker({ api }: { api: SheetApi }) {
       {cwSet && swaps > 0 && <small className="sub">{`${plural(swaps, 'color')} switch`}</small>}
     </div>
   );
+  // a tutorial's tile: its practice drawing, its page and how many colors it uses
+  const tTile = (t: Tutorial) => {
+    const key = 't:' + t.id, pic = tutPics.get(t.drawing_path);
+    return (
+      <div key={key} className="tp-otile tp-tut" role="button" tabIndex={0} aria-pressed={!!pk.tiles[key]} onClick={() => up({ tiles: { ...pk.tiles, [key]: !pk.tiles[key] } })}>
+        <div className="tp-ohead"><span className="tp-check">{pk.tiles[key] ? '✓' : ''}</span><b>{t.name}</b></div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <div className="pics">{pic && <img src={pic} alt="" loading="lazy" />}</div>
+        <small>{t.page != null ? `p. ${t.page} · ` : ''}{plural(t.swatches, 'color')}</small>
+      </div>
+    );
+  };
+  const tFind = tq.trim().toLowerCase();
+  const tutShown = tutBooks.filter((b) => !pk.src || b.name === pk.src)
+    .map((b) => ({ ...b, sections: b.sections.map((s) => ({ ...s, list: s.list.filter((t) => !tFind || `${t.name} ${s.name}`.toLowerCase().includes(tFind)) })).filter((s) => s.list.length) }))
+    .filter((b) => b.sections.length);
   const ownBlendsRow = ownBlends.length > 0 && <>
     <h3 style={{ marginTop: 6 }}>Your blends {plan ? 'for this page' : 'from this palette'} · {ownBlends.length}</h3>
     <div className="tp-otiles">{ownBlends.map(bTile)}</div>
@@ -818,10 +842,30 @@ export function CardPicker({ api }: { api: SheetApi }) {
                 </button>
               ))}</div>
             </> : <p className="sub">No page plans yet</p>)}
+            {tab === 'tutorials' && tutBooks.length > 0 && <>
+              <button className="tp-src" aria-pressed={!pk.src} onClick={() => up({ src: null })}><b>All my tutorial books</b><small>{plural(tutAll.length, 'tutorial')}</small></button>
+              {tutBooks.map((b) => <button key={b.name} className="tp-src" aria-pressed={pk.src === b.name} onClick={() => up({ src: b.name })}><b>{b.name}</b><small>{plural(b.count, 'tutorial')}</small></button>)}
+            </>}
           </div>
           <div className="tp-opts2">
             {cwRow}
-            {isLib(tab) ? (() => {
+            {tab === 'tutorials' ? (
+              <>
+                <h3>Tutorial worksheets</h3>
+                {!src?.tutLoaded ? <p className="sub">Couldn&apos;t load your tutorials</p> : !tutAll.length ? <p className="sub">No tutorials yet</p> : <>
+                  <input className="input" type="search" placeholder="Find a tutorial" aria-label="Find a tutorial" value={tq} onChange={(e) => setTq(e.target.value)} />
+                  {!tutShown.length && <p className="sub">Nothing matches “{tq}”.</p>}
+                  {tutShown.map((b) => b.sections.map((s) => (
+                    <Fragment key={b.name + s.name}>
+                      <h4 className="tp-sec">{[pk.src ? '' : b.name, s.name].filter(Boolean).join(' · ')} <span className="sub">{s.list.length}</span></h4>
+                      <div className="tp-otiles tut">{s.list.map(tTile)}</div>
+                    </Fragment>
+                  )))}
+                  <small className="sub">A worksheet is a big spot (4 × 5.25 in): the practice drawing, a numbered swatch for each color, and a box for blend and pattern tests. The color steps stay on the screen.</small>
+                  <div className="tp-row"><b>Print as</b><div className="tp-opts">{(Object.entries(MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode tp-mode-sm" aria-pressed={cardMode(pk.mode) === v} onClick={() => up({ mode: v })}>{l}</button>)}</div></div>
+                </>}
+              </>
+            ) : isLib(tab) ? (() => {
               const isB = tab === 'blends';
               const pTile = (p: (typeof libPats)[number]) => tile('p:' + p.id, p.name, <>{pk.ptall ? 'a tall spot (2 squares)' : '1 square'}{p.image_path ? ' · the picture prints in color' : ''}{pk.pempty ? ` · ${plural(Math.min(p.colors.length, PATTERN_SPOTS(pk.ptall)), 'empty spot')}` : setNote(p.colors)}</>, thumb({ kind: 'pattern', ref: p.id, tall: pk.ptall, mode: pk.mode, ...(pk.pempty ? { empty: true } : {}) }));
               // like the library pages: the ones that use only the set first, then the rest under their own heading

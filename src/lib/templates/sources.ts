@@ -13,6 +13,7 @@ import { cleanBlend, legendOf, needsBlendUpdate, usedColors } from '@/lib/pinBle
 import { loadBlends, type Blend } from '@/lib/library/blends';
 import { loadPatterns, type Pattern } from '@/lib/library/patterns';
 import { loadMarkers, type Markers } from '@/lib/library/markers';
+import { loadTutorials, type Tutorial } from '@/lib/library/tutorials';
 import type { TColor } from './draw';
 
 export interface TPalette {
@@ -51,6 +52,9 @@ export interface Sources {
   patterns: Map<string, Pattern>;
   /** false when the libraries couldn't be read (e.g. their update hasn't been run in Supabase yet) */
   libLoaded: boolean;
+  /** my tutorials (update 044); tutLoaded false when they couldn't be read, so their cards aren't treated as gone */
+  tutorials: Map<string, Tutorial>;
+  tutLoaded: boolean;
   /** my markers and the sets I own, so a card can switch to the set I'm coloring with; null if they couldn't be read */
   markers: Markers | null;
 }
@@ -96,6 +100,7 @@ export async function loadSources(): Promise<Sources> {
   // the libraries are read alongside; if they can't be, everything else still works
   const lib = Promise.all([loadBlends(), loadPatterns()]).catch(() => null);
   const mks = loadMarkers(true).catch(() => null);
+  const tuts = loadTutorials().catch(() => null);
   const [pals, projs, pins, drawn] = await Promise.all([
     sb.from('palettes').select('id, name, palette_colors(hex, label, position, source_key)').eq('user_id', me).order('updated_at', { ascending: false }),
     sb.from('projects').select('id, title, book_name, page_number, palette_id, image_path, books(title)').eq('user_id', me).order('updated_at', { ascending: false }),
@@ -163,10 +168,11 @@ export async function loadSources(): Promise<Sources> {
     const blends = legendOf(pinRows).flatMap((l) => (l.kind === 'blend' ? [{ name: l.name, colors: l.colors.map(tc) }] : []));
     return { id: r.id, name, sub, palKey, imagePath: r.image_path, pins, colors, blends, lines: drawn.get(r.id) };
   });
-  const [libs, markers] = await Promise.all([lib, mks]);
+  const [libs, markers, tutList] = await Promise.all([lib, mks, tuts]);
   return {
     palettes, plans, pal, plan: new Map(plans.map((p) => [p.id, p])),
     blends: new Map((libs?.[0] ?? []).map((b) => [b.id, b])), patterns: new Map((libs?.[1] ?? []).map((p) => [p.id, p])), libLoaded: !!libs, markers,
+    tutorials: new Map((tutList ?? []).map((t) => [t.id, t])), tutLoaded: !!tutList,
   };
 }
 

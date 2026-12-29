@@ -1,5 +1,5 @@
 'use client';
-// My Color Catalog (update 043): palettes from my own PDFs, kept apart from my Palettes and never shared.
+// My Color Catalog (update 045): palettes from my own PDFs, kept apart from my Palettes and never shared.
 import { useSyncExternalStore } from 'react';
 import { de00, hexToLab, isHex } from './color';
 import { loadLineColors, loadLines, loadStash } from './data';

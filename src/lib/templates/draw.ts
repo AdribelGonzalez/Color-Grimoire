@@ -439,8 +439,17 @@ export function blendSpots(g: BlendGroup, n: number): (TColor | null)[] {
   else g.colors.forEach((c, i) => (out[Math.round((i * (n - 1)) / (k - 1))] = c));
   return out;
 }
-/** slot.pal: a small label at the bottom (the palette, or the blend's card label); slot.foot: the set every color comes from, which takes its place. */
-export function blendCard(slot: { title: string; spots: (TColor | null)[]; pal: string; offset: number; foot?: string } | null, n: number, ctx: Ctx): string {
+/** How a blend card's spots sit: up to 3 across while there's room, then 4 across and a little smaller. bottom: where the last row ends. */
+function blendGrid(n: number) {
+  const cols = n <= 3 ? n : n === 4 ? 2 : n <= 6 || n === 9 ? 3 : 4, small = cols === 4;
+  const colW = small ? 30 : 40, sz = small ? 20 : 24, below = small ? 21 : 24, pitch = sz + below + 6, cy0 = 80 + sz / 2;
+  return { cols, small, colW, sz, pitch, cy0, bottom: cy0 + (Math.ceil(n / cols) - 1) * pitch + sz / 2 + below };
+}
+/** The height of a compact blend card (144 wide). */
+export const compactBlendH = (n: number) => blendGrid(Math.max(1, n)).bottom + 14;
+/** slot.pal: a small label at the bottom (the palette, or the blend's card label); slot.foot: the set every color comes from, which takes its place.
+ *  compact (coloring sessions): ends right under the colors, with just the set: no swatching box, no number line. */
+export function blendCard(slot: { title: string; spots: (TColor | null)[]; pal: string; offset: number; foot?: string } | null, n: number, ctx: Ctx, compact = false): string {
   let s = '';
   const f = FONTS[ctx.font], spots = slot?.spots ?? Array<TColor | null>(n).fill(null);
   n = spots.length;
@@ -462,9 +471,8 @@ export function blendCard(slot: { title: string; spots: (TColor | null)[]; pal: 
   const seg = 52 / 8;
   for (let i = 0; i < 8; i++) d += ` Q${n2(46 + seg * (i + 0.5))},${i % 2 ? 73.4 : 68.6} ${n2(46 + seg * (i + 1))},71`;
   s += `<path d="${d}" fill="none" stroke="#000" stroke-width="0.6" stroke-linecap="round"/>`;
-  // the numbered spots: up to 3 across while there's room, then 4 across and a little smaller
-  const cols = n <= 3 ? n : n === 4 ? 2 : n <= 6 || n === 9 ? 3 : 4, small = cols === 4;
-  const colW = small ? 30 : 40, sz = small ? 20 : 24, below = small ? 21 : 24, pitch = sz + below + 6, cy0 = 80 + sz / 2;
+  // the numbered spots
+  const { cols, small, colW, sz, pitch, cy0, bottom } = blendGrid(n);
   spots.forEach((c, j) => {
     const r = Math.floor(j / cols), i = j % cols, inRow = Math.min(cols, n - r * cols);
     const cx = 72 + (i - (inRow - 1) / 2) * colW, cy = cy0 + r * pitch;
@@ -472,7 +480,8 @@ export function blendCard(slot: { title: string; spots: (TColor | null)[]; pal: 
     if (c) s += codeName(cx, cy + sz / 2 + 2.5, colW - 2, c, small ? 6.6 : 7.4, small ? 4.7 : 5.2, ctx, 'middle', true);
     else s += dots(cx - colW / 2 + 4, cy + sz / 2 + 10, cx + colW / 2 - 4, cy + sz / 2 + 10);
   });
-  const rows = Math.ceil(n / cols), boxTop = cy0 + (rows - 1) * pitch + sz / 2 + below + 8;
+  if (compact) return s + (slot?.foot ? setFoot(132, bottom + 8, slot.foot, 120).svg : '');
+  const boxTop = bottom + 8;
   // the number line, and the set (or the palette) at the end of it; a set footer gets a little more room
   s += rect(12, boxTop, 120, 341 - boxTop, 3) + labelLine(12, 361, 'No.', slot?.foot ? 46 : 58, 7.4);
   if (slot?.foot) s += setFoot(132, 361, slot.foot, 80).svg;
@@ -643,22 +652,26 @@ export const PATTERN_BOX = (tall: boolean) => ({ w: 122, h: tall ? 122 : 80 });
 /** Pattern card: small (1 square, up to 6 colors) or tall (2 squares, up to 10). B&W prints a made pattern as outlines to color in; a picture always prints in color. */
 export function patternCard(p: PatternSlot, tall: boolean, ctx: Ctx): string {
   const f = FONTS[ctx.font], w = 144, h = tall ? 378 : 189, bw = isBW(ctx.mode) && !!p.spec;
-  // a small card with two rows of colors and a set footer: the pattern gives up a little height for the footer
-  const sh = tall ? PATTERN_BOX(true).h : p.foot && p.colors.length > 3 ? 72 : PATTERN_BOX(false).h;
+  const cols = p.colors.slice(0, PATTERN_SPOTS(tall)), n = cols.length;
+  // small card: the colors go two across, like a palette card's (swatch, then its code beside it), filled down
+  // the first column and then the next. A third row takes a little of the pattern's height, and a little more
+  // (with slightly smaller swatches) when there's a set footer under it.
+  const rows = Math.ceil(n / 2), tight = rows > 2 && !!p.foot;
+  const sh = tall ? PATTERN_BOX(true).h : rows > 2 ? (tight ? 70 : 76) : PATTERN_BOX(false).h;
   let s = '';
   if (p.name) {
     const lx = 11 + ratio('Pattern', LABEL) * 7.8 + 5;
     s += T(11, 20.6, 'Pattern', 7.8) + dots(lx - 1, 21.3, w - 11, 21.3) + T(lx + 1, 19.4, p.name, fit(p.name, w - 13 - lx, 11.5, f), f);
   } else s += labelLine(11, 20.6, 'Pattern', w - 11, 7.8);
   s += p.blank ? rect(11, 28, 122, sh, 6, 0.8) : patternSwatch(p.spec, p.photo, 11, 28, 122, sh, 6, bw);
-  const cols = p.colors.slice(0, PATTERN_SPOTS(tall)), n = cols.length;
-  if (!tall) cols.forEach((c, j) => {
-    // 3 to a row; a part row sits in the middle
-    const row = Math.floor(j / 3), inRow = Math.min(3, n - row * 3), colW = 122 / 3;
-    const cx = 11 + 61 + ((j % 3) - (inRow - 1) / 2) * colW, cy = 28 + sh + 12 + row * 33;
-    s += swatch(cx, cy, 13, c, j, ctx);
-    s += c ? codeName(cx, cy + 8, colW - 4, c, 7, 4.6, ctx, 'middle', true) : dots(cx - colW * 0.32, cy + 17, cx + colW * 0.32, cy + 17);
-  });
+  if (!tall) {
+    const sz = tight ? 21 : 22, pitch = tight ? 24.3 : 26, colW = 61, y0 = 28 + sh + (tight ? 3.5 : 5) + sz / 2;
+    cols.forEach((c, j) => {
+      const x0 = 11 + Math.floor(j / rows) * colW, cy = y0 + (j % rows) * pitch, tx = x0 + sz + 5;
+      s += swatch(x0 + sz / 2 + 1, cy, sz, c, j, ctx);
+      s += c ? codeName(tx, cy, colW - sz - 8, c, 7.8, 5.2, ctx) : dots(tx, cy + 4.6, x0 + colW - 4, cy + 4.6);
+    });
+  }
   if (!tall) {
     if (p.foot) s += setFoot(w / 2, h - 8, p.foot, w - 22, 'middle').svg;
   } else {
@@ -670,6 +683,65 @@ export function patternCard(p: PatternSlot, tall: boolean, ctx: Ctx): string {
     });
     s += notesRow(11, h - 11, w - 11, p.foot);
   }
+  return s;
+}
+
+// ------------------------------------------------------------------ tutorial worksheets: a tutorial book's practice drawing, to color on good paper
+export interface TutorialSlot {
+  name: string;
+  /** "Bogiki · How to Color Cozy Things · p. 12" */
+  where: string;
+  /** the blank practice drawing (a picture link); undefined while it loads */
+  art?: string | null;
+  /** how many colors the tutorial uses: they get a number, the rest of the spots are grey spares */
+  n: number;
+  /** my marker for each number, when I've picked them: its code goes under the shape */
+  mine?: (TColor | null)[];
+  /** the book's own color for each number, when it prints them: a small dot beside the number (never in black & white) */
+  book?: string[];
+}
+export const TUTORIAL_W = 288, TUTORIAL_H = 378;
+const SPARE = '#a8a8a8';
+/** One worksheet swatch: the shape, its number, and a line for the code (or my marker's code). Spares are grey. */
+function tutorialSpot(cx: number, cy: number, j: number, p: TutorialSlot, ctx: Ctx, shape: string): string {
+  const used = j < p.n, mine = used ? p.mine?.[j] : null, ink = used ? '#000' : SPARE, sz = 19.5, k = sz / 24, half = 15;
+  const fill = mine && !isBW(ctx.mode) ? mine.hex : 'none', f = FONTS[ctx.font];
+  let s = `<g transform="translate(${n2(cx - 12 * k)},${n2(cy - 12 * k)}) scale(${k.toFixed(4)})">${shapePaths(shape, fill, STROKE, ink)}</g>`;
+  if (used) {
+    s += T(cx - 17.5, cy - 6.5, String(j + 1), 5.4, NUMF);
+    const dot = p.book?.[j];
+    if (dot && !isBW(ctx.mode)) s += `<circle cx="${n2(cx + 14.5)}" cy="${n2(cy - 8)}" r="3" fill="${dot}" stroke="#000" stroke-width="0.5"/>`;
+  }
+  if (mine?.code) s += T(cx, cy + 17.5, mine.code, fit(mine.code, half * 2 + 6, 7.8, f), f, { anchor: 'middle' });
+  else s += `<line x1="${n2(cx - half)}" y1="${n2(cy + 17)}" x2="${n2(cx + half)}" y2="${n2(cy + 17)}" stroke="${ink}" stroke-width="0.75" stroke-dasharray="0 2.1" stroke-linecap="round"/>`;
+  return s;
+}
+/** Tutorial worksheet: a big spot (4 × 5.25 in). The practice drawing at about the book's own size, ten swatch
+ *  spots beside it (more go in a row under it), and a box for blend and pattern tests. No color steps: those stay
+ *  on the screen. One shape per card, so a sheet of worksheets isn't all flowers. */
+export function tutorialCard(p: TutorialSlot | null, ctx: Ctx, seed = 0): string {
+  const w = TUTORIAL_W, h = TUTORIAL_H, f = FONTS[ctx.font], art = 170, top = 37;
+  const shape = ctx.assign[seed % Math.max(1, ctx.assign.length)] ?? 'flower';
+  let s = '';
+  if (p?.name) {
+    const lx = 12 + ratio('Tutorial', LABEL) * 7.8 + 5;
+    s += T(12, 19.6, 'Tutorial', 7.8) + dots(lx - 1, 20.3, w - 12, 20.3) + T(lx + 1, 18.4, p.name, fit(p.name, w - 14 - lx, 12.5, f), f);
+    s += T(w - 12, 30, p.where, fit(p.where, w - 24, 5.8, LABEL), LABEL, { anchor: 'end', fill: '#555' });
+  } else s += labelLine(12, 19.6, 'Tutorial', w - 12, 7.8) + labelLine(12, 30.5, 'Book', w - 12, 6.5);
+  // the drawing: in the book it has no frame, so none here either (a blank card gets one, to draw in)
+  if (p?.art) s += `<image href="${esc(p.art)}" x="12" y="${top}" width="${art}" height="${art}" preserveAspectRatio="xMidYMid meet"/>`;
+  else if (!p) s += rect(12, top, art, art, 8, 0.8);
+  const n = p ? Math.max(0, p.n) : 0, slot: TutorialSlot = p ?? { name: '', where: '', n: 0 };
+  // ten spots beside the drawing, two across
+  for (let j = 0; j < 10; j++) s += tutorialSpot(213 + 42 * (j % 2), top + 13 + 34 * Math.floor(j / 2), j, slot, ctx, shape);
+  // past ten (the longest tutorials use 14): one more row under the drawing, spares to its end
+  let y = top + art + 8;
+  if (n > 10) {
+    for (let j = 10; j < 18; j++) s += tutorialSpot(30 + 32.6 * (j - 10), y + 12, j, slot, ctx, shape);
+    y += 40;
+  }
+  s += rect(12, y, w - 24, h - 22 - y, 8, 0.8) + T(19, y + 9.5, 'Blend  ·  pattern test', 5.6, LABEL, { fill: '#555' });
+  s += labelLine(12, h - 9, 'Notes', w - 12, 7);
   return s;
 }
 

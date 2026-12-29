@@ -1,5 +1,5 @@
 -- =====================================================================
--- Color Grimoire — update 043: my Color Catalog — run once; safe to re-run
+-- Color Grimoire — update 045: my Color Catalog — run once; safe to re-run
 --   • a private place for the palettes from my Color Catalog and Companion PDFs,
 --     apart from my Palettes. Only I can see it: there is no sharing switch
 --   • which pencils of a brand I have, for when I own a smaller set than its list
