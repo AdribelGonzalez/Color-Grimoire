@@ -27,6 +27,7 @@ import { closeness, dE, labOf, loadMarkers, missingOf, plain, swapToSet, tableMi
 import type { Lab } from '@/lib/color';
 import type { FromFriend } from '@/lib/sharing';
 import { FromTag, MineOrShared, ShareSwitch } from '@/components/Share';
+import { TutorialsView } from './TutorialsView';
 import { BySet, CardSvg, ColBtn, LibModal, ModeChips, NeedsUpdate, SetBadge, SetBar, Spots, SrcChips, addCard, colId, poolOf, useCardStyle, useToastBar, type Toast } from './common';
 
 export type Maker = { kind: 'pic'; p: Pattern | null; pal?: string } | { kind: 'make'; p: Pattern | null; spec?: PSpec; name?: string; src?: string; was?: Record<string, string>; pal?: string };
@@ -49,6 +50,10 @@ export function PatternsView() {
   const { ctx, mode } = useCardStyle();
   const { node: toastNode, show: toast } = useToastBar();
   const [whose, setWhose] = useState<'mine' | 'shared'>('mine');
+  // my patterns, or the tutorials from my tutorial books (/patterns#tutorials opens them)
+  const [tab, setTab] = useState<'patterns' | 'tutorials'>('patterns');
+  useEffect(() => { if (location.hash === '#tutorials') setTab('tutorials'); }, []);
+  const pickTab = (t: 'patterns' | 'tutorials') => { setTab(t); try { history.replaceState(null, '', t === 'tutorials' ? '#tutorials' : location.pathname + location.search); } catch {} };
   const [friends, setFriends] = useState<FromFriend<Pattern>[]>([]);
 
   useEffect(() => { loadPatterns().then(setList).catch((e) => setErr(e instanceof Error ? e.message : String(e))); }, []);
@@ -114,6 +119,11 @@ export function PatternsView() {
     <>
       <PageHead eyebrow="Your library" title="Patterns" />
       <main className="wrap">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Patterns or tutorials">
+          <button type="button" className="mode" aria-pressed={tab === 'patterns'} onClick={() => pickTab('patterns')}>🧵 My patterns</button>
+          <button type="button" className="mode" aria-pressed={tab === 'tutorials'} onClick={() => pickTab('tutorials')}>🎓 Tutorials</button>
+        </div>
+        {tab === 'tutorials' ? <TutorialsView toast={toast} /> : (
         <section className="card grid gap-2">
           <div className="lb-head">
             <div><h2>Pattern library</h2></div>
@@ -176,6 +186,7 @@ export function PatternsView() {
             </>
           )}
         </section>
+        )}
       </main>
       {maker && m && maker.kind === 'pic' && <PictureImport p={maker.p} pal={maker.pal} m={m} set={set} ctx={ctx} toast={toast} onClose={() => setMaker(null)} onSaved={saved} onDelete={remove} />}
       {maker && m && maker.kind === 'make' && <PatternMaker start={maker} m={m} set={set} ctx={ctx} toast={toast} onClose={() => setMaker(null)} onSaved={saved} onDelete={remove} />}

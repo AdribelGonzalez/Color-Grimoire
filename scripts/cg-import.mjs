@@ -5,11 +5,13 @@
 //   node scripts/cg-import.mjs palettes palettes.json             → [{name, codes, tags?, notes?, source_url?, system?, shared?}] (039; 040 adds "append": true and "line": "Kahuku 120")
 //   node scripts/cg-import.mjs page <bookId> <file> [page#] [tag,tag…]
 //   node scripts/cg-import.mjs pattern pattern.json             → {name, square, wide?, codes, found?, tags?, link?, line?} (042; square/wide = cropped picture files)
-// Palettes and patterns whose name I already have are skipped.
+//   node scripts/cg-import.mjs tutorials <folder> [first-last]  → a tutorial book's folder: tutorials.json and its pictures (044; made by
+//                                                                   tutorial_export.py in Ohuhu Templates). "1-6" saves only those, to try it out.
+// Palettes and patterns whose name I already have are skipped, and so are tutorials I already have.
 // Blends whose spots match one already saved (same codes, same order) are skipped.
 // Tags are saved as given: broaden them first with src/lib/tagGroups.ts if needed.
 import { readFileSync } from 'node:fs';
-import { extname } from 'node:path';
+import { extname, join } from 'node:path';
 
 const url = process.env.CG_SUPABASE_URL?.replace(/\/$/, '');
 const anon = process.env.CG_SUPABASE_ANON_KEY;
@@ -56,6 +58,31 @@ if (cmd === 'books') {
     return path;
   };
   console.log(await rpc('import_pattern', { p_pattern: { ...p, image_path: await put(square), wide_path: await put(wide) } }));
+} else if (cmd === 'tutorials') {
+  const dir = a[0];
+  const { artist, book, tutorials } = JSON.parse(readFileSync(join(dir, 'tutorials.json'), 'utf8'));
+  const [first, last] = (a[1] ?? '').split('-').map(Number);
+  const todo = tutorials.filter((t) => !a[1] || (t.n >= first && t.n <= (last || first)));
+  const have = new Set(await rpc('import_tutorials_have', {}));
+  const put = async (name) => {
+    const { ext, type } = picType(name);
+    const path = await rpc('import_tutorial_slot', { p_ext: ext });
+    await upload(path, type, join(dir, name));
+    return path;
+  };
+  let added = 0, skipped = 0;
+  for (const t of todo) {
+    if (have.has(t.key)) { skipped++; continue; }
+    const r = await rpc('import_tutorial', {
+      p_tutorial: {
+        key: t.key, name: t.name, book, artist, section: t.section, page: t.page, position: t.n, swatches: t.swatches, colors: t.colors ?? [],
+        steps_path: await put(t.steps), steps_px: t.steps_px, drawing_path: await put(t.drawing), drawing_px: t.drawing_px,
+      },
+    });
+    if (r?.skipped) skipped++; else added++;
+    process.stdout.write(`\r${book}: ${added + skipped} of ${todo.length}`);
+  }
+  console.log(`\n${book}: ${added} added, ${skipped} already there`);
 } else if (cmd === 'page') {
   const [book, file, num, tags] = a;
   const { ext, type } = picType(file);
@@ -67,6 +94,6 @@ if (cmd === 'books') {
   });
   console.log(id);
 } else {
-  console.error('Commands: books [search] | blends <file.json> | palettes <file.json> | pattern <file.json> | page <bookId> <file> [page#] [tags]');
+  console.error('Commands: books [search] | blends <file.json> | palettes <file.json> | pattern <file.json> | tutorials <folder> [first-last] | page <bookId> <file> [page#] [tags]');
   process.exit(1);
 }

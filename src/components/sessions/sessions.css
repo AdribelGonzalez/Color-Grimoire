@@ -128,6 +128,8 @@
 .sb-card svg { box-shadow: none; border-radius: 0; }
 .sb-notes { background: none; box-shadow: none; }
 .sb-photo { display: block; width: 100%; height: 100%; object-fit: cover; border: 2.5px solid var(--ink); border-radius: 14px; background: #fff; }
+/* a tutorial's color steps: the whole picture, on white */
+.sb-photo.sb-steps { object-fit: contain; }
 @media (max-width: 640px) { .sb-body { padding: 1.5px; } .sb-photo { border-width: 1.5px; border-radius: 8px; } }
 .sb-tile:has(.sb-body:focus-visible) { outline: 3px solid #8f6fe8; border-radius: 8px; }
 .sb-tile.sel { outline: 3px solid #8f6fe8; border-radius: 8px; z-index: 2; }
@@ -178,6 +180,8 @@
 .ss-opt[aria-pressed="true"] .tp-check { background: var(--lav-deep); color: #fff; }
 .ss-opt:disabled { opacity: .6; cursor: default; }
 .ss-optpic { width: 46px; flex: none; }
+.ss-tutpic { height: 46px; display: grid; place-items: center; background: #fff; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; }
+.ss-tutpic img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .ss-addbar { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom, 0px)); display: flex; flex-wrap: wrap; gap: 8px; background: var(--card); padding: 10px 0 12px; border-top: 2px dashed var(--lav); }
 .ss-libthumb { flex: none; width: 44px; height: 44px; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; }
 .ss-libthumb svg { display: block; width: 100%; height: 100%; }

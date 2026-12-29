@@ -1,6 +1,6 @@
 'use client';
 // Coloring sessions: a companion board to keep open while coloring. It holds the page palette, inspiration
-// photos, palette cards, blend cards and pattern cards for one session, all in one place. A session only
+// photos, palette cards, blend cards, pattern cards and tutorials for one session, all in one place. A session only
 // points at those things (nothing is copied), so editing a palette, blend or pattern shows up here too.
 // Saved with my account (update 024). Until that update is run, sessions are kept on this device and move
 // into the account the first time the app sees the table.
@@ -8,7 +8,9 @@ import { currentUserId, supabase } from './supabase';
 import { cleanBox, type Box } from './sessionBoard';
 import type { Mode } from './templates/draw';
 
-export type SKind = 'page' | 'insp' | 'palette' | 'blend' | 'pattern';
+/** tsteps / tsheet: the two sides of a tutorial, its color steps (a picture, to follow on screen) and its
+ *  worksheet (the practice drawing and swatches, as on the printed card). A session can hold either or both. */
+export type SKind = 'page' | 'insp' | 'palette' | 'blend' | 'pattern' | 'tsteps' | 'tsheet';
 /** at: where I put it on the board (none = it finds a spot by itself; see sessionBoard) */
 export interface SItem { t: SKind; id: string; at?: Box }
 export interface SPrefs {
@@ -38,7 +40,7 @@ export interface ColoringSession {
 }
 export type SessionPatch = Partial<Pick<ColoringSession, 'name' | 'project_id' | 'items' | 'prefs' | 'notes' | 'opened_at'>>;
 
-export const KINDS: SKind[] = ['page', 'insp', 'palette', 'blend', 'pattern'];
+export const KINDS: SKind[] = ['page', 'insp', 'palette', 'blend', 'pattern', 'tsteps', 'tsheet'];
 const COLS = 'id, name, project_id, items, prefs, notes, opened_at, created_at, updated_at';
 const LS = 'cg-sessions';
 
@@ -193,10 +195,12 @@ export const KIND_LABEL: Record<SKind, [string, string]> = {
   palette: ['palette card', 'palette cards'],
   blend: ['blend card', 'blend cards'],
   pattern: ['pattern card', 'pattern cards'],
+  tsteps: ['tutorial', 'tutorials'],
+  tsheet: ['tutorial worksheet', 'tutorial worksheets'],
 };
 /** "1 page palette · 3 photos · 2 blend cards" */
 export function countsOf(items: SItem[]): string {
-  const short: Record<SKind, [string, string]> = { page: ['page', 'pages'], insp: ['photo', 'photos'], palette: ['palette', 'palettes'], blend: ['blend', 'blends'], pattern: ['pattern', 'patterns'] };
+  const short: Record<SKind, [string, string]> = { page: ['page', 'pages'], insp: ['photo', 'photos'], palette: ['palette', 'palettes'], blend: ['blend', 'blends'], pattern: ['pattern', 'patterns'], tsteps: ['tutorial', 'tutorials'], tsheet: ['worksheet', 'worksheets'] };
   return KINDS.map((k) => {
     const n = items.filter((x) => x.t === k).length;
     return n ? `${n} ${short[k][n === 1 ? 0 : 1]}` : '';

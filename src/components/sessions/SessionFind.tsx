@@ -22,6 +22,7 @@ import { SwatchSheet } from '@/components/SwatchSheet';
 import { Lightbox } from '@/components/Lightbox';
 import { Thumb } from '@/components/Thumb';
 import { inSet, type MSet } from '@/lib/library/markers';
+import { whereOf } from '@/lib/library/tutorials';
 import { photoUrl } from '@/lib/library/patterns';
 import { patternSwatch } from '@/lib/templates/draw';
 import { inkOn, type Preset } from '@/lib/paper';
@@ -191,7 +192,8 @@ export function SessionFind({ src, insp, using, paper, has, onAdd, onCard }: {
     }
     for (const p of src.patterns.values()) if (ok(p.name, p.colors.map((c) => c.code), p.tags)) out.push({ t: 'pattern', id: p.id, name: p.name, kind: `Pattern${p.colors.length ? ` · ${p.colors.length} colors` : ''}`, dots: p.colors.map((c) => c.hex),
       thumb: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">${patternSwatch(p.spec, photoUrl(p.image_path, bumpArt), 0.5, 0.5, 119, 119, 9, false, true)}</svg>` });
-    return out.slice(0, 20);
+    for (const t of src.tutorials.values()) if (ok(t.name, [], [t.section ?? '', t.book, t.artist ?? '', 'tutorial'])) out.push({ t: 'tsteps', id: t.id, name: t.name, kind: `Tutorial · ${whereOf(t)}`, dots: t.colors });
+    return out.slice(0, 24);
   }, [src, toks, art]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nothing = !hex && stash && !othersBusy && !inUse.length && !othersNow.length && !photos.length && !lib.length;
@@ -288,7 +290,7 @@ export function SessionFind({ src, insp, using, paper, has, onAdd, onCard }: {
 
           {lib.length > 0 && (
             <section className="ss-fsec">
-              <h3>Palettes, blends and patterns</h3>
+              <h3>Palettes, blends, patterns and tutorials</h3>
               <ul className="ss-flib">
                 {lib.map((h) => (
                   <li key={h.t + h.id}>

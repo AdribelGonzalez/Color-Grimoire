@@ -686,6 +686,65 @@ export function patternCard(p: PatternSlot, tall: boolean, ctx: Ctx): string {
   return s;
 }
 
+// ------------------------------------------------------------------ tutorial worksheets: a tutorial book's practice drawing, to color on good paper
+export interface TutorialSlot {
+  name: string;
+  /** "Bogiki · How to Color Cozy Things · p. 12" */
+  where: string;
+  /** the blank practice drawing (a picture link); undefined while it loads */
+  art?: string | null;
+  /** how many colors the tutorial uses: they get a number, the rest of the spots are grey spares */
+  n: number;
+  /** my marker for each number, when I've picked them: its code goes under the shape */
+  mine?: (TColor | null)[];
+  /** the book's own color for each number, when it prints them: a small dot beside the number (never in black & white) */
+  book?: string[];
+}
+export const TUTORIAL_W = 288, TUTORIAL_H = 378;
+const SPARE = '#a8a8a8';
+/** One worksheet swatch: the shape, its number, and a line for the code (or my marker's code). Spares are grey. */
+function tutorialSpot(cx: number, cy: number, j: number, p: TutorialSlot, ctx: Ctx, shape: string): string {
+  const used = j < p.n, mine = used ? p.mine?.[j] : null, ink = used ? '#000' : SPARE, sz = 19.5, k = sz / 24, half = 15;
+  const fill = mine && !isBW(ctx.mode) ? mine.hex : 'none', f = FONTS[ctx.font];
+  let s = `<g transform="translate(${n2(cx - 12 * k)},${n2(cy - 12 * k)}) scale(${k.toFixed(4)})">${shapePaths(shape, fill, STROKE, ink)}</g>`;
+  if (used) {
+    s += T(cx - 17.5, cy - 6.5, String(j + 1), 5.4, NUMF);
+    const dot = p.book?.[j];
+    if (dot && !isBW(ctx.mode)) s += `<circle cx="${n2(cx + 14.5)}" cy="${n2(cy - 8)}" r="3" fill="${dot}" stroke="#000" stroke-width="0.5"/>`;
+  }
+  if (mine?.code) s += T(cx, cy + 17.5, mine.code, fit(mine.code, half * 2 + 6, 7.8, f), f, { anchor: 'middle' });
+  else s += `<line x1="${n2(cx - half)}" y1="${n2(cy + 17)}" x2="${n2(cx + half)}" y2="${n2(cy + 17)}" stroke="${ink}" stroke-width="0.75" stroke-dasharray="0 2.1" stroke-linecap="round"/>`;
+  return s;
+}
+/** Tutorial worksheet: a big spot (4 × 5.25 in). The practice drawing at about the book's own size, ten swatch
+ *  spots beside it (more go in a row under it), and a box for blend and pattern tests. No color steps: those stay
+ *  on the screen. One shape per card, so a sheet of worksheets isn't all flowers. */
+export function tutorialCard(p: TutorialSlot | null, ctx: Ctx, seed = 0): string {
+  const w = TUTORIAL_W, h = TUTORIAL_H, f = FONTS[ctx.font], art = 170, top = 37;
+  const shape = ctx.assign[seed % Math.max(1, ctx.assign.length)] ?? 'flower';
+  let s = '';
+  if (p?.name) {
+    const lx = 12 + ratio('Tutorial', LABEL) * 7.8 + 5;
+    s += T(12, 19.6, 'Tutorial', 7.8) + dots(lx - 1, 20.3, w - 12, 20.3) + T(lx + 1, 18.4, p.name, fit(p.name, w - 14 - lx, 12.5, f), f);
+    s += T(w - 12, 30, p.where, fit(p.where, w - 24, 5.8, LABEL), LABEL, { anchor: 'end', fill: '#555' });
+  } else s += labelLine(12, 19.6, 'Tutorial', w - 12, 7.8) + labelLine(12, 30.5, 'Book', w - 12, 6.5);
+  // the drawing: in the book it has no frame, so none here either (a blank card gets one, to draw in)
+  if (p?.art) s += `<image href="${esc(p.art)}" x="12" y="${top}" width="${art}" height="${art}" preserveAspectRatio="xMidYMid meet"/>`;
+  else if (!p) s += rect(12, top, art, art, 8, 0.8);
+  const n = p ? Math.max(0, p.n) : 0, slot: TutorialSlot = p ?? { name: '', where: '', n: 0 };
+  // ten spots beside the drawing, two across
+  for (let j = 0; j < 10; j++) s += tutorialSpot(213 + 42 * (j % 2), top + 13 + 34 * Math.floor(j / 2), j, slot, ctx, shape);
+  // past ten (the longest tutorials use 14): one more row under the drawing, spares to its end
+  let y = top + art + 8;
+  if (n > 10) {
+    for (let j = 10; j < 18; j++) s += tutorialSpot(30 + 32.6 * (j - 10), y + 12, j, slot, ctx, shape);
+    y += 40;
+  }
+  s += rect(12, y, w - 24, h - 22 - y, 8, 0.8) + T(19, y + 9.5, 'Blend  ·  pattern test', 5.6, LABEL, { fill: '#555' });
+  s += labelLine(12, h - 9, 'Notes', w - 12, 7);
+  return s;
+}
+
 // ------------------------------------------------------------------ filling a sheet's empty squares
 /** The blank card a sheet's empty squares get, and the biggest it may be, in squares: 1 small, 2 tall, 4 big (2 × 2). */
 export type GapKind = 'card' | 'pattern' | 'blend' | 'page';
