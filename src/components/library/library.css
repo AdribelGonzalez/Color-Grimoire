@@ -16,6 +16,11 @@
 .lb-spots i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--ink); display: inline-block; }
 .lb-spots .empty i { border-style: dashed; background: #fff; }
 .lb-thumb svg { width: 100%; height: auto; display: block; }
+button.lb-thumb { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+/* the colors under a pattern opened big: always on the dark viewer, so fixed light text */
+.lb-under .lb-spots { justify-content: center; gap: 8px 14px; font-size: 1rem; color: #fffbf3; }
+.lb-under .lb-spots span { gap: 6px; }
+.lb-under .lb-spots i { width: 30px; height: 30px; border: 2px solid #fffbf3; }
 .lb-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 12px; }
 .lb-ways > div { border: 2px dashed var(--lav); border-radius: 14px; background: var(--field); padding: 8px 12px; font-size: .84rem; color: var(--ink-soft); }
 .lb-ways b { display: block; font-family: var(--font-display); font-size: 1.2rem; color: var(--ink); }

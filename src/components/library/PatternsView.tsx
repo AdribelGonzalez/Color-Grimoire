@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { Palette as PaletteIcon, Pencil } from 'lucide-react';
 import { BasketAdd } from '@/components/Basket';
 import { InspirationBoard } from '@/components/InspirationBoard';
+import { Lightbox } from '@/components/Lightbox';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorNote, Loading, PageHead, useAsync } from '@/components/ui';
 import { loadBitmap } from '@/lib/image';
@@ -45,6 +46,7 @@ export function PatternsView() {
   const [menu, setMenu] = useState(false);
   const [view, setView] = useView('patterns');
   const [maker, setMaker] = useState<Maker | null>(null);
+  const [big, setBig] = useState<string | null>(null);
   const [, setArtV] = useState(0);
   const bump = useCallback(() => setArtV((v) => v + 1), []);
   const { ctx, mode } = useCardStyle();
@@ -112,6 +114,11 @@ export function PatternsView() {
   const tagList = [...new Map((list ?? []).flatMap((p) => p.tags).map((t) => [tagKey(t), t] as [string, string])).values()].sort((a, b) => a.localeCompare(b));
   const hasTags = (p: Pattern) => ft.every((t) => p.tags.some((x) => tagKey(x) === tagKey(t)));
   const shown = (list ?? []).filter((p) => (f === 'all' || p.source === f) && hasTags(p));
+  const edit = (p: Pattern) => setMaker(p.spec ? { kind: 'make', p } : { kind: 'pic', p });
+  // the big viewer goes through the patterns in the order they're listed (BySet puts the ones I can make first)
+  const canMake = (p: Pattern) => !set || !missingOf(p.colors, set).length;
+  const viewing: Pattern[] = whose === 'shared' ? friends : [...shown.filter(canMake), ...(cw.hide ? [] : shown.filter((p) => !canMake(p)))];
+  const bigAt = viewing.findIndex((p) => p.id === big);
   const active = (f !== 'all' ? 1 : 0) + ft.length + (set ? 1 : 0);
   const cnt = (k: string) => (list ?? []).filter((p) => k === 'all' || p.source === k).length;
 
@@ -137,7 +144,7 @@ export function PatternsView() {
           {whose === 'shared' ? (
             !friends.length ? <p className="sub">Nothing shared yet</p> : (
               <div className="lb-grid one">
-                {friends.map((p) => <PatternTile key={p.id} p={p} set={set} photo={photoUrl(p.image_path, bump)} friend={p.owner_name} onCopy={() => copy(p)} onPalette={() => toPalette(p)} />)}
+                {friends.map((p) => <PatternTile key={p.id} p={p} set={set} photo={photoUrl(p.image_path, bump)} friend={p.owner_name} onView={() => setBig(p.id)} onCopy={() => copy(p)} onPalette={() => toPalette(p)} />)}
               </div>
             )
           ) : missingTable ? <NeedsUpdate what="Patterns" /> : err ? <ErrorNote error={err} /> : !list || !m ? <Loading what="your patterns" /> : (
@@ -173,7 +180,7 @@ export function PatternsView() {
                 <div className={`lb-grid ${view === 'grid' ? 'two' : 'one'}`}>
                   <BySet list={shown} colsOf={(p) => p.colors} set={set} hide={cw.hide} onShow={() => setCw({ hide: false })} what="patterns"
                     tile={(p) => <PatternTile key={p.id} p={p} set={set} photo={photoUrl(p.image_path, bump)} onShared={(on) => setList((l) => (l ?? []).map((x) => (x.id === p.id ? { ...x, shared: on } : x)))}
-                      onTap={view === 'grid' ? () => setMaker(p.spec ? { kind: 'make', p } : { kind: 'pic', p }) : undefined} onEdit={() => setMaker(p.spec ? { kind: 'make', p } : { kind: 'pic', p })} onPalette={() => toPalette(p)}
+                      onTap={view === 'grid' ? () => setBig(p.id) : undefined} onView={() => setBig(p.id)} onEdit={() => edit(p)} onPalette={() => toPalette(p)}
                       
                       onSwap={() => {
                         if (!set) return;
@@ -188,6 +195,16 @@ export function PatternsView() {
         </section>
         )}
       </main>
+      {bigAt >= 0 && (
+        <Lightbox
+          items={viewing.map((p) => ({ id: p.id, path: p.image_path ?? '', caption: p.name, art: swatchSvg(p, photoUrl(p.image_path, bump)) }))}
+          index={bigAt}
+          onIndex={(i) => setBig(viewing[i].id)}
+          onClose={() => setBig(null)}
+          under={() => <div className="lb-under"><Spots cols={viewing[bigAt].colors} /></div>}
+          actions={whose === 'shared' ? undefined : () => <button className="btn icon" aria-label="Edit" title="Edit" onClick={() => { setBig(null); edit(viewing[bigAt]); }}><Pencil size={18} /></button>}
+        />
+      )}
       {maker && m && maker.kind === 'pic' && <PictureImport p={maker.p} pal={maker.pal} m={m} set={set} ctx={ctx} toast={toast} onClose={() => setMaker(null)} onSaved={saved} onDelete={remove} />}
       {maker && m && maker.kind === 'make' && <PatternMaker start={maker} m={m} set={set} ctx={ctx} toast={toast} onClose={() => setMaker(null)} onSaved={saved} onDelete={remove} />}
       {toastNode}
@@ -195,14 +212,16 @@ export function PatternsView() {
   );
 }
 
-function PatternTile({ p, set, photo, onTap, onEdit, onPalette, onSwap, onShared, friend, onCopy }: {
-  p: Pattern; set: MSet | null; photo: string | null | undefined; onTap?: () => void; onEdit?: () => void; onPalette?: () => void; onAdd?: () => void; onSwap?: () => void;
+const swatchSvg = (p: Pattern, photo: string | null | undefined) => `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">${patternSwatch(p.spec, photo, 0.5, 0.5, 119, 119, 9, false, true)}</svg>`;
+
+function PatternTile({ p, set, photo, onTap, onView, onEdit, onPalette, onSwap, onShared, friend, onCopy }: {
+  p: Pattern; set: MSet | null; photo: string | null | undefined; onTap?: () => void; onView?: () => void; onEdit?: () => void; onPalette?: () => void; onAdd?: () => void; onSwap?: () => void;
   onShared?: (on: boolean) => void; friend?: string; onCopy?: () => void;
 }) {
   const miss = set ? missingOf(p.colors, set).length : 0;
   return (
     <div className={`lb-tile${miss ? ' dim' : ''}`} onClick={onTap}>
-      <div className="lb-thumb" dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">${patternSwatch(p.spec, photo, 0.5, 0.5, 119, 119, 9, false, true)}</svg>` }} />
+      <button className="lb-thumb" aria-label={`View ${p.name}`} onClick={onView} dangerouslySetInnerHTML={{ __html: swatchSvg(p, photo) }} />
       <b>{p.name}</b>
       <small>{FROM_TXT[p.source]}{p.link ? ` · 🔗 ${shortLink(p.link)}` : ''}{p.tags.length ? ' · ' + p.tags.join(', ') : ''}</small>
       <Spots cols={p.colors} />
