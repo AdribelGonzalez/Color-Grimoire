@@ -17,7 +17,7 @@ import { loadPaperPresets, PRESETS } from '@/lib/paper';
 import { MEDIA, mediumLabel } from '@/lib/data';
 import { loadInspirations, type Inspiration } from '@/lib/inspiration';
 import { Lightbox, type LightboxItem } from '@/components/Lightbox';
-import { usePictureUrls, whereOf, type Tutorial } from '@/lib/library/tutorials';
+import { tilePic, usePictureUrls, whereOf, type Tutorial } from '@/lib/library/tutorials';
 import { Thumb } from '@/components/Thumb';
 import { ErrorNote, Loading, lockScroll, PageHead, Sheet, useAsync, useToast } from '@/components/ui';
 import { signedUrl, supabase } from '@/lib/supabase';
@@ -586,7 +586,7 @@ function optionsFor(kind: SKind, src: Sources, insp: Inspiration[]): Opt[] {
     case 'palette': return src.palettes.filter((p) => p.key.startsWith('p:')).map((p) => ({ id: p.key.slice(2), name: p.name, sub: `${p.colors.length} colors`, dots: dots(p.colors) }));
     case 'blend': return [...src.blends.values()].map((b) => ({ id: b.id, name: b.name, sub: `${b.colors.filter(Boolean).length} colors`, dots: dots(b.colors) }));
     case 'pattern': return [...src.patterns.values()].map((p) => ({ id: p.id, name: p.name, sub: p.colors.length ? `${p.colors.length} colors` : undefined, dots: dots(p.colors), pic: p.image_path }));
-    case 'tsteps': case 'tsheet': return [...src.tutorials.values()].map((t) => ({ id: t.id, name: t.name, sub: [t.section, whereOf(t)].filter(Boolean).join(' · '), pic: t.drawing_path }));
+    case 'tsteps': case 'tsheet': return [...src.tutorials.values()].map((t) => ({ id: t.id, name: t.name, sub: [t.section, whereOf(t)].filter(Boolean).join(' · '), pic: tilePic(t, src) }));
   }
 }
 const NONE: Record<SKind, [string, string]> = {

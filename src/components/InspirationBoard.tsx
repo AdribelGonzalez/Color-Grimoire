@@ -5,7 +5,7 @@
 // Uploads are compressed on the phone (viewing copy + tiny grid preview) before they're stored.
 import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
-import { Blend, Check, ImagePlus, Link2, Link2Off, MapPin, Palette as PaletteIcon, Pencil, Shapes, Sparkles, Trash2, Users } from 'lucide-react';
+import { GraduationCap, Blend, Check, ImagePlus, Link2, Link2Off, MapPin, Palette as PaletteIcon, Pencil, Shapes, Sparkles, Trash2, Users } from 'lucide-react';
 import { BasketAdd } from './Basket';
 import { FilterBar, FilterGroup } from './FilterBar';
 import { useView } from './ViewToggle';
@@ -15,6 +15,9 @@ import {
   unlinkInspiration, updateInspiration, type Inspiration, type InspLink, type LinkKind, type LinkOption, type LinkTarget,
 } from '@/lib/inspiration';
 import { CATEGORIES, categoryLabel, tagSuggestions } from '@/lib/tags';
+import { isLink, webTutorialsReady } from '@/lib/library/tutorials';
+import { TopModal } from '@/components/library/DrawingPicker';
+import { TutorialForm } from '@/components/library/TutorialForm';
 import { Thumb } from './Thumb';
 import { FromTag, ShareSwitch } from './Share';
 import { Picker } from './Picker';
@@ -417,6 +420,8 @@ function EditSheet({ it, onClose, onSaved, onDelete }: { it: Inspiration; onClos
   const [shared, setShared] = useState(it.shared !== false);
   const sugg = useAsync(() => tagSuggestions());
   const [busy, setBusy] = useState(false);
+  // a tutorial saved here earlier can move to Patterns > Tutorials (its link opens from there, and it gets a worksheet)
+  const [moving, setMoving] = useState(false);
   async function save() {
     setBusy(true);
     try {
@@ -443,9 +448,24 @@ function EditSheet({ it, onClose, onSaved, onDelete }: { it: Inspiration; onClos
         <ShareSwitch table="inspirations" id={it.id} shared={shared} what="this screenshot" onChange={setShared} />
         <div className="flex flex-wrap justify-between gap-2">
           <button className="btn" onClick={onDelete}><Trash2 size={16} /> Delete</button>
-          <button className="btn primary" disabled={busy} onClick={save}>Save</button>
+          <span className="flex flex-wrap gap-2">
+            {webTutorialsReady() && <button className="btn" disabled={busy} onClick={() => setMoving(true)}><GraduationCap size={16} /> Move to Tutorials</button>}
+            <button className="btn primary" disabled={busy} onClick={save}>Save</button>
+          </span>
         </div>
       </div>
+      {moving && (
+        <TopModal title="Move to Tutorials" onClose={() => setMoving(false)}>
+          <TutorialForm saveLabel="Move to Tutorials" say={toast} onCancel={() => setMoving(false)}
+            start={{ link: isLink(source) ? source.trim() : '', name: note.trim().slice(0, 80), by: isLink(source) ? '' : source.trim(), tags, path: it.image_path }}
+            onSaved={async (t) => {
+              // it lives in Tutorials now (with its own copy of the picture), so it leaves the board
+              try { await deleteInspiration(it); } catch { /* it stays here too; nothing is lost */ }
+              toast(`Moved ${t.name} to Patterns > Tutorials 🎓`);
+              onSaved();
+            }} />
+        </TopModal>
+      )}
     </Sheet>
   );
 }

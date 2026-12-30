@@ -161,3 +161,23 @@ p.lb-div { font-family: var(--font-body, inherit); font-weight: 400; font-size: 
 .tu-vfoot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
 .tu-sides { display: flex; gap: 4px; }
 @media (orientation: portrait) { .tu-stage.both { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* ---- choosing a worksheet's drawing, and the windows that sit on top of everything ---- */
+.dp-modal { z-index: 70; }
+.dp-box { grid-template-rows: auto minmax(0, 1fr); width: min(900px, 100%); }
+.dp-body { overflow: auto; overscroll-behavior: contain; padding: 4px 18px 18px; display: grid; gap: 12px; align-content: start; }
+.dp-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.dp-opt { border: 2.5px solid var(--ink); border-radius: 14px; background: var(--field); padding: 8px 10px; display: grid; gap: 1px; text-align: left; color: var(--ink); }
+.dp-opt b { font-family: var(--font-display); font-size: 1.15rem; line-height: 1.1; }
+.dp-opt small { font-size: .76rem; color: var(--ink-soft); }
+.dp-opt[aria-pressed="true"], .dp-tile[aria-pressed="true"] { background: var(--lav-soft); box-shadow: 0 0 0 3px var(--lav-deep); }
+.dp-own { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 2px dashed var(--ink-soft); border-radius: 14px; padding: 8px 10px; }
+.dp-own > b { font-family: var(--font-display); font-size: 1.15rem; }
+.dp-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.dp-cell { position: relative; min-width: 0; display: grid; }
+.dp-tile b { font-size: .98rem; }
+.dp-pic { aspect-ratio: 1; }
+.dp-del { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; }
+.tu-vbar .btn.icon { flex: none; }
+@media (max-width: 720px) { .dp-modal { padding: 0; place-items: stretch; } .dp-box { width: 100% !important; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; box-shadow: none; } }
+@media (max-width: 480px) { .dp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

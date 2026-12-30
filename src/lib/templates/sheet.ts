@@ -5,14 +5,14 @@ import { ownerNames } from '@/lib/sharing';
 import { currentUserId, supabase } from '@/lib/supabase';
 import {
   BLEND_MAX, BLEND_MIN, CARD_SIZES, DEFAULT_GAP_FILL, DEFAULT_SET, FONTS, GAP_CARDS, MODES, PAGE_MODES, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SH, blankPage, blendCard, blendGroups, blendN, blendSpots, gapSizeFor, pagePalette, paletteCard, patternCard, tutorialCard,
-  type BlendGroup, type Ctx, type Theme, type GapFill, type GapKind, type FontKey, type Match, type Mode, type PaperKey, type PatSpec, type TColor,
+  type BlendGroup, type Ctx, type Theme, type GapFill, type GapKind, type FontKey, type Match, type Mode, type PaperKey, type PatSpec, type TColor, type TutorialSlot,
 } from './draw';
 import { de00, hexToLab, level } from '@/lib/color';
 import { inkOn } from '@/lib/paper';
 import { planArt, type Sources, type TPalette, type TPlan } from './sources';
 import { photoUrl } from '@/lib/library/patterns';
 import { combineSets, missingOf, setOf, swapToSet, type LColor, type MSet } from '@/lib/library/markers';
-import { whereOf } from '@/lib/library/tutorials';
+import { artName, artOf, whereOf, type Tutorial } from '@/lib/library/tutorials';
 
 export type Span = [number, number];
 export interface Pos { s: number; c: number; r: number }
@@ -49,6 +49,8 @@ export interface Item {
   pad?: boolean;
   /** blend card on a coloring session's board: just the blend, its colors and the set (never on a print sheet) */
   compact?: boolean;
+  /** tutorial worksheet: the drawing this card prints with, when it isn't the tutorial's usual one (see artOf) */
+  art?: string;
   /** the set I'm coloring this card with (a set id from "I'm coloring with"; a coloring session can give
    *  several, comma-separated): every color the set doesn't have becomes my closest marker in it. None = the
    *  colors as they were planned. */
@@ -173,7 +175,8 @@ function baseInfo(it: Item, src: Sources | null): Info {
     }
     case 'tutorial': {
       const t = it.ref ? src?.tutorials.get(it.ref) : undefined;
-      return { title: t?.name ?? 'Tutorial', label: `${t?.name ?? 'A'} tutorial worksheet`, what: `Tutorial worksheet · ${t ? `${t.swatches} colors · ${whereOf(t)}` : 'from your tutorials'}`, span, ok: !!t || !src?.tutLoaded };
+      const art = t && src && it.art ? ` · drawing: ${artName(artOf(t, it.art, src)).toLowerCase()}` : '';
+      return { title: t?.name ?? 'Tutorial', label: `${t?.name ?? 'A'} tutorial worksheet`, what: `Tutorial worksheet · ${t ? `${t.swatches} colors · ${whereOf(t)}${art}` : 'from your tutorials'}`, span, ok: !!t || !src?.tutLoaded };
     }
     case 'blankPage':
       return { title: 'Blank page palette', label: `blank page palette (${it.n} spots)`, what: `${it.n} empty spots and a box for the page, to fill in by hand`, span, ok: true };
@@ -223,15 +226,23 @@ export function drawItem(it: Item, src: Sources | null, ctx: Ctx, onArt: () => v
     }
     case 'tutorial': {
       const t = it.ref ? src?.tutorials.get(it.ref) : undefined;
-      if (!t) return tutorialCard(null, c);
+      if (!t || !src) return tutorialCard(null, c);
       // its shape follows its place in the book, so a sheet of worksheets isn't all one shape
-      return tutorialCard({ name: t.name, where: whereOf(t), art: photoUrl(t.drawing_path, onArt), n: t.swatches, mine: t.my_colors, book: t.colors }, c, t.position);
+      return tutorialCard(tutorialSlot(t, it.art, src, onArt), c, t.position);
     }
     case 'blankPage':
       return blankPage(it.n ?? 16, c);
     case 'blankPattern':
       return patternCard({ name: '', spec: null, colors: Array<null>(it.n ?? 4).fill(null), blank: true }, !!it.tall, c);
   }
+}
+/** A tutorial's worksheet, with the drawing chosen for it: this card's own choice, else the tutorial's. */
+export function tutorialSlot(t: Tutorial, pick: string | null | undefined, lib: Pick<Sources, 'tutorials' | 'drawings'>, onArt: () => void): TutorialSlot {
+  const a = artOf(t, pick, lib);
+  return {
+    name: t.name, where: whereOf(t), n: t.swatches, mine: t.my_colors, book: t.colors,
+    ...(a.kind === 'pic' ? { art: photoUrl(a.path, onArt) } : a.kind === 'none' ? { noArt: true } : { frame: true }),
+  };
 }
 /** The page card. With a set, the palette and the pins on the page switch together (one page color, one
  *  marker), and Filled shows the page in those markers. Blends on the page get their own groups of colors,
@@ -375,6 +386,7 @@ function clean(raw: unknown): Saved | null {
     if (t.kind === 'pattern' && t.empty) it.empty = true;
     if (t.kind === 'page' && t.pad) it.pad = true;
     if (takesSet(t.kind) && typeof t.set === 'string' && t.set) it.set = t.set;
+    if (t.kind === 'tutorial' && typeof t.art === 'string' && t.art) it.art = t.art;
     if (t.kind === 'blankPage') it.n = Math.max(PAGE_SPOTS[0], Math.min(PAGE_SPOTS[1], Math.round(+(t.n ?? 16)) || 16));
     if (t.kind === 'blankPattern') it.n = Math.max(1, Math.min(PATTERN_SPOTS(!!it.tall), Math.round(+(t.n ?? 4)) || 4));
     const p = t.pos;

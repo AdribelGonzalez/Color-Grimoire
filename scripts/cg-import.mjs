@@ -9,7 +9,9 @@
 //   node scripts/cg-import.mjs companion-have <prismacolor|polychromos> 901,902,…
 //   node scripts/cg-import.mjs tutorials <folder> [first-last]  → a tutorial book's folder: tutorials.json and its pictures (044; made by
 //                                                                   tutorial_export.py in Ohuhu Templates). "1-6" saves only those, to try it out.
-// Palettes and patterns whose name I already have are skipped, and so are tutorials I already have.
+//   node scripts/cg-import.mjs drawings <folder>               → practice drawings for tutorial worksheets (047): drawings.json
+//                                                                   ({artist, drawings: [{n, key, name, book, section, page, file, px, tags}]}) and its pictures
+// Palettes and patterns whose name I already have are skipped, and so are tutorials and practice drawings I already have.
 // Blends whose spots match one already saved (same codes, same order) are skipped.
 // Tags are saved as given: broaden them first with src/lib/tagGroups.ts if needed.
 import { existsSync, readFileSync } from 'node:fs';
@@ -103,6 +105,23 @@ if (cmd === 'books') {
     process.stdout.write(`\r${book}: ${added + skipped} of ${todo.length}`);
   }
   console.log(`\n${book}: ${added} added, ${skipped} already there`);
+} else if (cmd === 'drawings') {
+  const dir = a[0];
+  const { artist, drawings } = JSON.parse(readFileSync(join(dir, 'drawings.json'), 'utf8'));
+  const have = new Set(await rpc('import_drawings_have', {}));
+  let added = 0, skipped = 0;
+  for (const d of drawings) {
+    if (have.has(d.key)) { skipped++; continue; }
+    const { ext, type } = picType(d.file);
+    const path = await rpc('import_tutorial_slot', { p_ext: ext });
+    await upload(path, type, join(dir, d.file));
+    const r = await rpc('import_drawing', {
+      p_drawing: { key: d.key, name: d.name, book: d.book, artist, section: d.section, page: d.page, position: d.n, tags: d.tags ?? [], path, px: d.px },
+    });
+    if (r?.skipped) skipped++; else added++;
+    process.stdout.write(`\rPractice drawings: ${added + skipped} of ${drawings.length}`);
+  }
+  console.log(`\nPractice drawings: ${added} added, ${skipped} already there`);
 } else if (cmd === 'page') {
   const [book, file, num, tags] = a;
   const { ext, type } = picType(file);
@@ -114,6 +133,6 @@ if (cmd === 'books') {
   });
   console.log(id);
 } else {
-  console.error('Commands: books [search] | blends <file.json> | palettes <file.json> | pattern <file.json> | tutorials <folder> [first-last] | companion <file.json> [folder] | companion-have <brand> <codes> | page <bookId> <file> [page#] [tags]');
+  console.error('Commands: books [search] | blends <file.json> | palettes <file.json> | pattern <file.json> | tutorials <folder> [first-last] | drawings <folder> | companion <file.json> [folder] | companion-have <brand> <codes> | page <bookId> <file> [page#] [tags]');
   process.exit(1);
 }
