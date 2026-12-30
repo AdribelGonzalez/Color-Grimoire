@@ -24,13 +24,14 @@ export function BasketAdd({ item, className = 'btn small icon' }: { item: BItem;
   );
 }
 
-const LABEL: Record<BKind, string> = { page: 'Page', bpage: 'Book page', insp: 'Inspiration', palette: 'Palette', blend: 'Blend', pattern: 'Pattern' };
-const PRINTABLE: BKind[] = ['page', 'palette', 'blend', 'pattern'];
+const LABEL: Record<BKind, string> = { page: 'Page', bpage: 'Book page', insp: 'Inspiration', palette: 'Palette', blend: 'Blend', pattern: 'Pattern', tsteps: 'Tutorial', tsheet: 'Tutorial worksheet' };
+const PRINTABLE: BKind[] = ['page', 'palette', 'blend', 'pattern', 'tsteps', 'tsheet'];
 function printCard(x: BItem): Omit<NewItem, 'mode'> | null {
   if (x.t === 'palette') return { kind: 'card', pal: 'p:' + x.id, size: sizeFor(x.hexes?.length || 8) };
   if (x.t === 'page') return { kind: 'page', plan: x.id };
   if (x.t === 'blend') return { kind: 'myBlend', ref: x.id };
   if (x.t === 'pattern') return { kind: 'pattern', ref: x.id };
+  if (x.t === 'tsteps' || x.t === 'tsheet') return { kind: 'tutorial', ref: x.id }; // a tutorial prints as its worksheet
   return null;
 }
 

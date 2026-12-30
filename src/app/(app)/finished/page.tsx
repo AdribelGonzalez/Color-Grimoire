@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { BookOpen, ImagePlus, MapPin, Palette as PaletteIcon, Pencil, Tag, Trophy } from 'lucide-react';
 import { TagsSheet } from '@/components/TagsSheet';
-import { loadFinished, loadFriendFinished, prettyDate, type FinishedPiece } from '@/lib/finished';
+import { loadBefores, loadFinished, loadFriendFinished, prettyDate, type FinishedPiece } from '@/lib/finished';
 import { FromTag, MineOrShared, ShareSwitch } from '@/components/Share';
 import { Thumb } from '@/components/Thumb';
 import { Lightbox } from '@/components/Lightbox';
@@ -18,8 +18,8 @@ const paletteHref = (it: FinishedPiece) =>
 type Filter = 'all' | 'pages' | 'other';
 
 export default function FinishedPage() {
-  const mine = useAsync(() => loadFinished());
-  const friends = useAsync(() => loadFriendFinished());
+  const mine = useAsync(() => loadFinished(), [], 'finished');
+  const friends = useAsync(() => loadFriendFinished(), [], 'finished-friend');
   const [whose, setWhose] = useState<'mine' | 'shared'>('mine');
   const list = whose === 'mine' ? mine : friends;
   const theirs = whose === 'shared';
@@ -30,6 +30,7 @@ export default function FinishedPage() {
   const [lb, setLb] = useState<number | null>(null);
   const [tagging, setTagging] = useState<string | null>(null);
   const all = (list.data ?? []) as (FinishedPiece & { owner_name?: string })[];
+  const befores = useAsync(() => loadBefores(all), [list.data]);
   const books = useMemo(() => [...new Map(all.filter((it) => it.books).map((it) => [it.books!.id, it.books!])).values()].sort((a, b) => a.title.localeCompare(b.title)), [all]);
   const items = all.filter((it) =>
     (filter === 'all' || (filter === 'pages' ? !!it.project_id : !it.project_id)) && (!book || it.book_id === book));
@@ -102,7 +103,7 @@ export default function FinishedPage() {
 
       {lb != null && items[lb] && (
         <Lightbox
-          items={items.map((it) => ({ id: it.id, path: it.image_path, caption: caption(it) }))}
+          items={items.map((it) => ({ id: it.id, path: it.image_path, caption: caption(it), before: befores.data?.get(it.id) }))}
           index={lb}
           onIndex={setLb}
           onClose={() => setLb(null)}

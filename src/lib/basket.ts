@@ -21,7 +21,7 @@ const emit = () => subs.forEach((f) => f());
 function clean(raw: unknown): BItem[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
-  return raw.filter((x): x is BItem => !!x && typeof x.id === 'string' && ['page', 'insp', 'palette', 'blend', 'pattern', 'bpage'].includes(x.t))
+  return raw.filter((x): x is BItem => !!x && typeof x.id === 'string' && ['page', 'insp', 'palette', 'blend', 'pattern', 'tsteps', 'tsheet', 'bpage'].includes(x.t))
     .filter((x) => !seen.has(key(x)) && !!seen.add(key(x)))
     .map((x) => ({ t: x.t, id: x.id, name: String(x.name ?? ''), img: x.img ?? null, hexes: Array.isArray(x.hexes) ? x.hexes.slice(0, 24) : undefined }));
 }

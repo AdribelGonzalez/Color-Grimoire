@@ -4,25 +4,27 @@
 import { ownerNames } from '@/lib/sharing';
 import { currentUserId, supabase } from '@/lib/supabase';
 import {
-  BLEND_MAX, BLEND_MIN, CARD_SIZES, DEFAULT_GAP_FILL, DEFAULT_SET, FONTS, GAP_CARDS, MODES, PAGE_MODES, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SH, blankPage, blendCard, blendGroups, blendN, blendSpots, gapSizeFor, pagePalette, paletteCard, patternCard,
-  type BlendGroup, type Ctx, type Theme, type GapFill, type GapKind, type FontKey, type Match, type Mode, type PaperKey, type PatSpec, type TColor,
+  BLEND_MAX, BLEND_MIN, CARD_SIZES, DEFAULT_GAP_FILL, DEFAULT_SET, FONTS, GAP_CARDS, MODES, PAGE_MODES, PAGE_SPOTS, PAPERS, PATTERN_SPOTS, SH, blankPage, blendCard, blendGroups, blendN, blendSpots, gapSizeFor, pagePalette, paletteCard, patternCard, tutorialCard,
+  type BlendGroup, type Ctx, type Theme, type GapFill, type GapKind, type FontKey, type Match, type Mode, type PaperKey, type PatSpec, type TColor, type TutorialSlot,
 } from './draw';
 import { de00, hexToLab, level } from '@/lib/color';
 import { inkOn } from '@/lib/paper';
 import { planArt, type Sources, type TPalette, type TPlan } from './sources';
 import { photoUrl } from '@/lib/library/patterns';
 import { combineSets, missingOf, setOf, swapToSet, type LColor, type MSet } from '@/lib/library/markers';
+import { artName, artOf, whereOf, type Tutorial } from '@/lib/library/tutorials';
 
 export type Span = [number, number];
 export interface Pos { s: number; c: number; r: number }
 /**
  * Card kinds: palette cards, a palette's blend families, page palettes, blank cards, and from the
  * libraries a blend I made or saved (myBlend) and a pattern card (small, or tall), plus a blank pattern card
- * and a blank page palette (blankPage). A card with no spot (pos null) is in the basket.
+ * and a blank page palette (blankPage), and a tutorial's worksheet (tutorial: its practice drawing, numbered
+ * swatches and a test box; big). A card with no spot (pos null) is in the basket.
  * A new kind needs: spanOf, infoOf, drawItem, KINDS and clean() below, plus a picker tab in PrintSheet.
  * A saved sheet keeps kinds this version doesn't know in `later`, so an older open tab can't drop them.
  */
-export type Kind = 'card' | 'blend' | 'page' | 'blankCard' | 'blankBlend' | 'myBlend' | 'pattern' | 'blankPattern' | 'blankPage';
+export type Kind = 'card' | 'blend' | 'page' | 'blankCard' | 'blankBlend' | 'myBlend' | 'pattern' | 'blankPattern' | 'blankPage' | 'tutorial';
 export interface Item {
   id: number;
   kind: Kind;
@@ -37,7 +39,7 @@ export interface Item {
   /** blend card: the color family, and how many spots (2 to 12); blank pattern card and blank page palette: how many spots */
   family?: string;
   n?: number;
-  /** blend or pattern id, for cards from the Blends and Patterns libraries */
+  /** blend, pattern or tutorial id, for cards from the Blends and Patterns libraries */
   ref?: string;
   /** pattern card (and blank pattern card): tall (2 squares) instead of small (1 square) */
   tall?: boolean;
@@ -45,6 +47,10 @@ export interface Item {
   empty?: boolean;
   /** page palette: empty spots fill the last row */
   pad?: boolean;
+  /** blend card on a coloring session's board: just the blend, its colors and the set (never on a print sheet) */
+  compact?: boolean;
+  /** tutorial worksheet: the drawing this card prints with, when it isn't the tutorial's usual one (see artOf) */
+  art?: string;
   /** the set I'm coloring this card with (a set id from "I'm coloring with"; a coloring session can give
    *  several, comma-separated): every color the set doesn't have becomes my closest marker in it. None = the
    *  colors as they were planned. */
@@ -56,7 +62,7 @@ export const EMPTY_SHEET: SheetState = { sheets: 1, items: [], next: 1 };
 
 const cellsOf = (w: number, h: number): Span => [Math.round(w / 144), Math.round(h / 189)];
 export function spanOf(it: Pick<Item, 'kind' | 'size' | 'tall'>): Span {
-  if (it.kind === 'page' || it.kind === 'blankPage') return [2, 2];
+  if (it.kind === 'page' || it.kind === 'blankPage' || it.kind === 'tutorial') return [2, 2];
   if (it.kind === 'blend' || it.kind === 'blankBlend' || it.kind === 'myBlend') return [1, 2];
   if (it.kind === 'pattern' || it.kind === 'blankPattern') return it.tall ? [1, 2] : [1, 1];
   const [w, h] = CARD_SIZES[it.size ?? 8] ?? CARD_SIZES[8];
@@ -167,6 +173,11 @@ function baseInfo(it: Item, src: Sources | null): Info {
       const p = it.ref ? src?.patterns.get(it.ref) : undefined;
       return { title: p?.name ?? 'Pattern', label: `${p?.name ?? 'A'} pattern card`, what: `Pattern card · ${it.tall ? 'tall' : 'small'}${it.empty ? ' · empty color spots' : ''}${p?.image_path ? ' · the picture prints in color' : ''}`, span, ok: !!p || !src?.libLoaded };
     }
+    case 'tutorial': {
+      const t = it.ref ? src?.tutorials.get(it.ref) : undefined;
+      const art = t && src && it.art ? ` · drawing: ${artName(artOf(t, it.art, src)).toLowerCase()}` : '';
+      return { title: t?.name ?? 'Tutorial', label: `${t?.name ?? 'A'} tutorial worksheet`, what: `Tutorial worksheet · ${t ? `${t.swatches} colors · ${whereOf(t)}${art}` : 'from your tutorials'}`, span, ok: !!t || !src?.tutLoaded };
+    }
     case 'blankPage':
       return { title: 'Blank page palette', label: `blank page palette (${it.n} spots)`, what: `${it.n} empty spots and a box for the page, to fill in by hand`, span, ok: true };
     case 'blankPattern':
@@ -199,7 +210,7 @@ export function drawItem(it: Item, src: Sources | null, ctx: Ctx, onArt: () => v
       const b = it.ref ? src?.blends.get(it.ref) : undefined;
       if (!b) return blendCard(null, 5, c);
       const { colors, foot } = forSet(b.colors, it, src, c);
-      return blendCard({ title: b.name, spots: colors, pal: b.card_label || 'My blend', offset: 0, foot }, 0, c);
+      return blendCard({ title: b.name, spots: colors, pal: b.card_label || 'My blend', offset: 0, foot }, 0, c, it.compact);
     }
     case 'pattern': {
       const p = it.ref ? src?.patterns.get(it.ref) : undefined;
@@ -213,11 +224,25 @@ export function drawItem(it: Item, src: Sources | null, ctx: Ctx, onArt: () => v
       const pic = !it.tall && p.wide_path ? p.wide_path : p.image_path;
       return patternCard({ name: p.name, spec, photo: photoUrl(pic, onArt), colors: it.empty ? colors.map(() => null) : colors, foot: it.empty ? undefined : foot }, !!it.tall, c);
     }
+    case 'tutorial': {
+      const t = it.ref ? src?.tutorials.get(it.ref) : undefined;
+      if (!t || !src) return tutorialCard(null, c);
+      // its shape follows its place in the book, so a sheet of worksheets isn't all one shape
+      return tutorialCard(tutorialSlot(t, it.art, src, onArt), c, t.position);
+    }
     case 'blankPage':
       return blankPage(it.n ?? 16, c);
     case 'blankPattern':
       return patternCard({ name: '', spec: null, colors: Array<null>(it.n ?? 4).fill(null), blank: true }, !!it.tall, c);
   }
+}
+/** A tutorial's worksheet, with the drawing chosen for it: this card's own choice, else the tutorial's. */
+export function tutorialSlot(t: Tutorial, pick: string | null | undefined, lib: Pick<Sources, 'tutorials' | 'drawings'>, onArt: () => void): TutorialSlot {
+  const a = artOf(t, pick, lib);
+  return {
+    name: t.name, where: whereOf(t), n: t.swatches, mine: t.my_colors, book: t.colors,
+    ...(a.kind === 'pic' ? { art: photoUrl(a.path, onArt) } : a.kind === 'none' ? { noArt: true } : { frame: true }),
+  };
 }
 /** The page card. With a set, the palette and the pins on the page switch together (one page color, one
  *  marker), and Filled shows the page in those markers. Blends on the page get their own groups of colors,
@@ -324,7 +349,7 @@ export interface Saved {
 }
 export const DEFAULT_SAVED: Saved = { v: 1, savedAt: 0, style: DEFAULT_STYLE, paper: 'letter', fillGaps: true, gapFill: DEFAULT_GAP_FILL, sample: { pal: null, plan: null }, sheet: EMPTY_SHEET };
 
-const KINDS: Kind[] = ['card', 'blend', 'page', 'blankCard', 'blankBlend', 'myBlend', 'pattern', 'blankPattern', 'blankPage'];
+const KINDS: Kind[] = ['card', 'blend', 'page', 'blankCard', 'blankBlend', 'myBlend', 'pattern', 'blankPattern', 'blankPage', 'tutorial'];
 const isMode = (m: unknown): m is Mode => typeof m === 'string' && m in PAGE_MODES;
 /** Accept only what this version understands, so an odd saved value can't break the page. */
 function clean(raw: unknown): Saved | null {
@@ -361,6 +386,7 @@ function clean(raw: unknown): Saved | null {
     if (t.kind === 'pattern' && t.empty) it.empty = true;
     if (t.kind === 'page' && t.pad) it.pad = true;
     if (takesSet(t.kind) && typeof t.set === 'string' && t.set) it.set = t.set;
+    if (t.kind === 'tutorial' && typeof t.art === 'string' && t.art) it.art = t.art;
     if (t.kind === 'blankPage') it.n = Math.max(PAGE_SPOTS[0], Math.min(PAGE_SPOTS[1], Math.round(+(t.n ?? 16)) || 16));
     if (t.kind === 'blankPattern') it.n = Math.max(1, Math.min(PATTERN_SPOTS(!!it.tall), Math.round(+(t.n ?? 4)) || 4));
     const p = t.pos;

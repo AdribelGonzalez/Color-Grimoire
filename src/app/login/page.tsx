@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { forgetAll } from '@/lib/store';
 import { Flower } from '@/components/Flower';
 import { Toggle } from '@/components/ui';
 
@@ -15,7 +16,7 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  const done = () => { window.location.href = '/'; };
+  const done = async () => { await forgetAll(); window.location.href = '/'; };
 
   async function sendCode(e: React.FormEvent) {
     e.preventDefault();

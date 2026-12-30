@@ -5,7 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Menu } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { applyTheme, currentPref, type ThemePref } from '@/lib/theme';
-import { activeTab, NAV_TABS, pinsFromAccount, tabById, usePins } from '@/lib/navTabs';
+import { activeTab, NAV_TABS, openTabs, pinsFromAccount, tabById, usePins } from '@/lib/navTabs';
+import { checkCompanion, useHasCompanion } from '@/lib/companion';
 import { lookFromAccount } from '@/lib/themes';
 
 // The phone's bottom bar shows the tabs I pinned (More → Edit tabs), in my order, with More last. On a wide screen
@@ -14,6 +15,7 @@ import { lookFromAccount } from '@/lib/themes';
 export function AppNav() {
   const path = usePathname();
   const pins = usePins();
+  const companion = useHasCompanion();
   const [wide, setWide] = useState(false);
   const nav = useRef<HTMLElement>(null);
   // how many tabs fit in the side rail above More
@@ -54,6 +56,7 @@ export function AppNav() {
       const t = data?.theme as ThemePref | undefined;
       if (t && t !== currentPref()) applyTheme(t);
       pinsFromAccount(data?.tabs);
+      checkCompanion().catch(() => {});
       lookFromAccount(data ? data.look : undefined).catch(() => {});
     });
     const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -63,7 +66,7 @@ export function AppNav() {
   }, []);
 
   const pinned = pins.flatMap((id) => tabById(id) ?? []);
-  const shown = wide ? [...pinned, ...NAV_TABS.filter((t) => !pins.includes(t.id)).slice(0, Math.max(0, room - pinned.length))] : pinned;
+  const shown = wide ? [...pinned, ...openTabs(companion).filter((t) => !pins.includes(t.id)).slice(0, Math.max(0, room - pinned.length))] : pinned;
   const on = activeTab(path, shown);
   return (
     <nav className="tabbar" aria-label="Main" ref={nav}>

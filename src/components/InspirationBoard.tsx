@@ -5,7 +5,7 @@
 // Uploads are compressed on the phone (viewing copy + tiny grid preview) before they're stored.
 import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
-import { Blend, Check, ImagePlus, Link2, Link2Off, MapPin, Palette as PaletteIcon, Pencil, Shapes, Sparkles, Trash2, Users } from 'lucide-react';
+import { GraduationCap, Blend, Check, ImagePlus, Link2, Link2Off, MapPin, Palette as PaletteIcon, Pencil, Shapes, Sparkles, Trash2, Users } from 'lucide-react';
 import { BasketAdd } from './Basket';
 import { FilterBar, FilterGroup } from './FilterBar';
 import { useView } from './ViewToggle';
@@ -15,6 +15,9 @@ import {
   unlinkInspiration, updateInspiration, type Inspiration, type InspLink, type LinkKind, type LinkOption, type LinkTarget,
 } from '@/lib/inspiration';
 import { CATEGORIES, categoryLabel, tagSuggestions } from '@/lib/tags';
+import { isLink, webTutorialsReady } from '@/lib/library/tutorials';
+import { TopModal } from '@/components/library/DrawingPicker';
+import { TutorialForm } from '@/components/library/TutorialForm';
 import { Thumb } from './Thumb';
 import { FromTag, ShareSwitch } from './Share';
 import { Picker } from './Picker';
@@ -43,7 +46,7 @@ export function InspirationBoard({ projectId, link, readOnly, onCount }: {
     const r = target ? await loadLinkedTo(target).then((x) => { setReady(x.ready); return x.items; }) : await loadInspirations();
     onCount?.(r.length);
     return r;
-  }, [tKey]);
+  }, [tKey], target ? undefined : 'inspiration');
   // the board can also show what my friend shared from theirs
   const friends = useAsync(async () => (target ? [] : loadFriendInspirations()), [tKey]);
   // what each screenshot is linked to (update 035; before it, its one page), and those things' names
@@ -290,12 +293,9 @@ const GROUPS: [LinkKind, string][] = [['page', 'Planned pages'], ['palette', 'Pa
 /** Link a screenshot to planned pages, palettes, blends and patterns (tap again to unlink). */
 function LinkSheet({ it, links, onClose, onChange }: { it: Inspiration; links: InspLink[] | null; onClose: () => void; onChange: () => void }) {
   const toast = useToast();
-  const opts = useAsync(loadLinkOptions);
-  const [q, setQ] = useState('');
   const ready = !!links; // update 035 has been run
   const [on, setOn] = useState<Set<string>>(() => new Set(links ? links.filter((l) => l.inspiration_id === it.id).map((l) => l.kind + ':' + l.id) : it.project_id ? ['page:' + it.project_id] : []));
   const [busy, setBusy] = useState<string | null>(null);
-  const s = q.trim().toLowerCase();
   async function flip(o: LinkOption) {
     const k = o.kind + ':' + o.id;
     setBusy(k);
@@ -312,6 +312,22 @@ function LinkSheet({ it, links, onClose, onChange }: { it: Inspiration; links: I
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not change it'); }
     setBusy(null);
   }
+  return <LinkPicker on={on} ready={ready} busy={busy} onFlip={flip} onClose={onClose} />;
+}
+
+/** The list to link to: planned pages, palettes, blends and patterns, with the linked ones ticked. */
+export function LinkPicker({ on, ready, busy = null, onFlip: flip, onClose }: {
+  /** linked ones, as kind:id */
+  on: Set<string>;
+  /** update 035 has been run (before it: planned pages only) */
+  ready: boolean;
+  busy?: string | null;
+  onFlip: (o: LinkOption) => void;
+  onClose: () => void;
+}) {
+  const opts = useAsync(loadLinkOptions);
+  const [q, setQ] = useState('');
+  const s = q.trim().toLowerCase();
   return (
     <Sheet title="Link to…" onClose={onClose} wide>
       <input type="search" className="input search-input mb-3" placeholder="Find a page, palette, blend or pattern" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -404,6 +420,8 @@ function EditSheet({ it, onClose, onSaved, onDelete }: { it: Inspiration; onClos
   const [shared, setShared] = useState(it.shared !== false);
   const sugg = useAsync(() => tagSuggestions());
   const [busy, setBusy] = useState(false);
+  // a tutorial saved here earlier can move to Patterns > Tutorials (its link opens from there, and it gets a worksheet)
+  const [moving, setMoving] = useState(false);
   async function save() {
     setBusy(true);
     try {
@@ -430,9 +448,24 @@ function EditSheet({ it, onClose, onSaved, onDelete }: { it: Inspiration; onClos
         <ShareSwitch table="inspirations" id={it.id} shared={shared} what="this screenshot" onChange={setShared} />
         <div className="flex flex-wrap justify-between gap-2">
           <button className="btn" onClick={onDelete}><Trash2 size={16} /> Delete</button>
-          <button className="btn primary" disabled={busy} onClick={save}>Save</button>
+          <span className="flex flex-wrap gap-2">
+            {webTutorialsReady() && <button className="btn" disabled={busy} onClick={() => setMoving(true)}><GraduationCap size={16} /> Move to Tutorials</button>}
+            <button className="btn primary" disabled={busy} onClick={save}>Save</button>
+          </span>
         </div>
       </div>
+      {moving && (
+        <TopModal title="Move to Tutorials" onClose={() => setMoving(false)}>
+          <TutorialForm saveLabel="Move to Tutorials" say={toast} onCancel={() => setMoving(false)}
+            start={{ link: isLink(source) ? source.trim() : '', name: note.trim().slice(0, 80), by: isLink(source) ? '' : source.trim(), tags, path: it.image_path }}
+            onSaved={async (t) => {
+              // it lives in Tutorials now (with its own copy of the picture), so it leaves the board
+              try { await deleteInspiration(it); } catch { /* it stays here too; nothing is lost */ }
+              toast(`Moved ${t.name} to Patterns > Tutorials 🎓`);
+              onSaved();
+            }} />
+        </TopModal>
+      )}
     </Sheet>
   );
 }

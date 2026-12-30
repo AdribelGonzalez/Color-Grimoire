@@ -24,7 +24,7 @@ import { ErrorNote, Loading, PageHead, useAsync, useToast } from '@/components/u
 import type { StashEntry } from '@/lib/data';
 
 export default function TagsPage() {
-  const { data, error, loading, reload } = useAsync(loadTagIndex);
+  const { data, error, loading, reload } = useAsync(loadTagIndex, [], 'tags');
   const router = useRouter();
   const toast = useToast();
   const [sel, setSel] = useState<string[]>([]);

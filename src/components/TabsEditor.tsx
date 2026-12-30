@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Menu, Pin, PinOff, RotateCcw } from 'lucide-react';
-import { DEFAULT_PINS, MAX_PINS, NAV_TABS, savePins, tabById, usePins, type NavTab } from '@/lib/navTabs';
+import { DEFAULT_PINS, MAX_PINS, openTabs, savePins, tabById, usePins, type NavTab } from '@/lib/navTabs';
+import { useHasCompanion } from '@/lib/companion';
 import { Sheet } from './ui';
 
 const row = 'flex items-center gap-2 rounded-2xl px-2.5 py-1.5';
@@ -19,7 +20,7 @@ export function TabsEditor({ onClose }: { onClose: () => void }) {
   const [synced, setSynced] = useState<boolean | null>(null);
   const save = (ids: string[]) => { savePins(ids).then(setSynced); };
   const pinned = pins.flatMap((id) => tabById(id) ?? []);
-  const rest = NAV_TABS.filter((t) => !pins.includes(t.id));
+  const rest = openTabs(useHasCompanion()).filter((t) => !pins.includes(t.id));
   const full = pins.length >= MAX_PINS;
   const move = (i: number, d: -1 | 1) => { const n = [...pins]; [n[i], n[i + d]] = [n[i + d], n[i]]; save(n); };
   const usual = pins.join() === DEFAULT_PINS.join();

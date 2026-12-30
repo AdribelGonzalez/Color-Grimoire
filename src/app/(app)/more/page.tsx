@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Copy, Download, KeyRound, LogOut, Pin } from 'lucide-react';
 import { buildBackup, download, stashCsv } from '@/lib/backup';
 import { storageUsage, supabase } from '@/lib/supabase';
+import { forgetAll } from '@/lib/store';
 import { shrinkBookPages, type ShrinkProgress } from '@/lib/shrink';
 import { Flower } from '@/components/Flower';
 import { PageHead, useAsync, useToast } from '@/components/ui';
 import { TabsEditor } from '@/components/TabsEditor';
 import { ThemeSection } from '@/components/Themes';
-import { NAV_TABS, usePins } from '@/lib/navTabs';
+import { useHasCompanion } from '@/lib/companion';
+import { openTabs, usePins } from '@/lib/navTabs';
 
 interface HistoryRow { id: number; table_name: string; row_id: string; action: string; old_row: Record<string, unknown>; changed_by: string | null; changed_at: string }
 
@@ -21,6 +23,7 @@ export default function MorePage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [editTabs, setEditTabs] = useState(false);
   const pins = usePins();
+  const companion = useHasCompanion();
   const history = useAsync(async () => {
     const { data } = await supabase().from('catalog_history').select('*').order('changed_at', { ascending: false }).limit(25);
     return (data ?? []) as HistoryRow[];
@@ -78,7 +81,7 @@ export default function MorePage() {
           <button className="btn small" onClick={() => setEditTabs(true)}><Pin size={15} /> Edit tabs</button>
         </div>
         <nav className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="More places">
-          {NAV_TABS.filter((t) => !pins.includes(t.id)).map(({ id, href, label, icon: Icon }) => (
+          {openTabs(companion).filter((t) => !pins.includes(t.id)).map(({ id, href, label, icon: Icon }) => (
             <Link key={id} href={href} className="card grid justify-items-center gap-1 !p-3 text-center no-underline" style={{ color: 'var(--ink)' }}><Icon size={26} /><b>{label}</b></Link>
           ))}
         </nav>
@@ -134,7 +137,7 @@ export default function MorePage() {
             <input className="input max-w-[260px]" type="password" autoComplete="new-password" placeholder="New password" value={pw} onChange={(e) => setPw(e.target.value)} />
             <button className="btn">Set password</button>
           </form>
-          <button className="btn small ghost justify-self-start" onClick={async () => { await supabase().auth.signOut(); window.location.href = '/login'; }}><LogOut size={16} /> Sign out</button>
+          <button className="btn small ghost justify-self-start" onClick={async () => { await supabase().auth.signOut(); await forgetAll(); window.location.href = '/login'; }}><LogOut size={16} /> Sign out</button>
         </section>
 
         <ImportKeyCard />

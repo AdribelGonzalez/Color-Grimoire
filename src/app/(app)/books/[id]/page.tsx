@@ -1,7 +1,7 @@
 'use client';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ExternalLink, FileText, MapPin, Printer, Tag, X } from 'lucide-react';
+import { Camera, ExternalLink, FileText, MapPin, Printer, Tag, Trophy, X } from 'lucide-react';
 import {
   BOOK_COLS, importPdfPages, markBookOpened, MY_BOOK_COLS, myFormats, paperNotes, importPhotoPages, loadBookPages, openPdf, parseRange, renderPdfPage, setCoverFromCanvas,
   type Book, type BookPage, type MyBook,
@@ -19,7 +19,7 @@ import { BasketAdd } from '@/components/Basket';
 import { ErrorNote, Loading, PageHead, PencilButton, Sheet, useAsync, useToast } from '@/components/ui';
 import { TagInput } from '@/components/TagInput';
 import { setTags, tagSuggestions } from '@/lib/tags';
-import { loadFinished } from '@/lib/finished';
+import { loadBefores, loadColoredPages, loadFinished } from '@/lib/finished';
 import Link from 'next/link';
 
 async function load(id: string) {
@@ -49,8 +49,9 @@ export default function BookPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();
-  const { data, error, loading, reload } = useAsync(() => load(id), [id]);
+  const { data, error, loading, reload } = useAsync(() => load(id), [id], `book:${id}`);
   const [editing, setEditing] = useState(false);
+  const colored = useAsync(() => loadColoredPages(id), [id]);
   const [adding, setAdding] = useState<null | 'pdf' | 'photo'>(null);
   const [lb, setLb] = useState<number | null>(null);
   const [tagging, setTagging] = useState<string | null>(null);
@@ -135,6 +136,7 @@ export default function BookPage() {
                     {!theirs(p) && <span className="absolute top-1.5 left-1.5"><HeartButton key={`${p.id}-${p.favorite}`} pageId={p.id} initial={p.favorite} onChange={() => reload()} /></span>}
                   </div>
                   <span className="text-sm font-semibold">{p.page_number ? `Page ${p.page_number}` : 'Photo'}{p.source === 'photo' && p.page_number ? ' · photo' : ''}</span>
+                  {colored.data?.has(p.id) && <span className="sub -mt-1 flex items-center gap-1 text-xs"><Trophy size={11} /> Colored</span>}
                   {theirs(p) && <span className="sub -mt-1 text-xs">From {owners.get(p.user_id!) ?? 'a friend'}</span>}
                   {(pageTags.get(p.id) ?? []).length > 0 && <button type="button" className="share-txt" onClick={() => setTagging(p.id)}>{pageTags.get(p.id)!.map((t) => `#${t}`).join(' ')}</button>}
                   <div className="flex flex-wrap gap-1.5">
@@ -397,6 +399,7 @@ function BookFinished({ bookId }: { bookId: string }) {
   const list = useAsync(() => loadFinished({ bookId }).catch(() => []), [bookId]);
   const [lb, setLb] = useState<number | null>(null);
   const items = list.data ?? [];
+  const befores = useAsync(() => loadBefores(list.data ?? []), [list.data]);
   if (!items.length) return null;
   return (
     <section className="card grid gap-3">
@@ -410,7 +413,7 @@ function BookFinished({ bookId }: { bookId: string }) {
         ))}
       </div>
       {lb != null && items[lb] && (
-        <Lightbox items={items.map((f) => ({ id: f.id, path: f.image_path, caption: f.title || f.projects?.title || 'Finished' }))} index={lb} onIndex={setLb} onClose={() => setLb(null)}
+        <Lightbox items={items.map((f) => ({ id: f.id, path: f.image_path, caption: f.title || f.projects?.title || 'Finished', before: befores.data?.get(f.id) }))} index={lb} onIndex={setLb} onClose={() => setLb(null)}
           actions={(it) => { const f = items.find((x) => x.id === it.id); return f?.project_id ? <Link className="btn" href={`/planner/${f.project_id}`}><MapPin size={16} /> Open the plan</Link> : null; }} />
       )}
     </section>

@@ -24,7 +24,7 @@ const ago = (t: number) => {
 export default function SessionsPage() {
   const router = useRouter();
   const toast = useToast();
-  const { data, error, loading } = useAsync(loadAll);
+  const { data, error, loading } = useAsync(loadAll, [], 'sessions');
   const [adding, setAdding] = useState(false);
   const [starting, setStarting] = useState(false);
 
@@ -81,7 +81,7 @@ export default function SessionsPage() {
           </section>
         ))}
       </main>
-      {adding && <NewSession pages={data?.pages ?? []} onClose={() => setAdding(false)} onMade={(id) => router.push(`/sessions/${id}?edit=1`)} />}
+      {adding && <NewSession pages={data?.pages ?? []} onClose={() => setAdding(false)} onMade={(id) => router.push(`/sessions/${id}`)} />}
     </>
   );
 }
