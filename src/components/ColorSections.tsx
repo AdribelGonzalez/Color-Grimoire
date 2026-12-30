@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Camera, Check, CircleDashed, Download, Moon, Pencil, Plus, Printer, Sun, Trash2, X } from 'lucide-react';
 import type { StashEntry } from '@/lib/data';
 import { addSection, colorKey, deleteSection, loadSections, updateSection, type PageSection, type SectionColor } from '@/lib/sections';
+import { printBlocked } from '@/lib/templates/pdf';
 import { Flower } from './Flower';
 import { ErrorNote, Loading, Sheet, useAsync, useToast } from './ui';
 
@@ -246,7 +247,7 @@ export function ScreenshotView({ title, eyebrow, sections, onClose, startBlank =
   const [busy, setBusy] = useState(false);
   const t = THEMES[theme];
 
-  async function save() {
+  async function save(theme: ThemeName) {
     setBusy(true);
     try {
       const blob = await drawSections({ title: showTitle ? title : null, eyebrow: showTitle ? eyebrow ?? null : null, sections, theme, blank });
@@ -300,10 +301,10 @@ export function ScreenshotView({ title, eyebrow, sections, onClose, startBlank =
         {controls ? (
           <div className="no-print flex flex-wrap justify-center gap-2" onClick={(e) => e.stopPropagation()}>
             <button className="btn small" aria-pressed={blank} onClick={() => setBlank(!blank)} title="Empty dots to swatch your markers on paper"><CircleDashed size={15} /> {blank ? 'Show colors' : 'Blank dots'}</button>
-            <button className="btn small" onClick={() => { if (theme === 'night') setTheme('day'); setTimeout(() => window.print(), 60); }}><Printer size={15} /> Print</button>
+            <button className="btn small" disabled={busy} onClick={() => { if (printBlocked()) { save('day'); return; } if (theme === 'night') setTheme('day'); setTimeout(() => window.print(), 60); }}><Printer size={15} /> Print</button>
             <button className="btn small" onClick={() => setTheme(theme === 'day' ? 'night' : 'day')}>{theme === 'day' ? <Moon size={15} /> : <Sun size={15} />} {theme === 'day' ? 'Night' : 'Day'}</button>
             <button className="btn small" onClick={() => setShowTitle(!showTitle)}>{showTitle ? 'Hide title' : 'Show title'}</button>
-            <button className="btn small primary" disabled={busy} onClick={save}><Download size={15} /> {busy ? 'Drawing…' : 'Save image'}</button>
+            <button className="btn small primary" disabled={busy} onClick={() => save(theme)}><Download size={15} /> {busy ? 'Drawing…' : 'Save image'}</button>
             <button className="btn small" onClick={() => setControls(false)}>Hide buttons</button>
             <button className="btn small" onClick={onClose}><X size={15} /> Close</button>
           </div>

@@ -59,7 +59,13 @@ function liftText(svg: string): { rest: string; texts: Txt[] } {
   } finally { box.remove(); }
 }
 
-async function jpeg(svg: string, wPt: number, hPt: number, dpi: number): Promise<{ bytes: Uint8Array; w: number; h: number }> {
+interface Jpeg { bytes: Uint8Array; w: number; h: number }
+async function toJpeg(cv: HTMLCanvasElement): Promise<Jpeg> {
+  const blob = await new Promise<Blob>((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('canvas'))), 'image/jpeg', 0.92));
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), w: cv.width, h: cv.height };
+}
+
+async function jpeg(svg: string, wPt: number, hPt: number, dpi: number): Promise<Jpeg> {
   const { rest, texts } = liftText(svg);
   await Promise.all([...new Set(texts.map((t) => `${t.w} 20px "${t.fam}"`))].map((f) => document.fonts.load(f).catch(() => null)));
   const url = URL.createObjectURL(new Blob([rest], { type: 'image/svg+xml' }));
@@ -83,15 +89,35 @@ async function jpeg(svg: string, wPt: number, hPt: number, dpi: number): Promise
       g.fillText(t.str, t.x, t.y);
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
-    const blob = await new Promise<Blob>((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('canvas'))), 'image/jpeg', 0.92));
-    return { bytes: new Uint8Array(await blob.arrayBuffer()), w, h };
+    return await toJpeg(cv);
   } finally { URL.revokeObjectURL(url); }
 }
 
 /** One PDF page per sheet, each the sheet as a picture at full page size. */
 export async function sheetsPdf(svgs: string[], wPt: number, hPt: number, dpi = 200): Promise<Blob> {
-  const pages = [];
+  const pages: Jpeg[] = [];
   for (const s of svgs) pages.push(await jpeg(await standalone(s, wPt, hPt), wPt, hPt, dpi));
+  return pdfOf(pages, wPt, hPt);
+}
+
+/** One PDF page per drawing; each draws in CSS pixels (96 = 1 inch) on a white sheet. */
+export async function drawnPdf(draws: ((g: CanvasRenderingContext2D) => void)[], wPt: number, hPt: number, dpi = 300): Promise<Blob> {
+  const pages: Jpeg[] = [];
+  for (const draw of draws) {
+    const cv = document.createElement('canvas');
+    cv.width = Math.round((wPt / 72) * dpi); cv.height = Math.round((hPt / 72) * dpi);
+    const g = cv.getContext('2d')!;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    g.scale(dpi / 96, dpi / 96);
+    g.imageSmoothingQuality = 'high';
+    draw(g);
+    pages.push(await toJpeg(cv));
+    cv.width = cv.height = 0; // iOS keeps canvas memory until it's emptied
+  }
+  return pdfOf(pages, wPt, hPt);
+}
+
+function pdfOf(pages: Jpeg[], wPt: number, hPt: number): Blob {
   const enc = new TextEncoder();
   const parts: Uint8Array[] = [];
   const offs: number[] = [];

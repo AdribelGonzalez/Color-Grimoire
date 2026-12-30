@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, FileDown, Printer, X } from 'lucide-react';
 import { basket, useBasket } from '@/lib/basket';
 import { signedUrl } from '@/lib/supabase';
+import { usePrintBlocked } from '@/lib/usePrint';
 import { Thumb } from '@/components/Thumb';
 import { BackButton, useToast } from '@/components/ui';
 
@@ -118,6 +119,7 @@ export default function MiniBook() {
   const [size, setSize] = useState(4);
   const [short, setShort] = useState(false);
   const [busy, setBusy] = useState(false);
+  const noPrint = usePrintBlocked();
   const toast = useToast();
   const [urls, setUrls] = useState<Record<string, string | null>>({});
   const key = pages.map((p) => p.img ?? '').join('|');
@@ -170,7 +172,7 @@ export default function MiniBook() {
         <div className="flex flex-wrap items-center gap-2">
           <BackButton fallback="/books" />
           <button className="btn primary" disabled={!pages.length || busy} onClick={pdf}><FileDown size={18} /> {busy ? '…' : 'PDF'}</button>
-          <button className="btn icon" disabled={!pages.length} aria-label="Print" onClick={() => window.print()}><Printer size={18} /></button>
+          {!noPrint && <button className="btn icon" disabled={!pages.length} aria-label="Print" onClick={() => window.print()}><Printer size={18} /></button>}
           <button className="mode" aria-pressed={layout === 'book'} onClick={() => setLayout('book')}>Book</button>
           <button className="mode" aria-pressed={layout === 'sheets'} onClick={() => setLayout('sheets')}>Sheets</button>
           {layout === 'book' && <button className="mode" aria-pressed={short} onClick={() => setShort(!short)}>Flip short edge</button>}

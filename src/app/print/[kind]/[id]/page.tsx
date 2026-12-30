@@ -10,6 +10,8 @@ import { Printer } from 'lucide-react';
 import { isDark } from '@/lib/color';
 import { blendCss, cleanBlend, fillSpec, legendOf, needsBlendUpdate, usedColors, type PinBlend } from '@/lib/pinBlend';
 import { signedUrl, supabase } from '@/lib/supabase';
+import { usePrint } from '@/lib/usePrint';
+import { pagePdf } from '@/lib/pagePdf';
 import { BackButton, ErrorNote, useAsync } from '@/components/ui';
 
 interface Pin { hex: string; label: string; x: number; y: number; fill?: boolean; blend?: PinBlend | null }
@@ -63,6 +65,11 @@ export default function PrintPage() {
   const legendRows = items.flatMap((l) => (l.kind === 'color' ? [l] : [])).sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
   const legendBlends = items.flatMap((l) => (l.kind === 'blend' ? [l] : []));
 
+  const pr = usePrint(data?.title ?? 'Page', data?.img ? () => pagePdf({
+    title: data.title, img: data.img!, size, pins: data.pins, lines: data.lines,
+    fills: withFills, tags: withPins, guides: printLines, legend: hasPins && legend ? { colors: legendRows, blends: legendBlends } : null,
+  }) : null, [data, size, withFills, withPins, printLines, legend]);
+
   return (
     <div className="print-root">
       <style>{`
@@ -80,7 +87,7 @@ export default function PrintPage() {
       <div className="no-print wrap !gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <BackButton fallback="/books" />
-          <button className="btn primary" disabled={!data?.img} onClick={() => window.print()}><Printer size={18} /> Print</button>
+          <button className="btn primary" disabled={!data?.img || pr.busy} onClick={pr.print}><Printer size={18} /> {pr.failed ? 'Try again' : pr.busy && data ? 'Preparing…' : 'Print'}</button>
           <button className="mode" aria-pressed={size === 'letter'} onClick={() => setSize('letter')}>Letter</button>
           <button className="mode" aria-pressed={size === 'a4'} onClick={() => setSize('a4')}>A4</button>
         </div>

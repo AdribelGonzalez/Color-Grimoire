@@ -7,6 +7,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { lineLabel, loadLineColors, loadLines, type CatalogColor } from '@/lib/data';
 import { DEFAULT_SET, SH, assignShapes, esc, lab, shapePaths } from '@/lib/templates/draw';
+import { sheetsPdf } from '@/lib/templates/pdf';
+import { usePrint } from '@/lib/usePrint';
 import { Picker } from '@/components/Picker';
 import { BackButton, ErrorNote, Loading, useAsync } from '@/components/ui';
 
@@ -134,6 +136,7 @@ export default function SetPrintPage() {
   const L = layout(o);
   const missing = (data?.colors ?? []).filter((c) => !c.hex).length;
   const P = PAPER[o.paper];
+  const pr = usePrint(data?.title ?? 'Swatches', data && colors.length ? () => sheetsPdf(svgs, P.w, P.h) : null, [svgs]);
 
   return (
     <div className="print-root">
@@ -152,7 +155,7 @@ export default function SetPrintPage() {
       <div className="no-print wrap !gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <BackButton fallback={`/catalog/${id}`} />
-          <button className="btn primary" disabled={!svgs.length || !colors.length} onClick={() => window.print()}><Printer size={18} /> Print {svgs.length > 1 ? `${svgs.length} pages` : ''}</button>
+          <button className="btn primary" disabled={!svgs.length || !colors.length || pr.busy} onClick={pr.print}><Printer size={18} /> {pr.failed ? 'Try again' : pr.busy && colors.length ? 'Preparing…' : `Print ${svgs.length > 1 ? `${svgs.length} pages` : ''}`}</button>
         </div>
         {error && <ErrorNote error={error} />}
         {!data && !error && <Loading what="this set" />}
