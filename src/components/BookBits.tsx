@@ -58,19 +58,18 @@ export function ShelfButtons({ bookId, mine, onChange }: { bookId: string; mine:
   );
 }
 
-/** Small cover; falls back to a flower in the artist's color. */
+/** Small square cover (most books are square); falls back to a flower in the artist's color. */
 export function Cover({ book, width = 52 }: { book: Pick<Book, 'id' | 'cover_path' | 'artist'>; width?: number }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => { signedUrl(book.cover_path).then(setUrl); }, [book.cover_path]);
-  const h = Math.round(width * 1.3);
   if (!url) {
     return (
-      <span className="grid shrink-0 place-items-center rounded-lg" style={{ width, height: h, border: '2px dashed var(--ink)', background: 'var(--lav-soft)' }}>
+      <span className="grid shrink-0 place-items-center rounded-lg" style={{ width, height: width, border: '2px dashed var(--ink)', background: 'var(--lav-soft)' }}>
         <Flower hex={colorFor(book.artist)} size={Math.round(width * 0.7)} face tilt={book.id} />
       </span>
     );
   }
-  return <img src={url} alt="" loading="lazy" className="shrink-0 rounded-lg object-cover" style={{ width, height: h, border: '2px solid var(--ink)', boxShadow: '0 3px 0 var(--shadow)' }} />;
+  return <img src={url} alt="" loading="lazy" className="shrink-0 rounded-lg object-cover" style={{ width, height: width, border: '2px solid var(--ink)', boxShadow: '0 3px 0 var(--shadow)' }} />;
 }
 
 /** Papers a printed book can be made of: book papers first (Random House, standard coloring book paper, cardstock pages…). */
@@ -284,7 +283,7 @@ function CoverPicker({ current, value, onChange, isbn, page }: { current: string
     <div className="label">
       <span>Cover</span>
       <div className="flex items-start gap-3">
-        <div className="grid h-[112px] w-[84px] shrink-0 place-items-center overflow-hidden rounded-lg" style={{ border: '2px solid var(--ink)', background: 'var(--lav-soft)' }}>
+        <div className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-lg" style={{ border: '2px solid var(--ink)', background: 'var(--lav-soft)' }}>
           {preview ? <img src={preview} alt="Cover preview" className="h-full w-full object-cover" /> : <ImagePlus size={22} className="opacity-50" />}
         </div>
         <div className="grid flex-1 gap-1.5">
