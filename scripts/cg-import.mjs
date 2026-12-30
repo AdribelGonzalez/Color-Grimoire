@@ -5,6 +5,8 @@
 //   node scripts/cg-import.mjs palettes palettes.json             → [{name, codes, tags?, notes?, source_url?, system?, shared?}] (039; 040 adds "append": true and "line": "Kahuku 120")
 //   node scripts/cg-import.mjs page <bookId> <file> [page#] [tag,tag…]
 //   node scripts/cg-import.mjs pattern pattern.json             → {name, square, wide?, codes, found?, tags?, link?, line?} (042; square/wide = cropped picture files)
+//   node scripts/cg-import.mjs inspiration insp.json          → {image, thumb?, note?, source?, colors?, category?, tags?, links?: [{kind: "palette", name}]}
+//                                                                 (047; image ≈1600px and thumb ≈480px = cropped picture files)
 //   node scripts/cg-import.mjs companion rows.json [picture folder] → my private Color Catalog (045): [{n, volume, hexes, codes…}], pictures <n>.webp
 //   node scripts/cg-import.mjs companion-have <prismacolor|polychromos> 901,902,…
 //   node scripts/cg-import.mjs tutorials <folder> [first-last]  → a tutorial book's folder: tutorials.json and its pictures (044; made by
@@ -60,6 +62,16 @@ if (cmd === 'books') {
     return path;
   };
   console.log(await rpc('import_pattern', { p_pattern: { ...p, image_path: await put(square), wide_path: await put(wide) } }));
+} else if (cmd === 'inspiration') {
+  const { image, thumb, ...it } = JSON.parse(readFileSync(a[0], 'utf8'));
+  const put = async (file) => {
+    if (!file) return null;
+    const { ext, type } = picType(file);
+    const path = await rpc('import_inspiration_slot', { p_ext: ext });
+    await upload(path, type, file);
+    return path;
+  };
+  console.log(await rpc('import_inspiration', { p_insp: { ...it, image_path: await put(image), thumb_path: await put(thumb) } }));
 } else if (cmd === 'companion') {
   const rows = JSON.parse(readFileSync(a[0], 'utf8'));
   let saved = 0;
@@ -114,6 +126,6 @@ if (cmd === 'books') {
   });
   console.log(id);
 } else {
-  console.error('Commands: books [search] | blends <file.json> | palettes <file.json> | pattern <file.json> | tutorials <folder> [first-last] | companion <file.json> [folder] | companion-have <brand> <codes> | page <bookId> <file> [page#] [tags]');
+  console.error('Commands: books [search] | blends <file.json> | palettes <file.json> | pattern <file.json> | inspiration <file.json> | tutorials <folder> [first-last] | companion <file.json> [folder] | companion-have <brand> <codes> | page <bookId> <file> [page#] [tags]');
   process.exit(1);
 }
