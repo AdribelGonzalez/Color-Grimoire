@@ -11,7 +11,8 @@ import {
 import type { Sources, TPalette, TPlan } from '@/lib/templates/sources';
 import { bySetFirst, missingOf, useColoringWith } from '@/lib/library/markers';
 import type { Blend } from '@/lib/library/blends';
-import { byBook, usePictureUrls, type Tutorial } from '@/lib/library/tutorials';
+import { artName, artOf, byBook, tilePic, usePictureUrls, type Tutorial } from '@/lib/library/tutorials';
+import { DrawingPicker } from '@/components/library/DrawingPicker';
 import { signedUrl } from '@/lib/supabase';
 import { printBlocked, sheetsPdf } from '@/lib/templates/pdf';
 import {
@@ -256,6 +257,13 @@ export function usePrintSheet(env: SheetEnv) {
       if (id) t.set = id; else delete t.set;
       setSheet(next);
     },
+    /** the drawing a tutorial worksheet prints with, for this card only; null = the tutorial's usual one */
+    setArt: (v: string | null) => {
+      const next = cloneSheet(sheet), t = byId(next, sel);
+      if (!t) return;
+      if (v) t.art = v; else delete t.art;
+      setSheet(next);
+    },
     blendN: (id: number, dv: number) => {
       const next = cloneSheet(sheet), t = byId(next, id);
       if (t?.n) { const [lo, hi] = nRange(t); t.n = Math.max(lo, Math.min(hi, t.n + dv)); setSheet(next); }
@@ -374,6 +382,10 @@ export function PrintSheet({ api, paperToggle, savedNote }: { api: SheetApi; pap
     if (id != null && api.byId(st, id)?.pos) api.act.toBasket(id);
   };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  // a tutorial worksheet's drawing, for the picked card only
+  const [artPick, setArtPick] = useState(false);
+  const [, redraw] = useState(0);
+  const selTut = selIt?.kind === 'tutorial' && selIt.ref ? env.src?.tutorials.get(selIt.ref) : undefined;
 
   return (
     <section className="card" id="print-sheet" ref={env.builderRef} style={{ scrollMarginTop: 12 }}>
@@ -407,6 +419,7 @@ export function PrintSheet({ api, paperToggle, savedNote }: { api: SheetApi; pap
               </select>
             </label>
           )}
+          {selTut && env.src && <button className="btn small" onClick={() => setArtPick(true)}>✏️ Drawing: {artName(artOf(selTut, selIt.art, env.src))}</button>}
           <div className="tp-opts">
             {selIt.pos ? <button className="btn small" onClick={api.act.takeoff}>🧺 Back to the basket</button> : <button className="btn small" onClick={api.act.placeSel}>Put it in the first free spot</button>}
             <button className="btn small" onClick={() => api.act.only(selIt.id)}>👀 Just this</button>
@@ -414,6 +427,14 @@ export function PrintSheet({ api, paperToggle, savedNote }: { api: SheetApi; pap
             <button className="btn primary small" onClick={() => api.setSel(null)}>Done</button>
           </div>
         </div>
+      )}
+
+      {artPick && selIt && selTut && env.src && (
+        <DrawingPicker tutorial={selTut} value={selIt.art ?? null} usual={artName(artOf(selTut, null, env.src))}
+          drawings={[...env.src.drawings.values()]} tutorials={[...env.src.tutorials.values()]}
+          onPick={(v) => api.act.setArt(v)}
+          onAdded={(d) => { env.src!.drawings.set(d.id, d); redraw((n) => n + 1); }} onDeleted={(d) => { env.src!.drawings.delete(d.id); redraw((n) => n + 1); }}
+          onClose={() => setArtPick(false)} say={(m) => api.toast(esc(m))} />
       )}
 
       <div className="tp-onestep">
@@ -718,7 +739,7 @@ export function CardPicker({ api }: { api: SheetApi }) {
   const [tq, setTq] = useState('');
   const tutAll = useMemo(() => [...(src?.tutorials.values() ?? [])], [src]);
   const tutBooks = useMemo(() => byBook(tutAll), [tutAll]);
-  const tutPics = usePictureUrls(tab === 'tutorials' ? tutAll.map((t) => t.drawing_path) : []);
+  const tutPics = usePictureUrls(tab === 'tutorials' && src ? tutAll.map((t) => tilePic(t, src)) : []);
   // my blends that go with this palette or page; they're always in the Blends tab too
   const ownBlends = src && pal && !isLib(tab) ? blendsFor(src, pal, plan) : [];
 
@@ -797,13 +818,13 @@ export function CardPicker({ api }: { api: SheetApi }) {
   );
   // a tutorial's tile: its practice drawing, its page and how many colors it uses
   const tTile = (t: Tutorial) => {
-    const key = 't:' + t.id, pic = tutPics.get(t.drawing_path);
+    const key = 't:' + t.id, pic = src ? tutPics.get(tilePic(t, src)) : undefined;
     return (
       <div key={key} className="tp-otile tp-tut" role="button" tabIndex={0} aria-pressed={!!pk.tiles[key]} onClick={() => up({ tiles: { ...pk.tiles, [key]: !pk.tiles[key] } })}>
         <div className="tp-ohead"><span className="tp-check">{pk.tiles[key] ? '✓' : ''}</span><b>{t.name}</b></div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <div className="pics">{pic && <img src={pic} alt="" loading="lazy" />}</div>
-        <small>{t.page != null ? `p. ${t.page} · ` : ''}{plural(t.swatches, 'color')}</small>
+        <small>{t.online ? (t.artist ? `${t.artist} · ` : '') : t.page != null ? `p. ${t.page} · ` : ''}{plural(t.swatches, 'color')}</small>
       </div>
     );
   };
@@ -843,7 +864,7 @@ export function CardPicker({ api }: { api: SheetApi }) {
               ))}</div>
             </> : <p className="sub">No page plans yet</p>)}
             {tab === 'tutorials' && tutBooks.length > 0 && <>
-              <button className="tp-src" aria-pressed={!pk.src} onClick={() => up({ src: null })}><b>All my tutorial books</b><small>{plural(tutAll.length, 'tutorial')}</small></button>
+              <button className="tp-src" aria-pressed={!pk.src} onClick={() => up({ src: null })}><b>All my tutorials</b><small>{plural(tutAll.length, 'tutorial')}</small></button>
               {tutBooks.map((b) => <button key={b.name} className="tp-src" aria-pressed={pk.src === b.name} onClick={() => up({ src: b.name })}><b>{b.name}</b><small>{plural(b.count, 'tutorial')}</small></button>)}
             </>}
           </div>
@@ -861,7 +882,7 @@ export function CardPicker({ api }: { api: SheetApi }) {
                       <div className="tp-otiles tut">{s.list.map(tTile)}</div>
                     </Fragment>
                   )))}
-                  <small className="sub">A worksheet is a big spot (4 × 5.25 in): the practice drawing, a numbered swatch for each color, and a box for blend and pattern tests. The color steps stay on the screen.</small>
+                  <small className="sub">A worksheet is a big spot (4 × 5.25 in): the practice drawing, a numbered swatch for each color, and a box for blend and pattern tests. The color steps stay on the screen. To print one with another drawing, tap its card on the sheet and choose Drawing.</small>
                   <div className="tp-row"><b>Print as</b><div className="tp-opts">{(Object.entries(MODES) as [Mode, string][]).map(([v, l]) => <button key={v} className="mode tp-mode-sm" aria-pressed={cardMode(pk.mode) === v} onClick={() => up({ mode: v })}>{l}</button>)}</div></div>
                 </>}
               </>

@@ -693,6 +693,10 @@ export interface TutorialSlot {
   where: string;
   /** the blank practice drawing (a picture link); undefined while it loads */
   art?: string | null;
+  /** no picture: an empty box in the drawing's place, to draw in */
+  frame?: boolean;
+  /** no drawing at all: the swatches go across the top and the test box takes the rest */
+  noArt?: boolean;
   /** how many colors the tutorial uses: they get a number, the rest of the spots are grey spares */
   n: number;
   /** my marker for each number, when I've picked them: its code goes under the shape */
@@ -728,17 +732,26 @@ export function tutorialCard(p: TutorialSlot | null, ctx: Ctx, seed = 0): string
     s += T(12, 19.6, 'Tutorial', 7.8) + dots(lx - 1, 20.3, w - 12, 20.3) + T(lx + 1, 18.4, p.name, fit(p.name, w - 14 - lx, 12.5, f), f);
     s += T(w - 12, 30, p.where, fit(p.where, w - 24, 5.8, LABEL), LABEL, { anchor: 'end', fill: '#555' });
   } else s += labelLine(12, 19.6, 'Tutorial', w - 12, 7.8) + labelLine(12, 30.5, 'Book', w - 12, 6.5);
-  // the drawing: in the book it has no frame, so none here either (a blank card gets one, to draw in)
-  if (p?.art) s += `<image href="${esc(p.art)}" x="12" y="${top}" width="${art}" height="${art}" preserveAspectRatio="xMidYMid meet"/>`;
-  else if (!p) s += rect(12, top, art, art, 8, 0.8);
   const n = p ? Math.max(0, p.n) : 0, slot: TutorialSlot = p ?? { name: '', where: '', n: 0 };
-  // ten spots beside the drawing, two across
-  for (let j = 0; j < 10; j++) s += tutorialSpot(213 + 42 * (j % 2), top + 13 + 34 * Math.floor(j / 2), j, slot, ctx, shape);
-  // past ten (the longest tutorials use 14): one more row under the drawing, spares to its end
-  let y = top + art + 8;
-  if (n > 10) {
-    for (let j = 10; j < 18; j++) s += tutorialSpot(30 + 32.6 * (j - 10), y + 12, j, slot, ctx, shape);
-    y += 40;
+  let y: number;
+  if (p?.noArt) {
+    // no drawing: the swatches in rows of six across the card (two rows, three past twelve colors)
+    const rows = n > 12 ? 3 : 2;
+    for (let j = 0; j < rows * 6; j++) s += tutorialSpot(34 + 44 * (j % 6), top + 13 + 36 * Math.floor(j / 6), j, slot, ctx, shape);
+    y = top + rows * 36 + 6;
+  } else {
+    // the drawing: in the book it has no frame, so none here either (a blank card gets one, to draw in, and so
+    // does a tutorial with an empty box for a drawing)
+    if (p?.art && !p.frame) s += `<image href="${esc(p.art)}" x="12" y="${top}" width="${art}" height="${art}" preserveAspectRatio="xMidYMid meet"/>`;
+    else if (!p || p.frame) s += rect(12, top, art, art, 8, 0.8);
+    // ten spots beside the drawing, two across
+    for (let j = 0; j < 10; j++) s += tutorialSpot(213 + 42 * (j % 2), top + 13 + 34 * Math.floor(j / 2), j, slot, ctx, shape);
+    // past ten (the longest tutorials use 14): one more row under the drawing, spares to its end
+    y = top + art + 8;
+    if (n > 10) {
+      for (let j = 10; j < 18; j++) s += tutorialSpot(30 + 32.6 * (j - 10), y + 12, j, slot, ctx, shape);
+      y += 40;
+    }
   }
   s += rect(12, y, w - 24, h - 22 - y, 8, 0.8) + T(19, y + 9.5, 'Blend  ·  pattern test', 5.6, LABEL, { fill: '#555' });
   s += labelLine(12, h - 9, 'Notes', w - 12, 7);
