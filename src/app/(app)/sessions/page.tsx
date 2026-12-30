@@ -24,7 +24,7 @@ const ago = (t: number) => {
 export default function SessionsPage() {
   const router = useRouter();
   const toast = useToast();
-  const { data, error, loading } = useAsync(loadAll);
+  const { data, error, loading } = useAsync(loadAll, [], 'sessions');
   const [adding, setAdding] = useState(false);
   const [starting, setStarting] = useState(false);
 

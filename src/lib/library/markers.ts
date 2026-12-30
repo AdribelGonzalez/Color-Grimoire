@@ -52,7 +52,6 @@ async function build(): Promise<Markers> {
   const usable = entries.filter((e) => isHex(e.hex) && e.status !== 'wishlist' && e.status !== 'empty').sort(sortEntries);
   const all: Marker[] = usable.map((e) => ({ key: e.key, code: e.code || e.name, hex: e.hex!.toLowerCase(), name: e.name, lab: hexToLab(e.hex!), line: e.lineId, lines: e.lineIds ?? [], brand: e.brand }));
   const byKey = new Map(all.map((m) => [m.key, m]));
-  all.forEach((m) => brandOfKey.set(m.key, m.brand));
   // two sets of the same brand often share markers (Y55 is Y55 in both): "all my markers" lists each one once
   const seen = new Set<string>();
   const pool = all.filter((m) => { const k = m.brand + '|' + normCode(m.code); if (seen.has(k)) return false; seen.add(k); return true; });
@@ -81,7 +80,12 @@ async function build(): Promise<Markers> {
     }),
   }));
   const what = usable.every((e) => MARKERS.has(e.medium)) ? 'markers' : 'supplies';
-  return { pool, byKey, sets, palettes, what };
+  return learnBrands({ pool, byKey, sets, palettes, what });
+}
+/** Remember each marker's brand (also for markers kept from last time, which didn't go through build). */
+export function learnBrands(m: Markers): Markers {
+  m.byKey.forEach((x) => brandOfKey.set(x.key, x.brand));
+  return m;
 }
 
 // ------------------------------------------------------------------ color math (Lab distance, like the mockup's thresholds)

@@ -19,7 +19,7 @@ const NONE = new Set<string>();
 type Facet = 'fam' | 'medium' | 'line' | 'tag' | 'needs';
 
 export default function StashPage() {
-  const { data, error, loading, reload } = useAsync(loadStash);
+  const { data, error, loading, reload } = useAsync(loadStash, [], 'stash');
   const [q, setQ] = useState('');
   const [fam, setFam] = useState<string | null>(null);
   const [medium, setMedium] = useState<string | null>(null);

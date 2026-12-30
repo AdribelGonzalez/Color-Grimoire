@@ -43,7 +43,7 @@ export function InspirationBoard({ projectId, link, readOnly, onCount }: {
     const r = target ? await loadLinkedTo(target).then((x) => { setReady(x.ready); return x.items; }) : await loadInspirations();
     onCount?.(r.length);
     return r;
-  }, [tKey]);
+  }, [tKey], target ? undefined : 'inspiration');
   // the board can also show what my friend shared from theirs
   const friends = useAsync(async () => (target ? [] : loadFriendInspirations()), [tKey]);
   // what each screenshot is linked to (update 035; before it, its one page), and those things' names

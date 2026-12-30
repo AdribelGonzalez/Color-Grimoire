@@ -18,7 +18,7 @@ function Pick({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 }
 
 export default function CompanionPage() {
-  const { data, error } = useAsync(loadCompanion);
+  const { data, error } = useAsync(loadCompanion, [], 'companion');
   const pencils = useAsync(loadPencils);
   const all = data ?? cachedCompanion();
   const [look, setLook] = useState(last);

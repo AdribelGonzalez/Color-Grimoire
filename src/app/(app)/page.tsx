@@ -28,13 +28,12 @@ async function loadHome() {
     if (r.error) throw new Error(r.error.message);
     return (r.data ?? []) as unknown as DeskProject[];
   };
-  const [proj, favs, pals, insp, prof, tagIdx] = await Promise.allSettled([
+  const [proj, favs, pals, insp, prof] = await Promise.allSettled([
     projects(),
     loadFavoritePages(),
     loadPalettes(),
     loadInspirations({ limit: 10 }),
     sb.from('profiles').select('display_name').eq('id', me).maybeSingle(),
-    loadTagIndex(),
   ]);
   const val = <T,>(r: PromiseSettledResult<T>, d: T) => (r.status === 'fulfilled' ? r.value : d);
   if (proj.status === 'rejected') throw proj.reason;
@@ -53,7 +52,6 @@ async function loadHome() {
     favorites: val(favs, [] as FavoritePage[]),
     palettes: val(pals, [] as Palette[]).slice(0, 4),
     inspiration: val(insp, [] as Inspiration[]),
-    tags: tagIdx.status === 'fulfilled' ? tagIdx.value.counts.slice(0, 14) : [],
     name: prof.status === 'fulfilled' ? ((prof.value.data as { display_name?: string | null } | null)?.display_name ?? null) : null,
   };
 }
@@ -68,7 +66,7 @@ function greeting(d: Date) {
 }
 
 export default function HomePage() {
-  const { data, error, loading } = useAsync(loadHome);
+  const { data, error, loading } = useAsync(loadHome, [], 'home');
   const router = useRouter();
   const toast = useToast();
   const [hello, setHello] = useState({ greet: 'Welcome back' });
@@ -210,7 +208,7 @@ export default function HomePage() {
             </section>
 
             {/* 4. in the mood for… (tags) */}
-            {data.tags.length > 0 && <MoodPrompt tags={data.tags} />}
+            <Moods />
 
             {/* 5. inspiration */}
             {data.inspiration.length > 0 && (
@@ -249,6 +247,12 @@ function when(p: DeskProject) {
   if (!t) return null;
   const days = Math.floor((Date.now() - t) / 86_400_000);
   return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? `${days} days ago` : days < 30 ? `${Math.floor(days / 7)} wk ago` : null;
+}
+
+/** The mood tags look through everything I have, so they load on their own and don't hold up the rest. */
+function Moods() {
+  const { data: tags } = useAsync(async () => (await loadTagIndex()).counts.slice(0, 14), [], 'home-tags');
+  return tags?.length ? <MoodPrompt tags={tags} /> : null;
 }
 
 /** A saved page, big: start coloring it, or shuffle for another. */

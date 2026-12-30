@@ -31,38 +31,74 @@ export async function fetchAll<T>(
 }
 
 export async function currentUserId(): Promise<string> {
-  const { data } = await supabase().auth.getUser();
-  if (!data.user) throw new Error('Not signed in');
-  return data.user.id;
+  // from the session on this device (no request); the database checks who I am on every query anyway
+  const { data } = await supabase().auth.getSession();
+  if (!data.session) throw new Error('Not signed in');
+  return data.session.user.id;
 }
 
-const urlCache = new Map<string, { url: string; exp: number }>();
-export async function signedUrl(path: string | null | undefined): Promise<string | null> {
-  if (!path) return null;
-  const hit = urlCache.get(path);
-  if (hit && hit.exp > Date.now()) return hit.url;
-  const { data, error } = await supabase().storage.from(BUCKET).createSignedUrl(path, 60 * 60);
-  if (error || !data) return null;
-  urlCache.set(path, { url: data.signedUrl, exp: Date.now() + 55 * 60 * 1000 });
-  return data.signedUrl;
+// Picture links, good for a day and remembered on this device: a picture keeps the same link, so it isn't downloaded
+// again (the service worker keeps the pictures themselves, see public/sw.js).
+const LINK_LIFE = 24 * 60 * 60;
+const LINKS = 'cg-links';
+let links: Map<string, { url: string; exp: number }> | null = null;
+function urlCache() {
+  if (links) return links;
+  links = new Map();
+  try {
+    const now = Date.now();
+    for (const [p, v] of JSON.parse(localStorage.getItem(LINKS) ?? '[]') as [string, { url: string; exp: number }][]) if (v.exp > now) links.set(p, v);
+  } catch { /* start fresh */ }
+  return links;
+}
+let saving: ReturnType<typeof setTimeout> | undefined;
+function saveLinks() {
+  clearTimeout(saving);
+  saving = setTimeout(() => { try { localStorage.setItem(LINKS, JSON.stringify([...urlCache()].slice(-1500))); } catch { /* storage full */ } }, 500);
+}
+/** The picture at this path changed or is gone: drop its link and the copy on this device. */
+async function forgetPicture(path: string) {
+  urlCache().delete(path);
+  saveLinks();
+  try {
+    if (!('caches' in window)) return;
+    const u = new URL(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/sign/${BUCKET}/${path}`);
+    await (await caches.open('grimoire-pics')).delete(u.href);
+  } catch { /* it ages out */ }
 }
 
 /** Links for many pictures at once (a long grid would otherwise ask one by one). */
 export async function signedUrls(paths: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>(), need: string[] = [];
-  for (const p of paths) {
-    const hit = urlCache.get(p);
-    if (hit && hit.exp > Date.now()) out.set(p, hit.url); else need.push(p);
+  const cache = urlCache(), now = Date.now();
+  for (const p of new Set(paths)) {
+    const hit = cache.get(p);
+    if (hit && hit.exp > now) out.set(p, hit.url); else if (p) need.push(p);
   }
-  if (need.length) {
-    const { data } = await supabase().storage.from(BUCKET).createSignedUrls(need, 60 * 60);
+  await Promise.all(Array.from({ length: Math.ceil(need.length / 100) }, async (_, i) => {
+    const { data } = await supabase().storage.from(BUCKET).createSignedUrls(need.slice(i * 100, i * 100 + 100), LINK_LIFE);
     for (const d of data ?? []) {
       if (!d.path || !d.signedUrl) continue;
-      urlCache.set(d.path, { url: d.signedUrl, exp: Date.now() + 55 * 60 * 1000 });
+      cache.set(d.path, { url: d.signedUrl, exp: now + (LINK_LIFE - 3600) * 1000 });
       out.set(d.path, d.signedUrl);
     }
-  }
+  }));
+  if (need.length) saveLinks();
   return out;
+}
+
+// pictures that show up together ask for their links together
+let waiting: { paths: string[]; links: Promise<Map<string, string>> } | null = null;
+export async function signedUrl(path: string | null | undefined): Promise<string | null> {
+  if (!path) return null;
+  const hit = urlCache().get(path);
+  if (hit && hit.exp > Date.now()) return hit.url;
+  if (!waiting) {
+    const paths: string[] = [];
+    waiting = { paths, links: new Promise((ok) => setTimeout(ok, 5)).then(() => { waiting = null; return signedUrls(paths); }) };
+  }
+  waiting.paths.push(path);
+  try { return (await waiting.links).get(path) ?? null; } catch { return null; }
 }
 
 export async function uploadImage(blob: Blob, folder: string, name: string): Promise<string> {
@@ -76,7 +112,7 @@ export async function uploadImage(blob: Blob, folder: string, name: string): Pro
 
 export async function removeImage(path: string | null | undefined) {
   if (!path) return;
-  urlCache.delete(path);
+  await forgetPicture(path);
   await supabase().storage.from(BUCKET).remove([path]);
 }
 
@@ -84,7 +120,7 @@ export async function removeImage(path: string | null | undefined) {
 export async function uploadAt(path: string, blob: Blob): Promise<string> {
   const { error } = await supabase().storage.from(BUCKET).upload(path, blob, { contentType: blob.type, upsert: true });
   if (error) throw new Error(error.message);
-  urlCache.delete(path);
+  await forgetPicture(path);
   return path;
 }
 

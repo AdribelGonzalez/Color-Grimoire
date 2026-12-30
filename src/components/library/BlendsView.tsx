@@ -15,7 +15,7 @@ import type { FromFriend } from '@/lib/sharing';
 import { FromTag, ShareSwitch } from '@/components/Share';
 import { FilterBar, FilterGroup } from '@/components/FilterBar';
 import {
-  between, gradCss, labOf, loadMarkers, palCount, palOf, plain, setOf, swapToSet, tableMissing, useColoringWith,
+  between, gradCss, labOf, learnBrands, loadMarkers, palCount, palOf, plain, setOf, swapToSet, tableMissing, useColoringWith,
   missingOf, usedOf, type LColor, type Markers, type MSet,
 } from '@/lib/library/markers';
 import { BySet, CardSvg, ColBtn, LibModal, ModeChips, NeedsUpdate, SetBadge, SetBar, Spots, SrcChips, addCard, colId, familiesOf, poolOf, srcName, useCardStyle, useToastBar, type Toast } from './common';
@@ -23,9 +23,8 @@ import { BySet, CardSvg, ColBtn, LibModal, ModeChips, NeedsUpdate, SetBadge, Set
 interface Start { blend: Blend | null; spots?: (LColor | null)[]; name?: string; src?: string; was?: Record<string, string> }
 
 export function BlendsView() {
-  const markers = useAsync(() => loadMarkers(), []);
-  const [list, setList] = useState<Blend[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const markers = useAsync(() => loadMarkers(), [], 'markers');
+  const { data: list, setData: setList, error: err } = useAsync<Blend[]>(() => loadBlends(), [], 'blends');
   const [cw, setCw] = useColoringWith();
   const [f, setF] = useState<'all' | 'made' | 'palette'>('all');
   const [maker, setMaker] = useState<Start | null>(null);
@@ -34,7 +33,6 @@ export function BlendsView() {
   const [whose, setWhose] = useState<'mine' | 'shared'>('mine');
   const [friends, setFriends] = useState<FromFriend<Blend>[]>([]);
 
-  useEffect(() => { loadBlends().then(setList).catch((e) => setErr(e instanceof Error ? e.message : String(e))); }, []);
   useEffect(() => { loadFriendBlends().then(setFriends).catch(() => {}); }, []);
   async function copy(b: FromFriend<Blend>) {
     try { const nb = await copyBlend(b); setList((l) => [nb, ...(l ?? [])]); toast(<>Copied <b>{b.name}</b> to your blend library ✓</>); }
@@ -43,7 +41,7 @@ export function BlendsView() {
   // "＋ Make a blend" from elsewhere: /blends?new
   useEffect(() => { if (new URLSearchParams(window.location.search).has('new')) { setMaker({ blend: null }); history.replaceState(null, '', window.location.pathname); } }, []);
 
-  const m = markers.data;
+  const m = useMemo(() => markers.data && learnBrands(markers.data), [markers.data]);
   const set = m?.sets.find((s) => s.id === cw.id) ?? null;
   const missingTable = !!err && tableMissing(err);
 
@@ -101,7 +99,7 @@ export function BlendsView() {
                 {friends.map((b) => <BlendTile key={b.id} b={b} m={m} set={set} friend={b.owner_name} onCopy={() => copy(b)} />)}
               </div>
             )
-          ) : missingTable ? <NeedsUpdate what="Blends" /> : err ? <ErrorNote error={err} /> : !list || !m ? <Loading what="your blends" /> : (
+          ) : missingTable ? <NeedsUpdate what="Blends" /> : err && !list ? <ErrorNote error={err} /> : !list || !m ? <Loading what="your blends" /> : (
             <>
               {!list.length ? (
                 <div className="lb-empty">

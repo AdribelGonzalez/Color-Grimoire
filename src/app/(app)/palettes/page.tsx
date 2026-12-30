@@ -12,8 +12,8 @@ import { BasketAdd } from '@/components/Basket';
 import { useView } from '@/components/ViewToggle';
 
 export default function PalettesPage() {
-  const mine = useAsync(loadPalettes);
-  const friends = useAsync(() => loadSharedWithMe<Palette>('palettes', PALETTE_COLS, 'updated_at').then((xs) => withLiveHexes(xs.map((p) => ({ ...sortColors(p), owner_name: p.owner_name })))));
+  const mine = useAsync(() => loadPalettes(), [], 'palettes');
+  const friends = useAsync(() => loadSharedWithMe<Palette>('palettes', PALETTE_COLS, 'updated_at').then((xs) => withLiveHexes(xs.map((p) => ({ ...sortColors(p), owner_name: p.owner_name })))), [], 'palettes-friend');
   const [whose, setWhose] = useState<'mine' | 'shared'>('mine');
   const { data, error, loading } = whose === 'mine' ? mine : friends;
   const [tag, setTag] = useState<string | null>(null);

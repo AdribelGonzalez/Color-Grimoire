@@ -4,7 +4,7 @@
 // around. They show in Patterns > Tutorials, print as worksheet cards and open in coloring sessions as steps,
 // worksheet or both. The pictures are scans of a book I own, so tutorials are only mine: they aren't shared.
 import { useEffect, useState } from 'react';
-import { BUCKET, currentUserId, supabase } from '@/lib/supabase';
+import { currentUserId, signedUrls, supabase } from '@/lib/supabase';
 import type { LColor } from './markers';
 
 export interface Tutorial {
@@ -73,17 +73,8 @@ export function byBook(list: Tutorial[]): TBook[] {
 }
 
 // ------------------------------------------------------------------ picture links, many at once
-const urls = new Map<string, { url: string; exp: number }>();
 /** Links for many pictures in one request (a page of tutorials shows a lot of them). */
-export async function pictureUrls(paths: string[]): Promise<Map<string, string>> {
-  const now = Date.now(), out = new Map<string, string>();
-  const need = [...new Set(paths)].filter((p) => { const hit = urls.get(p); if (hit && hit.exp > now) { out.set(p, hit.url); return false; } return !!p; });
-  for (let i = 0; i < need.length; i += 100) {
-    const { data } = await supabase().storage.from(BUCKET).createSignedUrls(need.slice(i, i + 100), 60 * 60);
-    for (const d of data ?? []) if (d.path && d.signedUrl) { urls.set(d.path, { url: d.signedUrl, exp: now + 55 * 60 * 1000 }); out.set(d.path, d.signedUrl); }
-  }
-  return out;
-}
+export const pictureUrls = (paths: string[]) => signedUrls(paths);
 /** The links for these pictures, filled in once they're known. */
 export function usePictureUrls(paths: string[]): Map<string, string> {
   const [map, setMap] = useState<Map<string, string>>(new Map());

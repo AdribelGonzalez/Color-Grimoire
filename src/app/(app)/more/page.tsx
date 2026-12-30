@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Copy, Download, KeyRound, LogOut, Pin } from 'lucide-react';
 import { buildBackup, download, stashCsv } from '@/lib/backup';
 import { storageUsage, supabase } from '@/lib/supabase';
+import { forgetAll } from '@/lib/store';
 import { shrinkBookPages, type ShrinkProgress } from '@/lib/shrink';
 import { Flower } from '@/components/Flower';
 import { PageHead, useAsync, useToast } from '@/components/ui';
@@ -136,7 +137,7 @@ export default function MorePage() {
             <input className="input max-w-[260px]" type="password" autoComplete="new-password" placeholder="New password" value={pw} onChange={(e) => setPw(e.target.value)} />
             <button className="btn">Set password</button>
           </form>
-          <button className="btn small ghost justify-self-start" onClick={async () => { await supabase().auth.signOut(); window.location.href = '/login'; }}><LogOut size={16} /> Sign out</button>
+          <button className="btn small ghost justify-self-start" onClick={async () => { await supabase().auth.signOut(); await forgetAll(); window.location.href = '/login'; }}><LogOut size={16} /> Sign out</button>
         </section>
 
         <ImportKeyCard />

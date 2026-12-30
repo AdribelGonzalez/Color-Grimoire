@@ -1,7 +1,8 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { X, Pencil, ArrowLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { keep, peek, recall } from '@/lib/store';
 
 /* ---------- toast ---------- */
 const ToastCtx = createContext<(msg: string) => void>(() => {});
@@ -70,16 +71,29 @@ export function Sheet({ title, onClose, children, wide }: { title: ReactNode; on
 }
 
 /* ---------- async data hook ---------- */
-export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
-  const [data, setData] = useState<T | null>(null);
+/** With a key, what was shown last time comes up right away and is replaced once the fresh data is in. Give keys to
+ *  lists; not to editors that copy the data into their own state. */
+export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = [], key?: string) {
+  const [data, setRaw] = useState<T | null>(() => (key ? peek<T>(key) : null));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(0);
+  const edits = useRef(0); // changes made here while fresh data was on its way
+  const setData = useCallback<Dispatch<SetStateAction<T | null>>>((v) => { edits.current++; setRaw(v); }, []);
   useEffect(() => {
-    let live = true;
+    let live = true, fresh = false;
+    const before = edits.current;
     setLoading(true);
+    if (key && !peek(key)) recall<T>(key).then((d) => { if (live && !fresh && d != null && edits.current === before) setRaw((cur) => cur ?? d); });
     fn()
-      .then((d) => live && (setData(d), setError(null)))
+      .then((d) => {
+        if (!live) return;
+        setError(null);
+        // it may be from before my change: keep mine (the next visit asks again)
+        if (key && edits.current !== before) return;
+        fresh = true;
+        setRaw(d);
+      })
       .catch((e) => live && setError(e instanceof Error ? e.message : String(e)))
       .finally(() => live && setLoading(false));
     return () => {
@@ -87,6 +101,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick]);
+  useEffect(() => { if (key && data != null) keep(key, data); }, [key, data]);
   return { data, setData, error, loading, reload: () => setTick((t) => t + 1) };
 }
 

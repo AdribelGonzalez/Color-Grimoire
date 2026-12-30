@@ -22,14 +22,14 @@ type Tab = 'pages' | 'favorites';
 type Status = 'planning' | 'in_progress' | 'finished';
 
 export default function PlannerPage() {
-  const { data, error, loading } = useAsync(loadProjects);
+  const { data, error, loading } = useAsync(loadProjects, [], 'planner');
   const [tab, setTab] = useState<Tab>('pages');
   const [status, setStatus] = useState<Status | null>(null);
   const [shared, setShared] = useState(false);
   const [menu, setMenu] = useState(false);
   const [view, setView] = useView('planner', 'grid');
   const [creating, setCreating] = useState(false);
-  const favs = useAsync(loadFavoritePages);
+  const favs = useAsync(loadFavoritePages, [], 'favorites');
   const router = useRouter();
   // links from Home: /planner?tab=favorites|shared|planning|in_progress|finished, /planner?new=1
   // (Inspiration has its own tab now: old links to ?tab=inspiration go there)

@@ -47,7 +47,7 @@ async function load() {
 }
 
 export default function BooksPage() {
-  const { data, error, loading, reload } = useAsync(load);
+  const { data, error, loading, reload } = useAsync(load, [], 'books');
   const [show, setShow] = useState<'recent' | 'mine' | 'wishlist' | 'all'>('mine');
   const [pub, setPub] = useState<'prh' | 'self' | null>(null);
   const [artist, setArtist] = useState<string | null>(null);

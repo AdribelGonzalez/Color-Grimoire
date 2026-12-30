@@ -1,16 +1,20 @@
 // Minimal service worker: makes the app installable and keeps the shell
-// (fonts, icons, built assets) cached. Data always comes live from Supabase.
+// (fonts, icons, built assets) cached. Data comes live from Supabase (lib/store keeps what each tab showed last).
+// Pictures are kept too, by their path: their links change every day, the pictures don't.
 // It also catches things shared to the app from Android's Share menu (see manifest.ts).
 const CACHE = 'grimoire-v1';
 const SHARE = 'grimoire-share';
+const PICS = 'grimoire-pics'; // lib/supabase drops a picture from here when it's replaced or deleted
+const MAX_PICS = 500;
 self.addEventListener('install', (e) => self.skipWaiting());
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SHARE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SHARE && k !== PICS).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method === 'POST' && url.pathname === '/share/in') { e.respondWith(takeShare(e.request)); return; }
   if (e.request.method !== 'GET') return;
+  if (url.pathname.startsWith('/storage/v1/object/sign/grimoire/')) { e.respondWith(picture(e, url)); return; }
   const cacheable = url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/') || url.host.includes('fonts.g');
   if (!cacheable) return;
   e.respondWith(
@@ -23,6 +27,28 @@ self.addEventListener('fetch', (e) => {
     }),
   );
 });
+
+async function picture(e, url) {
+  const key = url.origin + url.pathname;
+  const c = await caches.open(PICS).catch(() => null);
+  const hit = c && await c.match(key).catch(() => null);
+  if (hit) return hit;
+  let res;
+  try { res = await fetch(url.href, { mode: 'cors', credentials: 'omit' }); } catch { return fetch(e.request); }
+  if (c && res.ok) e.waitUntil(keepPicture(c, key, res.clone()));
+  return res;
+}
+let kept = 0;
+async function keepPicture(c, key, res) {
+  try {
+    await c.put(key, res);
+    if (kept++ % 25 === 0) await trim(c, MAX_PICS);
+  } catch { await trim(c, MAX_PICS / 2).catch(() => {}); } // no room left: let the oldest go
+}
+async function trim(c, max) {
+  const keys = await c.keys();
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - max)).map((k) => c.delete(k)));
+}
 
 // Something shared from another app: pictures, and/or a link with its title and text. Keep it on the phone
 // (the pictures never go through the server) and open /share, which saves it to my Inspiration board.

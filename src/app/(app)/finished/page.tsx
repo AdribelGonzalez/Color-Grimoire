@@ -18,8 +18,8 @@ const paletteHref = (it: FinishedPiece) =>
 type Filter = 'all' | 'pages' | 'other';
 
 export default function FinishedPage() {
-  const mine = useAsync(() => loadFinished());
-  const friends = useAsync(() => loadFriendFinished());
+  const mine = useAsync(() => loadFinished(), [], 'finished');
+  const friends = useAsync(() => loadFriendFinished(), [], 'finished-friend');
   const [whose, setWhose] = useState<'mine' | 'shared'>('mine');
   const list = whose === 'mine' ? mine : friends;
   const theirs = whose === 'shared';

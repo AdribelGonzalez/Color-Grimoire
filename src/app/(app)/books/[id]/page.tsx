@@ -49,7 +49,7 @@ export default function BookPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();
-  const { data, error, loading, reload } = useAsync(() => load(id), [id]);
+  const { data, error, loading, reload } = useAsync(() => load(id), [id], `book:${id}`);
   const [editing, setEditing] = useState(false);
   const colored = useAsync(() => loadColoredPages(id), [id]);
   const [adding, setAdding] = useState<null | 'pdf' | 'photo'>(null);

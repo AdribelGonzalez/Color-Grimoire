@@ -24,7 +24,7 @@ import {
   FROM, FROM_TXT, LAYOUTS, PTAGS, SIMPLE, clampCrop, copyPattern, loadFriendPatterns, cropBlob, cropCanvas, deletePattern, dims, forgetPicture, loadPatterns, matchAll, maxSide, photoColors, photoUrl,
   canKeepWide, restorePattern, savePattern, setPatternColors, wholeCrop, type Crop, type Found, type PFrom, type PSpec, type Pattern, type Pick,
 } from '@/lib/library/patterns';
-import { closeness, dE, labOf, loadMarkers, missingOf, plain, swapToSet, tableMissing, useColoringWith, type LColor, type Markers, type MSet } from '@/lib/library/markers';
+import { closeness, dE, labOf, learnBrands, loadMarkers, missingOf, plain, swapToSet, tableMissing, useColoringWith, type LColor, type Markers, type MSet } from '@/lib/library/markers';
 import type { Lab } from '@/lib/color';
 import type { FromFriend } from '@/lib/sharing';
 import { FromTag, MineOrShared, ShareSwitch } from '@/components/Share';
@@ -37,9 +37,8 @@ const motifName = (k: string) => SIMPLE.find((x) => x[0] === k)?.[1] ?? SH.label
 
 export function PatternsView() {
   const router = useRouter();
-  const markers = useAsync(() => loadMarkers(), []);
-  const [list, setList] = useState<Pattern[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const markers = useAsync(() => loadMarkers(), [], 'markers');
+  const { data: list, setData: setList, error: err } = useAsync<Pattern[]>(() => loadPatterns(), [], 'patterns');
   const [cw, setCw] = useColoringWith();
   const [f, setF] = useState<'all' | PFrom>('all');
   const [ft, setFt] = useState<string[]>([]);
@@ -58,7 +57,6 @@ export function PatternsView() {
   const pickTab = (t: 'patterns' | 'tutorials') => { setTab(t); try { history.replaceState(null, '', t === 'tutorials' ? '#tutorials' : location.pathname + location.search); } catch {} };
   const [friends, setFriends] = useState<FromFriend<Pattern>[]>([]);
 
-  useEffect(() => { loadPatterns().then(setList).catch((e) => setErr(e instanceof Error ? e.message : String(e))); }, []);
   useEffect(() => { loadFriendPatterns().then(setFriends).catch(() => {}); }, []);
   async function copy(p: FromFriend<Pattern>) {
     try { const np = await copyPattern(p); setList((l) => [np, ...(l ?? [])]); toast(<>Copied <b>{p.name}</b> to your pattern library ✓</>); }
@@ -72,7 +70,7 @@ export function PatternsView() {
     if (q.size) history.replaceState(null, '', window.location.pathname);
   }, []);
 
-  const m = markers.data;
+  const m = useMemo(() => markers.data && learnBrands(markers.data), [markers.data]);
   const set = m?.sets.find((s) => s.id === cw.id) ?? null;
   const missingTable = !!err && tableMissing(err);
 
@@ -147,7 +145,7 @@ export function PatternsView() {
                 {friends.map((p) => <PatternTile key={p.id} p={p} set={set} photo={photoUrl(p.image_path, bump)} friend={p.owner_name} onView={() => setBig(p.id)} onCopy={() => copy(p)} onPalette={() => toPalette(p)} />)}
               </div>
             )
-          ) : missingTable ? <NeedsUpdate what="Patterns" /> : err ? <ErrorNote error={err} /> : !list || !m ? <Loading what="your patterns" /> : (
+          ) : missingTable ? <NeedsUpdate what="Patterns" /> : err && !list ? <ErrorNote error={err} /> : !list || !m ? <Loading what="your patterns" /> : (
             <>
               <div className="lb-filter">
                 <button className="filter" aria-pressed={menu} aria-expanded={menu} onClick={() => setMenu(!menu)}>☰ Filter{active ? ` · ${active}` : ''}</button>
