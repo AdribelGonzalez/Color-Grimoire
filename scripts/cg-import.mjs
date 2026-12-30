@@ -5,7 +5,6 @@
 //   node scripts/cg-import.mjs palettes palettes.json             → [{name, codes, tags?, notes?, source_url?, system?, shared?}] (039; 040 adds "append": true and "line": "Kahuku 120")
 //   node scripts/cg-import.mjs page <bookId> <file> [page#] [tag,tag…]
 //   node scripts/cg-import.mjs pattern pattern.json             → {name, square, wide?, codes, found?, tags?, link?, line?} (042; square/wide = cropped picture files)
-//   node scripts/cg-import.mjs plans plans.json                 → [{page, plan: {steps, parts}}] for Just color (046; see src/lib/justColor.ts)
 //   node scripts/cg-import.mjs companion rows.json [picture folder] → my private Color Catalog (045): [{n, volume, hexes, codes…}], pictures <n>.webp
 //   node scripts/cg-import.mjs companion-have <prismacolor|polychromos> 901,902,…
 //   node scripts/cg-import.mjs tutorials <folder> [first-last]  → a tutorial book's folder: tutorials.json and its pictures (044; made by
@@ -51,8 +50,6 @@ if (cmd === 'books') {
   console.log(await rpc('import_blends', { p_blends: JSON.parse(readFileSync(a[0], 'utf8')) }));
 } else if (cmd === 'palettes') {
   console.log(await rpc('import_palettes', { p_palettes: JSON.parse(readFileSync(a[0], 'utf8')) }));
-} else if (cmd === 'plans') {
-  console.log(await rpc('import_page_plans', { p_plans: JSON.parse(readFileSync(a[0], 'utf8')) }));
 } else if (cmd === 'pattern') {
   const { square, wide, ...p } = JSON.parse(readFileSync(a[0], 'utf8'));
   const put = async (file) => {
@@ -117,6 +114,6 @@ if (cmd === 'books') {
   });
   console.log(id);
 } else {
-  console.error('Commands: books [search] | blends <file.json> | palettes <file.json> | pattern <file.json> | plans <file.json> | tutorials <folder> [first-last] | companion <file.json> [folder] | companion-have <brand> <codes> | page <bookId> <file> [page#] [tags]');
+  console.error('Commands: books [search] | blends <file.json> | palettes <file.json> | pattern <file.json> | tutorials <folder> [first-last] | companion <file.json> [folder] | companion-have <brand> <codes> | page <bookId> <file> [page#] [tags]');
   process.exit(1);
 }
