@@ -16,6 +16,7 @@ import { BackButton, useToast } from '@/components/ui';
 type Layout = 'sheets' | 'book';
 const W = 8.5, H = 11, M = 0.25; // letter, inches; M = printer margin kept clear
 const SIZES = [4, 5];
+const GRAY = 0.45; // "Gray lines": the drawing's black lines print this dark (light gray, easy to color over)
 const PER = [12, 24, 0]; // pictures per booklet (0 = all in one)
 
 /** A page box on a sheet, in inches from the sheet's top left. `p` = page index, null = blank. */
@@ -85,7 +86,7 @@ function cutLines(boxes: Box[], bw: number, bh: number, sw: number, sh: number) 
 }
 
 /** The sheets as a PDF at true size (Print does nothing in the iPhone home-screen app). */
-async function makePdf(sides: Side[], urls: (string | null)[], size: number, turned: (sd: Side) => boolean): Promise<Blob> {
+async function makePdf(sides: Side[], urls: (string | null)[], size: number, turned: (sd: Side) => boolean, grayLines = false): Promise<Blob> {
   const { PDFDocument, degrees, rgb } = await import('pdf-lib');
   const doc = await PDFDocument.create();
   const cache = new Map<string, Awaited<ReturnType<typeof doc.embedPng>>>();
@@ -118,7 +119,7 @@ async function makePdf(sides: Side[], urls: (string | null)[], size: number, tur
       const box = size * PT - 2 * pad;
       const k = Math.min(box / img.width, box / img.height);
       const w = img.width * k, h = img.height * k;
-      page.drawImage(img, { x: b.x * PT + pad + (box - w) / 2, y: Y(b.y + size) + pad + (box - h) / 2, width: w, height: h });
+      page.drawImage(img, { x: b.x * PT + pad + (box - w) / 2, y: Y(b.y + size) + pad + (box - h) / 2, width: w, height: h, ...(grayLines ? { opacity: GRAY } : {}) });
     }
     if (turned(sd)) page.setRotation(degrees(180));
   }
@@ -151,6 +152,7 @@ function MiniBook() {
   };
   const remove = (p: BItem) => (own ? setOwn(own.filter((x) => x !== p)) : basket.remove([p]));
   const [per, setPer] = useState(12);
+  const [gray, setGray] = useState(false);
   const [layout, setLayout] = useState<Layout>('book');
   const [size, setSize] = useState(4);
   const [short, setShort] = useState(false);
@@ -176,7 +178,7 @@ function MiniBook() {
   async function pdf() {
     setBusy(true);
     try {
-      const blob = await makePdf(sides, pages.map((p) => urls[p.id] ?? null), size, turned);
+      const blob = await makePdf(sides, pages.map((p) => urls[p.id] ?? null), size, turned, gray);
       const file = new File([blob], `mini-book-${size}in.pdf`, { type: 'application/pdf' });
       if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }).catch(() => {});
       else {
@@ -214,6 +216,7 @@ function MiniBook() {
           <button className="mode" aria-pressed={layout === 'sheets'} onClick={() => setLayout('sheets')}>Sheets</button>
           {layout === 'book' && <button className="mode" aria-pressed={short} onClick={() => setShort(!short)}>Flip short edge</button>}
           {split && PER.map((n) => <button key={n} className="mode" aria-pressed={per === n} onClick={() => setPer(n)}>{n ? `${n} per book` : 'All in one'}</button>)}
+          <button className="mode" aria-pressed={gray} onClick={() => setGray(!gray)}>Gray lines</button>
           {SIZES.map((n) => <button key={n} className="mode" aria-pressed={size === n} onClick={() => setSize(n)}>{n}×{n} in</button>)}
         </div>
         {!pages.length ? <p className="empty">{bookId ? (own ? 'No pages' : '…') : 'No book pages in the basket'}</p> : (
@@ -244,7 +247,7 @@ function MiniBook() {
             const url = pg ? urls[pg.id] : null;
             return (
               <div key={j} className="mb-box" style={{ left: `${(b.x / sw) * 100}%`, top: `${(b.y / sh) * 100}%`, width: `${(size / sw) * 100}%`, height: `${(size / sh) * 100}%` }}>
-                {url && <img src={url} alt={pg!.name} />}
+                {url && <img src={url} alt={pg!.name} style={gray ? { opacity: GRAY } : undefined} />}
               </div>
             );
           })}
