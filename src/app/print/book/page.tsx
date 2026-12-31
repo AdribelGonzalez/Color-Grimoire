@@ -1,11 +1,14 @@
 'use client';
-// Mini book: the book pages in my basket, printed small (4 × 4 in like Cozy Countdown).
+// Mini book: the book pages in my basket, or a whole book (?book=<id>), printed small (4 × 4 in like Cozy
+// Countdown). A long book splits into several booklets, so each stays thin enough to fold and staple.
 // Sheets: one side, cut apart. Book: 2-sided strips 2 pages wide that fold, nest and staple at the center
 // (saddle stitch), with the pictures arranged so none lands behind another.
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { ArrowDown, ArrowUp, FileDown, Printer, X } from 'lucide-react';
-import { basket, useBasket } from '@/lib/basket';
-import { signedUrl } from '@/lib/supabase';
+import { basket, useBasket, type BItem } from '@/lib/basket';
+import { loadBookPages } from '@/lib/books';
+import { signedUrl, supabase } from '@/lib/supabase';
 import { usePrintBlocked } from '@/lib/usePrint';
 import { Thumb } from '@/components/Thumb';
 import { BackButton, useToast } from '@/components/ui';
@@ -13,6 +16,7 @@ import { BackButton, useToast } from '@/components/ui';
 type Layout = 'sheets' | 'book';
 const W = 8.5, H = 11, M = 0.25; // letter, inches; M = printer margin kept clear
 const SIZES = [4, 5];
+const PER = [12, 24, 0]; // pictures per booklet (0 = all in one)
 
 /** A page box on a sheet, in inches from the sheet's top left. `p` = page index, null = blank. */
 interface Box { x: number; y: number; p: number | null }
@@ -64,6 +68,15 @@ function bookLayout(n: number, s: number): Side[] {
   return out;
 }
 
+/** Several booklets one after another, `per` pictures each (0 = one booklet). */
+function booksLayout(n: number, s: number, per: number): Side[] {
+  const step = per > 0 ? per : Math.max(1, n);
+  const out: Side[] = [];
+  for (let c = 0; c < Math.max(1, n); c += step)
+    for (const sd of bookLayout(Math.min(step, n - c), s)) out.push({ ...sd, boxes: sd.boxes.map((b) => ({ ...b, p: b.p == null ? null : b.p + c })) });
+  return out;
+}
+
 /** Light cut guides along every box edge, out to the paper's edge. */
 function cutLines(boxes: Box[], bw: number, bh: number, sw: number, sh: number) {
   const xs = new Set<number>(), ys = new Set<number>();
@@ -112,9 +125,32 @@ async function makePdf(sides: Side[], urls: (string | null)[], size: number, tur
   return new Blob([new Uint8Array(await doc.save())], { type: 'application/pdf' });
 }
 
-export default function MiniBook() {
+export default function MiniBookPage() {
+  return <Suspense><MiniBook /></Suspense>;
+}
+
+function MiniBook() {
   const list = useBasket();
-  const pages = list.filter((x) => x.t === 'bpage');
+  const bookId = useSearchParams().get('book');
+  // a whole book: its pages, in page order, kept here (not in the basket)
+  const [own, setOwn] = useState<BItem[] | null>(null);
+  useEffect(() => {
+    if (!bookId) return;
+    (async () => {
+      const [{ data: b }, ps] = await Promise.all([supabase().from('books').select('title').eq('id', bookId).maybeSingle(), loadBookPages(bookId)]);
+      const title = (b as { title?: string } | null)?.title ?? 'Page';
+      setOwn(ps.map((p) => ({ t: 'bpage', id: p.id, name: `${title}${p.page_number ? ` p.${p.page_number}` : ''}`, img: p.image_path })));
+    })().catch(() => setOwn([]));
+  }, [bookId]);
+  const pages = bookId ? own ?? [] : list.filter((x) => x.t === 'bpage');
+  const move = (p: BItem, d: -1 | 1) => {
+    if (!own) return basket.move(p, d);
+    const i = own.indexOf(p), j = i + d, next = [...own];
+    [next[i], next[j]] = [next[j], next[i]];
+    setOwn(next);
+  };
+  const remove = (p: BItem) => (own ? setOwn(own.filter((x) => x !== p)) : basket.remove([p]));
+  const [per, setPer] = useState(12);
   const [layout, setLayout] = useState<Layout>('book');
   const [size, setSize] = useState(4);
   const [short, setShort] = useState(false);
@@ -130,7 +166,8 @@ export default function MiniBook() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  const sides = layout === 'book' ? bookLayout(pages.length, size) : sheetsLayout(pages.length, size);
+  const split = layout === 'book' && pages.length > 12;
+  const sides = layout === 'book' ? booksLayout(pages.length, size, split ? per : 0) : sheetsLayout(pages.length, size);
   const land = sides[0]?.land ?? false;
   const [sw, sh] = land ? [H, W] : [W, H];
   // the back of a 2-sided sheet turns 180° when the paper flips the other way than the strips' fold
@@ -176,23 +213,24 @@ export default function MiniBook() {
           <button className="mode" aria-pressed={layout === 'book'} onClick={() => setLayout('book')}>Book</button>
           <button className="mode" aria-pressed={layout === 'sheets'} onClick={() => setLayout('sheets')}>Sheets</button>
           {layout === 'book' && <button className="mode" aria-pressed={short} onClick={() => setShort(!short)}>Flip short edge</button>}
+          {split && PER.map((n) => <button key={n} className="mode" aria-pressed={per === n} onClick={() => setPer(n)}>{n ? `${n} per book` : 'All in one'}</button>)}
           {SIZES.map((n) => <button key={n} className="mode" aria-pressed={size === n} onClick={() => setSize(n)}>{n}×{n} in</button>)}
         </div>
-        {!pages.length ? <p className="empty">No book pages in the basket</p> : (
+        {!pages.length ? <p className="empty">{bookId ? (own ? 'No pages' : '…') : 'No book pages in the basket'}</p> : (
           <ul className="mb-list m-0 list-none p-0">
             {pages.map((p, i) => (
               <li key={p.id}>
                 <Thumb path={p.img ?? null} ratio="aspect-square" />
                 <div className="flex gap-1">
-                  <button className="btn small icon" aria-label="Earlier" disabled={i === 0} onClick={() => basket.move(p, -1)}><ArrowUp size={13} /></button>
-                  <button className="btn small icon" aria-label="Later" disabled={i === pages.length - 1} onClick={() => basket.move(p, 1)}><ArrowDown size={13} /></button>
-                  <button className="btn small icon ml-auto" aria-label="Take out" onClick={() => basket.remove([p])}><X size={13} /></button>
+                  <button className="btn small icon" aria-label="Earlier" disabled={i === 0} onClick={() => move(p, -1)}><ArrowUp size={13} /></button>
+                  <button className="btn small icon" aria-label="Later" disabled={i === pages.length - 1} onClick={() => move(p, 1)}><ArrowDown size={13} /></button>
+                  <button className="btn small icon ml-auto" aria-label="Take out" onClick={() => remove(p)}><X size={13} /></button>
                 </div>
               </li>
             ))}
           </ul>
         )}
-        {pages.length > 0 && <p className="sub text-sm">{layout === 'book' ? `${sides.length / 2} ${sides.length === 2 ? 'sheet' : 'sheets'} · 2-sided` : `${sides.length} ${sides.length === 1 ? 'sheet' : 'sheets'}`}</p>}
+        {pages.length > 0 && <p className="sub text-sm">{layout === 'book' ? `${split && per ? `${Math.ceil(pages.length / per)} books · ` : ''}${sides.length / 2} ${sides.length === 2 ? 'sheet' : 'sheets'} · 2-sided` : `${sides.length} ${sides.length === 1 ? 'sheet' : 'sheets'}`}</p>}
       </div>
 
       {pages.length > 0 && sides.map((sd, i) => (

@@ -1,7 +1,7 @@
 'use client';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ExternalLink, FileText, MapPin, Printer, Tag, Trophy, X } from 'lucide-react';
+import { BookOpen, Camera, ExternalLink, FileText, MapPin, Printer, Tag, Trophy, X } from 'lucide-react';
 import {
   BOOK_COLS, importPdfPages, markBookOpened, MY_BOOK_COLS, myFormats, paperNotes, importPhotoPages, loadBookPages, openPdf, parseRange, renderPdfPage, setCoverFromCanvas,
   type Book, type BookPage, type MyBook,
@@ -92,6 +92,7 @@ export default function BookPage() {
               <PublisherBadge book={book} />
               {mine?.status === 'finished' && <span className="filter" aria-pressed>Finished ✓</span>}
               <span className="sub text-sm">{pages.length} page{pages.length === 1 ? '' : 's'} added</span>
+              {pages.length > 0 && <Link className="btn small" href={`/print/book?book=${book.id}`}><BookOpen size={14} /> Mini book</Link>}
             </div>
             {book.description && <ReadMore text={book.description} />}
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-sm">
