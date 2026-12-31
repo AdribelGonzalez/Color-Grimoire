@@ -1,8 +1,8 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BookOpen, ClipboardPaste, Heart, ImagePlus, Link2, ScanLine, Search, TabletSmartphone, X } from 'lucide-react';
-import { fetchCover, FORMATS, loadArtists, loadPublishers, isPRH, myFormats, paperNotes as visibleNotes, setCoverFromFile, setMyBook, type Book, type BookFormat, type MyBook } from '@/lib/books';
+import { BookOpen, ClipboardPaste, FileText, Heart, ImagePlus, Link2, ScanLine, Search, TabletSmartphone, X } from 'lucide-react';
+import { addPdfBook, fetchCover, FORMATS, loadArtists, loadBookTitles, loadPublishers, openPdf, sameBook, titleFromFile, isPRH, myFormats, paperNotes as visibleNotes, setCoverFromFile, setMyBook, type Book, type BookFormat, type MyBook } from '@/lib/books';
 import { currentUserId, signedUrl, supabase } from '@/lib/supabase';
 import { Flower } from './Flower';
 import { Sheet, useAsync, useToast } from './ui';
@@ -163,9 +163,17 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
     }
   }
 
+  const [pdf, setPdf] = useState<File | null>(null);
+  if (pdf) return <PdfBookSheet file={pdf} onClose={onClose} onSaved={onSaved} />;
+
   return (
     <Sheet title={book ? 'Edit book' : 'Add a book'} onClose={onClose}>
       <div className="grid gap-3">
+        {!book && (
+          <label className="btn primary justify-self-start"><FileText size={18} /> Upload PDF
+            <input type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setPdf(f); }} />
+          </label>
+        )}
         <label className="label"><span>Title</span><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <div className="grid grid-cols-2 gap-2">
           <div className="label"><span>Artist</span><Picker creatable title="Artist" none="Unknown" placeholder="Coco Wyo" value={artist} onChange={setArtist} options={artists.data ?? []} /></div>
@@ -213,6 +221,64 @@ export function BookSheet({ book, mine, onClose, onSaved }: { book: Book | null;
           <button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
           {book && <MergeBook book={book} />}
         </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/** A book from its PDF: just the title and the artist, then every page is added by itself. */
+function PdfBookSheet({ file, onClose, onSaved }: { file: File; onClose: () => void; onSaved: (id: string) => void }) {
+  const toast = useToast();
+  const router = useRouter();
+  const [title, setTitle] = useState(() => titleFromFile(file.name));
+  const [artist, setArtist] = useState('');
+  const artists = useAsync(loadArtists);
+  const books = useAsync(loadBookTitles);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const cancel = useRef(false);
+  const match = sameBook(books.data ?? [], title, artist);
+
+  async function run() {
+    if (!title.trim()) return toast('Title is needed');
+    cancel.current = false;
+    setProgress({ done: 0, total: 0 });
+    // keep the screen on: a phone that goes to sleep stops the upload
+    const awake = await navigator.wakeLock?.request('screen').catch(() => null);
+    let doc: Awaited<ReturnType<typeof openPdf>> | null = null;
+    try {
+      doc = await openPdf(file);
+      const { id, done, blank } = await addPdfBook(doc, title, artist, (d, total) => setProgress({ done: d, total }), () => cancel.current);
+      toast(`Added ${done} page${done === 1 ? '' : 's'}${blank ? ` · ${blank} blank skipped` : ''}`);
+      onSaved(id);
+      router.push(`/books/${id}`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Import stopped');
+      setProgress(null);
+    } finally {
+      doc?.destroy().catch(() => {});
+      awake?.release().catch(() => {});
+    }
+  }
+
+  return (
+    <Sheet title="Add from PDF" onClose={progress ? () => toast('Still adding pages') : onClose}>
+      <div className="grid gap-3">
+        <label className="label"><span>Title</span><input className="input" value={title} disabled={!!progress} onChange={(e) => setTitle(e.target.value)} /></label>
+        {!progress && <div className="label"><span>Artist</span><Picker creatable title="Artist" none="Unknown" placeholder="Coco Wyo" value={artist} onChange={setArtist} options={artists.data ?? []} /></div>}
+        {match && !progress && <p className="sub text-sm">Already in Books{match.artist ? ` · ${match.artist}` : ''}</p>}
+        {progress ? (
+          <div className="grid gap-2">
+            <div className="h-4 overflow-hidden rounded-full" style={{ border: '2px solid var(--ink)', background: 'var(--field)' }}>
+              <div className="h-full" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%`, background: 'var(--accent)' }} />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="sub text-sm">{progress.total ? `${progress.done} of ${progress.total} pages` : 'Opening…'}</span>
+              <button className="btn small ghost" onClick={() => (cancel.current = true)}>Stop</button>
+            </div>
+          </div>
+        ) : (
+          <button className="btn primary justify-self-start" disabled={!title.trim()} onClick={run}>{match ? 'Add pages' : 'Add book'}</button>
+        )}
       </div>
     </Sheet>
   );

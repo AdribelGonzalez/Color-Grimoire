@@ -179,6 +179,57 @@ export async function importPdfPages(
   return { done, blank };
 }
 
+const plain = (t: string | null) => (t ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+type BookMatch = Pick<Book, 'id' | 'title' | 'artist' | 'cover_path'>;
+export async function loadBookTitles(): Promise<BookMatch[]> {
+  const { data, error } = await supabase().from('books').select('id, title, artist, cover_path').order('title');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as BookMatch[];
+}
+/** The book already in the catalog with this title: same artist first, then one where either artist is unknown. */
+export function sameBook(books: BookMatch[], title: string, artist: string): BookMatch | null {
+  const t = plain(title), a = plain(artist);
+  if (!t) return null;
+  const same = books.filter((b) => plain(b.title) === t);
+  return same.find((b) => plain(b.artist) === a) ?? same.find((b) => !a || !plain(b.artist)) ?? null;
+}
+
+/** "Cozy_Days (1).pdf" → "Cozy Days" */
+export const titleFromFile = (name: string) =>
+  name.replace(/\.pdf$/i, '').replace(/\s*\(\d+\)$/, '').replace(/[_\s]+/g, ' ').trim();
+
+/** Add a whole PDF as a book: finds or creates the book, puts it on my shelf as digital, page 1 as the cover, and every
+ *  page that isn't blank or already there. Safe to run again after it stops halfway. */
+export async function addPdfBook(
+  doc: PdfDoc, title: string, artist: string, onProgress: (done: number, total: number) => void, cancelled: () => boolean,
+) {
+  const sb = supabase(), me = await currentUserId();
+  const must = ({ error }: { error: { message: string } | null }) => { if (error) throw new Error(error.message); };
+  const found = sameBook(await loadBookTitles(), title, artist);
+  let id = found?.id;
+  if (!id) {
+    const { data, error } = await sb.from('books').insert({ title: title.trim(), artist: artist.trim() || null, page_count: doc.numPages, created_by: me }).select('id').single();
+    if (error) throw new Error(error.message);
+    id = data.id as string;
+  } else if (!found!.artist && artist.trim()) must(await sb.from('books').update({ artist: artist.trim() }).eq('id', id));
+
+  const shelf = await sb.from('my_books').select(MY_BOOK_COLS).eq('book_id', id).eq('user_id', me).maybeSingle();
+  must(shelf);
+  const mine = shelf.data as MyBook | null;
+  if (!mine) must(await sb.from('my_books').insert({ user_id: me, book_id: id, status: 'owned', format: 'digital', formats: ['digital'] }));
+  else if (mine.status === 'wishlist') must(await sb.from('my_books').update({ status: 'owned', format: 'digital', formats: ['digital'] }).eq('id', mine.id));
+  else if (!myFormats(mine).includes('digital')) must(await sb.from('my_books').update({ formats: [...myFormats(mine), 'digital'] }).eq('id', mine.id));
+
+  if (!found?.cover_path) {
+    try { await setCoverFromCanvas(id, await renderPdfPage(doc, 1, 360)); } catch { /* the book keeps its flower */ }
+  }
+  const have = new Set((await loadBookPages(id)).filter((p) => p.source === 'pdf' && p.user_id === me).map((p) => p.page_number));
+  const pages = Array.from({ length: doc.numPages }, (_, i) => i + 1).filter((n) => !have.has(n));
+  onProgress(0, pages.length);
+  const { done, blank } = await importPdfPages(doc, id, pages, (d) => onProgress(d, pages.length), cancelled);
+  return { id, done, blank };
+}
+
 /** A page that is (almost) all white: under 0.2% ink once shrunk, ignoring a thin edge where scans pick up shadows. */
 export function isBlankPage(canvas: HTMLCanvasElement): boolean {
   const w = 240, h = Math.max(1, Math.round((canvas.height / canvas.width) * w));
